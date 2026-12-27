@@ -16,6 +16,7 @@ export function journey(setup: Setup, options: Journey, restore: string[] = [], 
     () => checkpoints.push(game.s.stage));
   let game: Mission = start();
   let ticks = 0;
+  const phaseTicks = { planning: 0, scout: 0, infiltration: 0, study: 0, escape: 0, present: 0 };
   const input = idleInput();
   for (const command of heistPlayer(() => game.s, options)) {
     const { choose, frame } = command;
@@ -35,6 +36,7 @@ export function journey(setup: Setup, options: Journey, restore: string[] = [], 
     input.lookY = command.dy ?? 0;
     assert.ok(Math.hypot(input.x, input.y) <= 1.0000001);
     for (let i = 0; i < command.ticks && game.s.won == null; i++) {
+      phaseTicks[game.s.stage]++;
       game.step(1 / 120, input);
       input.pressed.clear();
       ticks++;
@@ -50,5 +52,5 @@ export function journey(setup: Setup, options: Journey, restore: string[] = [], 
     }
   }
   assert.ok(game.s.won != null, 'Controller stopped before judgement');
-  return { s: game.s, ticks, frames, checkpoints, restarts };
+  return { s: game.s, ticks, phaseTicks, frames, checkpoints, restarts };
 }
