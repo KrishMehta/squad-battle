@@ -2,7 +2,7 @@
 // choose a visible command. It never writes to the simulation or moves a body.
 import type { Action } from '../src/contracts';
 import { target } from '../src/heist/focus';
-import { dossier, pins, podium, warMap } from '../src/heist/intelligence';
+import { dossier, pins, podium, warMap, type Submission } from '../src/heist/intelligence';
 import { Navigator } from '../src/heist/navigation';
 import { byDoor, chamber, spot } from '../src/heist/plan';
 import { angle, distance, heading, limit } from '../src/heist/space';
@@ -14,6 +14,7 @@ export type Pilot = {
 };
 export interface Journey {
   route?: 'west' | 'east' | 'centre' | 'steel';
+  objective?: Submission;
   style?: 'quiet' | 'run' | 'scout';
   read?: boolean;
   diversion?: boolean;
@@ -21,8 +22,9 @@ export interface Journey {
 }
 
 export function* heistPlayer(get: () => Operation, options: Journey = {}): Generator<Pilot> {
-  const route = options.route ?? 'west';
-  const quiet = options.style === 'quiet';
+  const objective = options.objective ?? (options.route === 'steel' ? 'steel' : 'map');
+  const route = options.route ?? (objective === 'steel' || objective === 'convoy' ? 'east' : 'west');
+  const quiet = (options.style ?? 'quiet') === 'quiet';
   const fast = options.style === 'run';
   const study = options.read ?? false;
   const expert = get().difficulty === 'expert';
@@ -155,19 +157,49 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     }
     yield* go(o.x - dx * 1.62, o.z - dz * 1.62, dash);
   }
-  function* present(id: string) {
+  function* roll() {
+    yield* go(5.08, -116.81);
+    yield* look(warMap.x, warMap.z, 0.095);
+    yield delay(1, 'chart');
+    yield key('use');
+    for (const j of [8, 7, 6]) {
+      yield delay(study ? 8 : 0.47, 'trace-' + j);
+      yield choose('post/' + j);
+    }
+    yield choose('proof/0');
+    for (const [i, pin] of pins.entries()) {
+      yield* go(7.01, pin.z);
+      yield* look(pin.x, pin.z, 0.02);
+      yield key('use');
+      yield delay(1, 'pin-' + i);
+    }
+    yield* go(7.09, -116.81);
+    yield* look(warMap.x, warMap.z, 0.09);
+    yield* members();
+    yield choose('regroup');
+    yield delay(2);
+    yield key('use');
+    yield delay(3.2, 'roll');
+    require(get().carrying, 'No chart');
+  }
+  function* helpCarry() {
+    if (get().carrying) yield* together('Rhiannon', 'Emery');
+    else yield* order('Emery');
+  }
+  function* present() {
     yield* go(34, 76.14, true);
     yield* look(podium.x, podium.z, -0.28);
     yield key('use');
     require(get().page === 'lectern', 'No submission');
-    yield choose('submit/' + id);
+    yield choose('submit/' + objective);
     for (let i = 0; i < 4; i++) {
       yield delay(study ? 6 : 1.5, 'speaker-' + i);
       yield choose('next');
     }
     yield delay(study ? 5 : 2.4, 'reveal');
     yield choose('offer');
-    for (const i of id === 'map' ? [1, 0, 2] : [1]) {
+    const answers = { map: [1, 0, 2], garrison: [1, 0], convoy: [2, 1], seal: [0], steel: [1] };
+    for (const i of answers[objective]) {
       yield delay(study ? 4.6 : 1.1, 'argument-' + i);
       yield choose('answer/' + i);
     }
@@ -176,9 +208,10 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
   }
   yield delay(study ? 25 : 1.5, 'table');
   yield key('use');
-  if (route === 'east') { yield choose('entry'); yield choose('entry'); }
+  for (let i = 0; i < 5 && get().plan.target !== objective; i++) yield choose('target');
+  if (route === 'east' || route === 'steel') { yield choose('entry'); yield choose('entry'); }
   if (route === 'centre') { yield choose('entry'); yield choose('backup'); }
-  const escape = options.exit === 'same' ? route : options.exit;
+  const escape = options.exit && options.exit !== 'same' ? options.exit : route;
   if (escape === 'east') yield choose('exit');
   if (escape === 'west') { yield choose('exit'); yield choose('exit'); }
   yield choose('roster');
@@ -207,6 +240,12 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     yield* order('Quinn');
     yield* go(-35.5, -48.7);
     yield* read('wax', true);
+    if (objective === 'seal') {
+      yield* door('records', -1, true);
+      yield* door('west', -1, true);
+      yield* door('library', -1, true);
+      return yield* present();
+    }
     yield* go(-42.9, -55.6);
     yield* look(-47, -51);
     yield* order('Imogen');
@@ -224,10 +263,9 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     yield* go(34, 64);
     yield* door('armoury');
     yield* read('clasp');
-    if (route === 'steel') {
+    if (objective === 'steel') {
       yield* door('armoury', -1);
-      yield* present('steel');
-      return;
+      return yield* present();
     }
     yield* read('decree');
     yield* read('watchlist');
@@ -238,6 +276,12 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     yield* go(44, -34);
     yield* door('dispatch');
     yield* read('convoy');
+    if (objective === 'convoy') {
+      yield* door('dispatch', -1, true);
+      yield* door('east', -1, true);
+      yield* door('armoury', -1, true);
+      return yield* present();
+    }
     yield* read('requisition');
     yield* door('servants');
     yield* go(40, -97);
@@ -292,57 +336,32 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
   require(get().file === 'field', 'No field return');
   yield delay(papers('field'), 'return');
   yield choose('back');
-  yield* go(5.08, -116.81);
-  yield* look(warMap.x, warMap.z, 0.095);
-  yield delay(1, 'chart');
-  yield key('use');
-  for (const j of [8, 7, 6]) {
-    yield delay(study ? 8 : 0.47, 'trace-' + j);
-    yield choose('post/' + j);
-  }
-  yield choose('proof/0');
-  for (const [i, pin] of pins.entries()) {
-    yield* go(7.01, pin.z);
-    yield* look(pin.x, pin.z, 0.02);
-    yield key('use');
-    yield delay(1, 'pin-' + i);
-  }
-  yield* go(7.09, -116.81);
-  yield* look(warMap.x, warMap.z, 0.09);
-  yield key('signal');
-  if (get().page === 'orders') yield choose('back');
-  yield choose('regroup');
-  yield delay(2);
-  yield key('use');
-  yield delay(3.2, 'roll');
-  require(get().carrying, 'No chart');
+  if (objective === 'map') yield* roll();
   yield key('light');
-  if (options.exit === 'west' || options.exit === 'same' && route === 'west') {
+  if (escape === 'west') {
     yield* door('private', 1, true);
     yield* door('lobby', 1, true);
     yield* look(-38, -106, -0.26);
-    yield* together('Rhiannon', 'Emery');
-    for (let i = 0; i < 32 && !get().assist; i++) yield delay(0.12);
+    yield* helpCarry();
+    for (let i = 0; i < 32 && get().carrying && !get().assist; i++) yield delay(0.12);
     yield* door('aides', -1, true);
     yield* go(-38, -90, true);
     yield* door('spiral', -1, true);
     yield* door('records', -1, true);
     yield* door('west', -1, true);
     yield* door('library', -1, true);
-  } else if (options.exit === 'east' || options.exit === 'same' && route === 'east') {
+  } else if (escape === 'east') {
     yield* door('cloak', -1, true);
     yield* door('passage', -1, true);
     yield* door('signal', -1, true);
     yield* go(40, -84, true);
     yield* look(40, -72, -0.48);
-    yield* together('Rhiannon', 'Emery');
+    yield* helpCarry();
     yield* door('servants', -1, true);
-    if (options.diversion) {
+    if (get().carrying && options.diversion) {
       yield* look(25, -68, -0.067);
       yield* order('Quinn');
       yield* go(43, -57, true);
-    }
-    if (options.diversion) {
       yield* go(40, -45.7, true);
       yield* look(40, -38);
       yield* order('Imogen');
@@ -352,8 +371,8 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     yield* door('armoury', -1, true);
   } else {
     yield* look(0, -106, -0.15);
-    yield* together('Rhiannon', 'Emery');
-    if (!expert) {
+    yield* helpCarry();
+    if (!expert && get().carrying) {
       yield* go(1, -112, true);
       yield* look(0, -106);
       yield* order('Imogen');
@@ -374,5 +393,5 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     yield* go(4.46, 18, true);
     yield* go(0, 57, true);
   }
-  yield* present('map');
+  yield* present();
 }

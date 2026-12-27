@@ -107,13 +107,34 @@ test('Save, reload and finish a time trial at the same time with the same eviden
   }
 });
 
-test('A clasp is admissible at Battle Brief, but loses to the stronger rival submission', () => {
-  const { s } = journey(story, { route: 'steel', style: 'scout' });
-  assert.equal(s.won, false);
-  assert.equal(s.stage, 'present');
-  assert.equal(s.selection, 'steel');
-  assert.equal(s.verdict, 0);
-  assert.equal(s.score, 18);
-  assert.equal(s.detections, 0);
-  assert.ok(s.returned > 0 && s.returned < s.limit);
+test('Corroborate the field return and win without taking the military map', () => {
+  const { s } = journey(story, { ...east, objective: 'garrison' });
+  assert.equal(s.won, true);
+  assert.equal(s.verdict, 60);
+  assert.equal(s.selection, 'garrison');
+  assert.equal(s.plan.target, s.selection);
+  assert.equal(s.answers, 2);
+  assert.equal(s.score, 56);
+  assert.ok(s.read.includes('field') && s.read.includes('official'));
+  assert.ok(!s.prizes.includes('map') && !s.carrying);
+  assert.deepEqual(s.engaged, []);
 });
+
+for (const [route, objective, title, value, replies] of [
+  ['steel', 'steel', 'flight clasp', 18, 1],
+  ['west', 'seal', 'wax seal', 32, 1],
+  ['east', 'convoy', 'convoy ledger', 45, 2]
+] as const) {
+  test('Defend the ' + title + ' correctly and lose to a stronger submission', () => {
+    const { s } = journey(story, { route, style: 'quiet', exit: 'same', objective });
+    assert.equal(s.won, false);
+    assert.equal(s.stage, 'present');
+    assert.equal(s.plan.target, objective);
+    assert.equal(s.selection, objective);
+    assert.equal(s.answers, replies);
+    assert.equal(s.verdict, 0);
+    assert.equal(s.score, value);
+    assert.ok(!s.insights.includes('office'));
+    assert.ok(s.returned > 0 && s.returned < s.limit);
+  });
+}
