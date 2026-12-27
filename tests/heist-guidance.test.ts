@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { idleInput, type Preferences } from '../src/contracts';
+import { aim, target } from '../src/heist/focus';
+import { heistHud } from '../src/heist/hud';
+import { pins, warMap } from '../src/heist/intelligence';
+import { Mission } from '../src/heist/mission';
+import { entrant } from '../src/heist/motion';
+import { mobile } from '../src/heist/movement';
+import { byDoor } from '../src/heist/plan';
+import { heading, openFloor } from '../src/heist/space';
+import { mate } from '../src/heist/squad';
+
+function scene(x: number, z: number, yaw: number) {
+  const m = new Mission({ seed: 8, mode: 'story', rider: 0, difficulty: 'standard' });
+  const { s } = m;
+  s.plan.set = true;
+  s.recon.lead = 'direct';
+  s.stage = 'infiltration';
+  s.intro = 30;
+  s.guards = [];
+  s.player = { ...entrant(x, z), yaw, pitch: 0 };
+  assert.ok(openFloor(x, z, s.leaves));
+  const tick = (frames: number, action?: 'use' | 'peek') => {
+    const input = idleInput();
+    if (action) input.pressed.add(action);
+    for (let i = 0; i < frames; i++) {
+      m.step(1 / 120, input);
+      input.pressed.clear();
+    }
+  };
+  const hud = (first = true) => heistHud(s, { first, tutorials: true } as Preferences);
+  return { s, tick, hud };
+}
+
+test('The last fastening points back to the centre until the chart is in reach', () => {
+  const { s, tick, hud } = scene(7.01, pins[1].z, Math.PI / 2);
+  s.items.push('official', 'sealed', 'field');
+  s.trace.push(8, 7, 6);
+  s.engaged.push(0);
+  assert.equal(target(s)?.id, 'pin1');
+  tick(1, 'use');
+  assert.deepEqual(s.engaged, [0, 1]);
+  for (const first of [true, false]) {
+    const view = hud(first);
+    assert.match(view.objective!, /centre/);
+    assert.equal(view.marker?.z, warMap.z);
+    assert.doesNotMatch(view.prompt ?? '', /Roll/);
+    assert.match(view.hint!, /centre/);
+  }
+  s.player = { ...entrant(5.08, warMap.z), yaw: Math.PI / 2, pitch: 0.09 };
+  assert.ok(aim(s).map, 'A distant order can still target the chart');
+  assert.equal(target(s), undefined);
+  s.player.x = 7.09;
+  assert.match(hud().hint!, /Regroup/);
+  tick(1, 'use');
+  assert.equal(s.folding, 0);
+  Object.assign(mate(s, 'Rhiannon'), mobile(5.64, -117.41));
+  assert.match(hud().hint!, /Rhiannon/);
+  assert.match(hud().prompt!, /Roll/);
+  tick(1, 'use');
+  assert.ok(s.folding > 0);
+});
+
+test('Exit hints match the inside releases on all three routes without a key, seal or cooling valve', () => {
+  for (const [id, way, side] of [
+    ['guard', 'Centre', -1], ['office', 'Centre', -1],
+    ['west', 'West', -1], ['lobby', 'West', 1], ['private', 'West', 1],
+    ['passage', 'East', -1], ['cloak', 'East', -1], ['servants', 'East', -1], ['east', 'East', -1]
+  ] as const) {
+    const o = byDoor[id];
+    const x = o.x + (o.side ? side * 1.5 : 0), z = o.z + (o.side ? 0 : side * 1.5);
+    const { s, hud, tick } = scene(x, z, heading({ x, z }, o));
+    s.plan.exit = way;
+    s.carrying = true;
+    s.stage = 'escape';
+    assert.equal(target(s)?.door, id);
+    assert.match(hud().hint!, /inside/, id);
+    assert.doesNotMatch(hud().objective!, /Sawyer|valve|key|ward/, id);
+    if (o.alarm) assert.match(hud().hint!, /{peek}/, id);
+    tick(1, 'use');
+    assert.ok(s.leaves[id].released, id);
+    assert.equal(s.leaves[id].alarmed, o.alarm, id);
+  }
+});
+
+test('The valve changes both entry hints to match the cooled latches', () => {
+  for (const id of ['east', 'passage']) {
+    const o = byDoor[id];
+    const { s, hud, tick } = scene(o.x + (o.side ? 1.5 : 0), o.z + (o.side ? 0 : 1.5), o.side ? -Math.PI / 2 : 0);
+    assert.match(hud().hint!, /valve/);
+    tick(1, 'use');
+    assert.ok(!s.leaves[id].released);
+    s.items.push('pump');
+    assert.match(hud().hint!, /cooled/);
+    tick(1, 'use');
+    assert.ok(s.leaves[id].released);
+  }
+});
+
+test('Using the officers’ gate early after a peek waits for slack, while direct entry still sounds the alarm', () => {
+  const { s, tick, hud } = scene(0, -42.5, 0);
+  s.items.push('decree');
+  const d = s.leaves.guard;
+  assert.match(hud().hint!, /{peek}/);
+  tick(24, 'peek');
+  assert.match(hud().prompt!, /Wait for the thread/);
+  assert.doesNotMatch(hud().prompt!, /{use}/);
+  tick(1, 'use');
+  assert.equal(d.goal, 0.16);
+  assert.ok(!d.alarmed && !d.muted);
+  tick(45);
+  assert.match(hud().prompt!, /{use}.*Open quietly/);
+  assert.doesNotMatch(hud().hint ?? '', /{peek}/);
+  tick(1, 'use');
+  assert.equal(d.goal, 1);
+  assert.ok(d.muted && !d.alarmed);
+  const direct = scene(0, -42.5, 0);
+  direct.s.items.push('decree');
+  direct.tick(1, 'use');
+  assert.equal(direct.s.leaves.guard.goal, 1);
+  assert.ok(direct.s.leaves.guard.alarmed);
+});

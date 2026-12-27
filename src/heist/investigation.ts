@@ -1,4 +1,4 @@
-import type { Target } from './focus';
+import { regroupHint, rollReach, type Target } from './focus';
 import { dossier, pins, prizes, warMap, type File, type Submission } from './intelligence';
 import { turnDoor } from './locks';
 import { coords, type Field } from './movement';
@@ -90,11 +90,11 @@ export function chart(s: Operation, field: Field) {
     ask(s, 'chart');
     return;
   }
-  if (distance(p, warMap) > 2.16) return tip(s, 'Move closer to the centre of the chart to roll it up.');
+  if (distance(p, warMap) > rollReach) return tip(s, 'Move closer to the centre of the chart to roll it up.');
   const helper = bearer(s);
   if (!helper) {
     caption(s, 'Violet', 'Too heavy. I need another pair of hands at the wall.');
-    tip(s, '{signal}  Regroup or ask a squad member to follow you inside');
+    tip(s, regroupHint);
     return;
   }
   s.support = helper.name;

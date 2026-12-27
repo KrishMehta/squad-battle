@@ -2,9 +2,9 @@ import type { Point } from '../sim/course';
 import { dossier, files, pins, podium, table, warMap } from './intelligence';
 import { head, pointAlong, visibleToPlayer } from './motion';
 import { coords } from './movement';
-import { byDoor, chamber, doors, floorY, spot, type Opening } from './plan';
-import { angle, distance, heading, latch, limit, openFloor, relative, trace } from './space';
-import { intel, type Aim } from './squad';
+import { byDoor, chamber, doors, floorY, spot, type Opening, type PlanPoint } from './plan';
+import { angle, distance, heading, latch, limit, openFloor, relative, trace, type Leaf } from './space';
+import { bearer, intel, type Aim } from './squad';
 import type { Operation } from './state';
 
 export type Target = Aim & {
@@ -15,18 +15,37 @@ export type Target = Aim & {
   cost: number;
 };
 
+export const rollReach = 2.16;
+export const regroupHint = '{signal}  Regroup or ask a squad member to follow you inside';
+
+export function insideRelease(p: PlanPoint, o: Opening) {
+  if (o.lock === 'ward') return chamber(p.x, p.z)?.id === 'office';
+  if (!o.side) return p.z < o.z;
+  return o.id === 'lobby' ? p.x > o.x : p.x < o.x;
+}
+
+// Only a deliberate peek can put an armed door into the waiting state.
+// Judge the thread by the actual swing, which can pause behind a cadet.
+export const threadSlack = (d: Leaf) => Math.abs(d.open) > 0.115 && Math.abs(d.open) < 0.22;
+export const waitingForThread = (d: Leaf) =>
+  d.frozen <= 0 && !d.muted && !d.alarmed && Math.abs(d.goal) === 0.16 && !threadSlack(d);
+
 export function solution(s: Operation, o: Opening) {
   const d = s.leaves[o.id];
   if (d.frozen > 0) return 'Ice in the latch · ' + Math.ceil(d.frozen) + ' s';
-  if (d.released) return !d.muted ? 'Ease the door open with {peek} to avoid the alarm' :
+  const armed = !d.muted && !d.alarmed;
+  if (waitingForThread(d)) return 'Wait for the thread to slacken';
+  if (d.released && armed && threadSlack(d)) return 'The warning thread is slack';
+  if (d.released) return armed ? 'Ease the door open with {peek} to avoid the alarm' :
     Math.abs(d.open) < 0.02 ? '{peek}  Open a crack' : '';
+  if (insideRelease(s.player, o)) return armed ? 'Release from inside · {peek} first to avoid the alarm' : 'Release from inside';
   const key = s.items.includes('key') || s.items.includes('requisition');
   switch (o.lock) {
     case 'key': return key ? 'Unlock with the lamp key' : 'Find a lamp key or signal Sawyer';
     case 'seal': return s.items.includes('decree') || s.items.includes('wax') ? 'Show the seal · Ease open with {peek}' : 'Use a seal, signal Sawyer or try the side offices';
-    case 'heat': return 'Bleed the valve in the watch mess or signal Ridoc';
+    case 'heat': return s.items.includes('pump') ? 'The latch has cooled' : 'Bleed the valve in the watch mess or signal Ridoc';
     case 'bolt': return 'Slide the spiral bolt or use Sawyer';
-    case 'ward': return chamber(s.player.x, s.player.z)?.id === 'office' ? 'Release from inside' : 'Unweave the ward · Nadine can help';
+    case 'ward': return 'Unweave the ward · Nadine can help';
     default: return '';
   }
 }
@@ -75,9 +94,10 @@ export function target(s: Operation, far = false): Target | undefined {
         hint: s.trace.length < 3 ? 'Trace the roads on the chart before removing it' : 'Lift both fastenings to free the chart' }, 1.57, 0.99, 0.66);
     }
     const ready = s.engaged.length >= 2 && s.trace.length >= 3;
+    const helper = ready && bearer(s);
     check({ kind: 'chart', id: 'chart', point: warMap, map: true,
       label: ready ? 'Roll the military map' : 'Examine the military map',
-      hint: ready ? 'Bring a squad member to the wall to support the frame' : '' }, 4.86, 0.96, 1.1);
+      hint: !ready ? '' : helper ? helper.name + ' is ready to help' : regroupHint }, ready ? rollReach : 4.86, 0.96, 1.1);
   }
   for (const file of files) {
     if (Math.abs(file.x - p.x) > (far ? 18 : 6) || Math.abs(file.z - p.z) > (far ? 18 : 6)) continue;
@@ -93,7 +113,8 @@ export function target(s: Operation, far = false): Target | undefined {
   for (const o of doors) {
     if (Math.abs(o.x - p.x) > (far ? 19 : 5) || Math.abs(o.z - p.z) > (far ? 19 : 5)) continue;
     const d = s.leaves[o.id];
-    const action = !d.released ? 'Unlock' : Math.abs(d.goal) < 0.19 ? 'Open' : 'Close';
+    const quiet = !d.muted && !d.alarmed && threadSlack(d);
+    const action = !d.released ? 'Unlock' : Math.abs(d.goal) > 0.19 ? 'Close' : quiet ? 'Open quietly' : 'Open';
     const door = { kind: 'door' as const, door: o.id, id: o.id, label: action + ' · ' + o.name, hint: solution(s, o) };
     check({ ...door, point: doorAim(o, s) }, 2.22, 1.26);
     check({ ...door, point: latch(o, d.open) }, 1.85, 1.3);

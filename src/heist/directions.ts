@@ -1,5 +1,6 @@
 import type { Point } from '../sim/course';
 import { nextClue } from './brief';
+import { insideRelease, rollReach } from './focus';
 import { dossier, pins, podium, table, warMap } from './intelligence';
 import { compared } from './investigation';
 import { chamber, chambers, openings, spot, type Chamber, type Opening, type PlanPoint } from './plan';
@@ -85,6 +86,7 @@ export function objective(s: Operation): Goal {
   if (!s.items.includes('field')) return ['Search the low cabinet on the west wall', s.drawerOpen ? dossier.field : dossier.drawer];
   if (s.trace.length < 3) return ['Trace the supply route on the military map', warMap];
   if (s.engaged.length < 2) return ['Free the two brass fastenings', pins[s.engaged.includes(0) ? 1 : 0]];
+  if (distance(s.player, warMap) > rollReach) return ['Move closer to the centre of the chart', warMap];
   return [bearer(s) ? 'Roll the map with a squad member' : 'Regroup at the map to take it down', warMap];
 }
 
@@ -102,7 +104,7 @@ export function destination(s: Operation): Goal {
   const p = s.player;
   const room = chamber(p.x, p.z)!;
   const key = s.items.includes('key') || s.items.includes('requisition');
-  const lock = gate.door && !s.leaves[gate.id].released;
+  const lock = gate.door && !s.leaves[gate.id].released && !insideRelease(p, gate);
   if (lock && gate.id === 'west' && !key && room.id === 'lamps') return ['Find the key on the western desk', dossier.key];
   if (lock && gate.id === 'servants' && !key && room.id === 'dispatch') return ['Look for the stair key at the back desk', dossier.requisition];
   if (lock && gate.id === 'east' && room.id === 'watch' && !s.items.includes('pump')) return ['Turn the steam valve or ask Ridoc for ice', dossier.pump];
@@ -116,7 +118,7 @@ export function destination(s: Operation): Goal {
   const mark = spot(gate.x, gate.z, 1.32);
   const stair = room.room === 'stairs' || to.room === 'stairs';
   let title = 'Go to ' + to.name;
-  if (lock && gate.lock === 'ward' && room.id !== 'office') title = 'Unweave the ward at the ' + gate.name.toLowerCase();
+  if (lock && gate.lock === 'ward') title = 'Unweave the ward at the ' + gate.name.toLowerCase();
   else if (lock && gate.lock === 'seal' && !s.items.includes('decree') && !s.items.includes('wax')) title = 'Ask Sawyer to open the officers’ gate';
   else if (stair) title = (p.z > gate.z ? 'Climb to ' : 'Descend to ') + to.name;
   else if (to.id === 'brief') title = 'Reach Battle Brief before the bell';

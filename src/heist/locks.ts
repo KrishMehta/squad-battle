@@ -1,6 +1,6 @@
-import { solution } from './focus';
+import { insideRelease, solution, threadSlack, waitingForThread } from './focus';
 import type { Field } from './movement';
-import { byDoor, chamber } from './plan';
+import { byDoor } from './plan';
 import { latch, pushSide } from './space';
 import { ask, close, record, tip, type Operation, type Ward } from './state';
 
@@ -63,23 +63,22 @@ export function rotateWard(s: Operation, id: string, field: Field) {
 export function turnDoor(s: Operation, id: string, field: Field, partial = false) {
   const p = s.player;
   const o = byDoor[id], d = s.leaves[id];
+  if (!partial && waitingForThread(d)) return;
   const point = latch(o, d.open);
   s.reach = point;
   s.lastDoor = id;
   s.lift = 0.95;
-  const inside = chamber(p.x, p.z)?.id;
-  const retreat = (o.side ? (id === 'lobby' || id === 'private' ? p.x > o.x : p.x < o.x) :
-    p.z < o.z);
   if (!d.released && d.frozen <= 0) {
+    const retreat = insideRelease(p, o);
     const keys = s.items.includes('key') || s.items.includes('requisition');
-    if (o.lock === 'ward' && inside !== 'office') {
+    if (o.lock === 'ward' && !retreat) {
       s.ward = id;
       ward(s, id);
       field.cue('magic', point);
       ask(s, 'ward');
       return;
     }
-    if (retreat || o.lock === 'ward' && inside === 'office' || o.lock === 'key' && keys ||
+    if (retreat || o.lock === 'key' && keys ||
       o.lock === 'seal' && (s.items.includes('decree') || s.items.includes('wax')) ||
       o.lock === 'heat' && s.items.includes('pump') || o.lock === 'bolt') {
       d.released = true;
@@ -97,7 +96,7 @@ export function turnDoor(s: Operation, id: string, field: Field, partial = false
   if (partial) d.goal = d.goal === 0 ? pushSide(p, o) * 0.16 : 0;
   else d.goal = wasOpen ? 0 : Math.sign(d.open) || pushSide(p, o);
   if (d.goal) record(s.opened, id);
-  if (Math.abs(d.open) > 0.115 && Math.abs(d.open) < 0.22 && !d.muted) d.muted = true;
+  if (threadSlack(d)) d.muted = true;
   if (Math.abs(d.goal) > 0.66 && o.alarm && !d.muted && !d.alarmed) {
     d.alarmed = true;
     s.alarm = 18;

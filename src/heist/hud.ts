@@ -1,6 +1,6 @@
 import type { Hud, Preferences } from '../contracts';
 import { destination } from './directions';
-import { target } from './focus';
+import { target, waitingForThread } from './focus';
 import { prizes } from './intelligence';
 import { chamber } from './plan';
 import { adviser } from './recon';
@@ -18,6 +18,7 @@ export function heistHud(s: Operation, prefs: Preferences): Hud {
   const alert = suspicion(s);
   const chased = s.guards.some(g => g.pursuing);
   const action = s.page ? undefined : target(s);
+  const waitingOnDoor = action?.door && waitingForThread(s.leaves[action.door]);
   const view = prefs.tutorials && !prefs.immersive;
   const readyCount = s.mates.filter(ready).length;
   const orderCount = waiting(s).length;
@@ -50,9 +51,10 @@ export function heistHud(s: Operation, prefs: Preferences): Hud {
     stat: presenting ? '' : remaining(s),
     detail: s.page === 'orders' ? selected.name + ' · ' + Math.round(selected.reserve * 100) + '%' : presenting ? '' : status,
     speech: known ? s.line.line : undefined, speaker: known ? s.line.by : undefined,
-    prompt: s.page ? undefined : s.folding > 0 ? 'Rolling the map' : action ? '{use}  ' + action.label :
+    prompt: s.page ? undefined : s.folding > 0 ? 'Rolling the map' : waitingOnDoor ? action?.hint :
+      action ? '{use}  ' + action.label :
       chased ? 'Out of sight  ·  {run}  Run' : !s.plan.set ? '{plan}  Open the plan' : undefined,
-    hint: s.page || s.folding > 0 ? undefined : hint,
+    hint: s.page || s.folding > 0 || waitingOnDoor ? undefined : hint,
     reticle: prefs.first && !s.page, danger: Math.max(chased ? 0.94 : alert * 0.53, s.limit - s.time < 105 ? 0.38 : 0),
     marker: showGoal && distance(p, goal) > 2 ? { ...goal, label: Math.round(distance(p, goal)) + ' m' } : undefined,
     meters: presenting || s.page ? [] : [
