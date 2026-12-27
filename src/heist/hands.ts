@@ -12,6 +12,7 @@ import type { Interior } from './interior';
 import { magelight } from './magelight';
 import { eyeHeight, type Player } from './motion';
 import { dispatch, stamp, vellum } from './paper';
+import { nightPass, passDuration, showPass } from './pass';
 import { chamber, floorY } from './plan';
 import { shutterBox } from './shutter-box';
 import { distance as distanceTo, lerp, limit, relative, trace, type Leaves } from './space';
@@ -19,6 +20,7 @@ import { distance as distanceTo, lerp, limit, relative, trace, type Leaves } fro
 export interface Hold {
   file?: string;
   pickupAge?: number;
+  passAge?: number;
   door?: string;
   rolling?: boolean;
   takeRoll?: { centre: Point; turn: number };
@@ -89,6 +91,7 @@ export class Hands {
   readonly root = new T.Group();
   readonly flame = magelight();
   readonly roll: T.Group;
+  private readonly pass: T.Group;
   readonly paper: T.Mesh<T.PlaneGeometry, T.MeshStandardMaterial>;
   private readonly reverse: T.MeshStandardMaterial;
   readonly things = new Map<string, T.Group>();
@@ -113,6 +116,7 @@ export class Hands {
     const art = env.art;
     this.hardware = new Hardware(art.kit);
     this.roll = parcel(art, this.hardware);
+    this.pass = nightPass(art, this.hardware);
     // Balance reflected light against a little transmitted light. The held
     // sheet stays legible beside a candle without changing the wall chart.
     const face = art.scroll.clone();
@@ -131,7 +135,7 @@ export class Hands {
     this.roll.name = 'Military chart roll';
     this.paper.name = 'Held document';
     this.flame.name = 'Lesser magic';
-    this.root.add(this.roll, this.paper, this.flame);
+    this.root.add(this.roll, this.paper, this.flame, this.pass);
     this.handBone = rider.group.getObjectByName('PalmL')!;
     this.tip = rider.group.getObjectByName('TipsL')!;
     for (const file of files) {
@@ -431,6 +435,9 @@ export class Hands {
       if (hold.reach) reach(pose, p, chest, hold, leaves, Math.min(1, this.reaching * 1.14, hold.extend ?? 1));
     }
     if (take) pinch(pose, p, take, p.flame && !object ? litHand(0.404 * ratio ** 0.48) : undefined);
+    const age = hold.passAge ?? Infinity;
+    this.pass.visible = age >= 0 && age < passDuration && !reading && !hold.reach && !signal && !carrying;
+    if (this.pass.visible) showPass(this.pass, pose, p, age, inView, lens, aspect, eyes, env.engine.prefs.shoulder);
     rider.update(dt, pose);
     this.flame.visible = this.glow > 0.035;
     if (this.flame.visible) {
@@ -450,6 +457,14 @@ export class Hands {
       env.hand.decay = 1.21;
     }
     env.hand.intensity = this.glow * (1.934 + 0.104 * Math.sin(clock * 11.93) + 0.084 * Math.sin(clock * 29.3));
+    if (this.pass.visible && !this.flame.visible) {
+      // Warm bounce from the pass lights the guard's face beneath the visor.
+      const reflection = Math.sin(Math.PI * limit(age / passDuration));
+      env.hand.position.copy(relative(this.pass.position, p.yaw, 0.068, -0.176, 0.102));
+      env.hand.color.set(0xffd5a2);
+      env.hand.decay = 1.14;
+      env.hand.intensity = 0.197 * Math.min(1, 1.67 * reflection);
+    }
     if (reading && !this.flame.visible) {
       // A little light reflected from the vellum reaches the leather.
       env.hand.position.copy(relative(object?.position ?? paper.position, p.yaw, -0.183, 0.035, -0.076));

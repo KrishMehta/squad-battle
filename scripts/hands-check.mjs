@@ -51,6 +51,7 @@ try {
     ]);
     const prefs = preferences();
     if (touch) prefs.device = 'touch';
+    document.body.dataset.input = prefs.device;
     const engine = await createEngine(document.querySelector('canvas'), prefs);
     const game = await createHeist(engine, { mode: 'story', difficulty: 'standard', seed: 8, rider: 0 });
     let hud, tactical;
@@ -187,6 +188,24 @@ try {
     }
     custom('stride', 'gallery-run', (_, p) => { p.gait = Math.PI - 0.47; });
     custom('guarded', 'gallery-low', (_, p) => { p.flame = false; p.speed = 1.14; p.gait = 0; });
+    // The night pass is a one-use way to talk through a real challenge.
+    restore('file-decree');
+    s.page = '';
+    s.player = entrant(40, -38);
+    s.player.pitch = -0.135;
+    const dale = s.guards.find(g => g.name === 'Dale');
+    Object.assign(dale, { x: 40, y: 6, z: -39.08, yaw: Math.PI, suspicion: 0.99 });
+    const faceGuard = idleInput();
+    for (let tick = 0; tick < 490; tick++) {
+      game.step(1 / 120, faceGuard);
+      if (s.passAt == null) continue;
+      const frame = Math.round((s.time - s.passAt) * 120);
+      if (frame === 19) capture('pass-lift');
+      if (frame === 106) capture('pass');
+      if (frame === 205) capture('pass-wave');
+      if (frame === 331) capture('pass-away');
+    }
+    check(dale.mode === 'checking' && !s.graceUsed, 'failed to show the pass');
     const at = name => hero.getObjectByName(name).getWorldPosition(hero.position.clone());
     const round = v => Math.round(v * 1000) / 1000;
     const checkPickup = (id, frame) => {
@@ -308,6 +327,19 @@ try {
         if (first && name === 'gallery-light') {
           check(visible(info.left) && visible(screen(glow.position)), 'Invisible light');
         }
+        if (name.startsWith('pass')) {
+          const pass = scene.getObjectByName('Folded night pass');
+          check(pass.visible === (name !== 'pass-away'), 'Incorrect visibility of the pass');
+          if (pass.visible) {
+            info.pass = screen(pass.position);
+            info.contact = round(pass.worldToLocal(at('FingersR')).distanceTo(hero.position.clone().set(0.093, -0.04, 0)));
+            check(info.contact < 0.058, name + ' lost grip on the pass');
+            if (first && name !== 'pass-lift') {
+              check(visible(info.right) && info.pass[0] > 0.15 && info.pass[0] < 0.71, 'Pass covers the sentry');
+              check(game.hud().marker === undefined, 'Route marker over the sentry');
+            }
+          }
+        }
         if (roll.visible) info.roll = screen(roll.position);
         if (glow.visible) info.glow = screen(glow.position);
         if (first && /^(side|edge)/.test(name)) check(visible(info.right), 'Lost rotating item');
@@ -340,16 +372,16 @@ try {
   }, { ui, touch });
   const cases = process.argv.length > 3 ? process.argv.slice(3) : await study.evaluate(s => s.states);
   if (process.env.HAND_MATRIX) {
-    const critical = ['near', 'inside', 'close', 'ajar', 'far', 'lamp', 'rolling', 'last', 'roll', 'gallery-light',
+    const critical = ['pass', 'pass-wave', 'near', 'inside', 'close', 'ajar', 'far', 'lamp', 'rolling', 'last', 'roll', 'gallery-light',
       'gallery-signal', 'gallery-carry', 'carry-near', 'side', 'side-back', 'edge-left', 'zoom-back', 'key', 'wax',
       'file-clasp', 'file-sealed', 'zoom', 'tilt', 'turned', 'atlas', 'atlas-lean', 'atlas-near', 'reveal',
       'offer-garrison', 'offer-convoy', 'offer-seal', 'offer-steel'];
-    cases.push('reveal_52_t', 'reveal_88_t', 'reveal_52_left', 'reveal_69_left', 'reveal_88_left');
+    cases.push('pass_69_left', 'pass-wave_69_left', 'reveal_52_t', 'reveal_88_t', 'reveal_52_left', 'reveal_69_left', 'reveal_88_left');
     cases.push('pick-sealed-11', 'pick-sealed-23', 'pick-clasp-11', 'pick-clasp-23',
       'pick-sealed-34_52', 'pick-sealed-34_88', 'pick-sealed-34_69_t', 'pick-clasp-34_69_t',
       'pick-sealed-34-close_52', 'pick-sealed-34-close_88', 'pick-sealed-34-close_69_t');
     for (const label of critical) cases.push(label + '_52', label + '_88');
-    for (const label of ['near', 'carry-near', 'file-sealed', 'gallery-light', 'roll', 'reveal', 'offer-steel']) {
+    for (const label of ['pass', 'pass-wave', 'near', 'carry-near', 'file-sealed', 'gallery-light', 'roll', 'reveal', 'offer-steel']) {
       cases.push(label + '_69_t');
     }
   }

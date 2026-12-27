@@ -100,11 +100,12 @@ function props(s: Operation): Hold {
   return {
     shutters: { rows: s.shutters.rows, active: s.shutters.phase === 'dark' },
     door: s.lastDoor || undefined, rolling: s.folding > 0, offering: showing,
+    passAge: s.passAt !== undefined && !s.page ? s.time - s.passAt : undefined,
     carry: s.carrying && s.stage !== 'present', atlas: s.page === 'map', present, file,
     unfold: s.page === 'offer' ? limit(s.show / 1.34) : 1, reach: s.reach, extend: Math.min(1, s.lift * 3.68),
     pickupAge: s.page === 'inspect' && !s.returnPage ? s.pageTurn : undefined,
     turn: s.angle, incline: s.tilt, zoom: s.zoom, drawer: s.drawer,
-    collected: s.items.filter(id => dossier[id]?.kind === 'object' || dossier[id]?.submit)
+    collected: s.items.filter(id => id === 'decree' || dossier[id]?.kind === 'object' || dossier[id]?.submit)
   };
 }
 
@@ -161,7 +162,8 @@ export async function createHeist(engine: Engine, setup: Setup, progress: (p: nu
       const close = !!s.page || !!s.reach || (planning && p.speed < 0.6);
       const bodies = presenting ? [] : [...s.mates, ...s.guards];
       const held = props(s);
-      eyes.place(p, prefs, dt, s.leaves, bodies, close, hero, held.offering);
+      const challenge = held.passAge !== undefined && held.passAge < 2.06 && !close;
+      eyes.place(p, prefs, dt, s.leaves, bodies, close, hero, held.offering, challenge);
       env.update(s.elapsed, p, s.leaves, s.extinguished, planning, presenting);
       updateOffice(s, held);
       hands.pose(p, s.leaves, held, age <= 0.12 ? 0.125 : dt, s.elapsed, camera);

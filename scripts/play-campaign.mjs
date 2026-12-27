@@ -169,6 +169,11 @@ try {
             draw((ticks - last) / 120);
             if (renderings % 28 === 0) await frame();
           }
+          if (take && operation) {
+            const { line, passAt, time } = operation;
+            if (line.spoken === 'relief' && line.age > 1.05 && line.age < 1.07) await snap('rumour');
+            if (passAt != null && time - passAt > 0.87 && time - passAt < 0.89) await snap('pass');
+          }
           if (operation?.folding > 0 && !roll && operation.folding < 1.32) {
             roll = true;
             await snap('grip');

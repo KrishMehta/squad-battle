@@ -7,7 +7,7 @@ import { chamber, spot, type Chamber } from './plan';
 import { afterSpeech, caption, close, record, tip, type Operation } from './state';
 import { mate, ready, sight } from './squad';
 import { distance } from './space';
-import { distract, forget } from './watch';
+import { checkPass, distract, forget, occupied } from './watch';
 
 export const opening = [
   [0, 'Commandant Panchek', 'Squad leaders, executive officers, section leaders and wingleaders, step outside. Your part is over.'],
@@ -90,6 +90,7 @@ export function encounter(s: Operation, field: Field) {
     if (pass) {
       caption(s, 'Violet', 'Kestrel. The officer of the day sent me. Here’s the seal.');
       record(s.whispers, 'pass');
+      s.passAt = s.time;
       field.cue('paper');
     } else if (help) {
       c.reserve = 0;
@@ -116,7 +117,8 @@ export function encounter(s: Operation, field: Field) {
       caption(s, 'Imogen', s.mode === 'practice' ? 'You were caught. Practise getting out of sight if they come back.' : 'I’ll take this one. Run!');
     }
     for (const g of guards) {
-      if (pass || contingency === 'Cover' || !help) forget(g, 9);
+      if (pass) checkPass(g);
+      else if (contingency === 'Cover' || !help) forget(g, 9);
       else {
         g.visible = g.pursuing = false;
         g.response = 0;
@@ -154,7 +156,7 @@ export function whisper(s: Operation, field: Field) {
   if (s.line.age < s.line.hold) {
     if (s.line.by.startsWith('Watch · ')) {
       const speaker = s.guards.find(g => 'Watch · ' + g.name === s.line.by);
-      if (speaker && (speaker.mode === 'dazed' || speaker.visible && speaker.suspicion >= 0.76)) {
+      if (speaker && (occupied(speaker) || speaker.visible && speaker.suspicion >= 0.76)) {
         s.line.hold = s.line.age;
       }
     }
@@ -170,7 +172,7 @@ export function whisper(s: Operation, field: Field) {
   if (s.time < s.reminder) return;
   s.reminder = s.time + 6;
   const g = s.guards.find(g => distance(g, p) < 10 && Math.abs(g.y - p.y) < 3.6 &&
-    g.mode !== 'dazed' && g.mode !== 'chase' && !(g.visible && g.suspicion >= 0.76) && !s.whispers.includes(g.name));
+    !occupied(g) && g.mode !== 'chase' && !(g.visible && g.suspicion >= 0.76) && !s.whispers.includes(g.name));
   if (g) {
     const searching = g.mode === 'search' || g.mode === 'listen';
     const line = searching ? 'I heard it too. Check the other side.' : reports[g.name] ?? 'Keep this way clear.';

@@ -80,6 +80,7 @@ export interface Operation extends Squad {
   pickup: string;
   alarm: number;
   knocks: number;
+  passAt?: number;
   pathLength: number;
   returned: number;
   elapsedReturn: number;

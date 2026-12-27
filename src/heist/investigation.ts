@@ -10,7 +10,7 @@ import { bearer, instruct } from './squad';
 import { distance } from './space';
 import { rollTime } from './staves';
 import { afterSpeech, ask, caption, close, record, tip, type Operation } from './state';
-import { distract } from './watch';
+import { distract, occupied } from './watch';
 
 export const lineOfSupply = [8, 7, 6];
 export const fieldTasks = [
@@ -123,7 +123,7 @@ export function extract(s: Operation, field: Field) {
   const helper = s.mates.find(c => c.name === s.support);
   if (helper) instruct(s, field, helper.name, 'follow', { point: coords(s.player) }, true);
   const captain = s.guards.find(g => g.name === 'Captain');
-  if (!s.recon.swapped && captain && captain.mode !== 'dazed' && captain.reason !== 'projection') {
+  if (!s.recon.swapped && captain && !occupied(captain) && captain.reason !== 'projection') {
     distract(captain, spot(0, -118), 'map', 4.8, 52);
   }
   for (const g of s.guards) {

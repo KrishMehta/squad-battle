@@ -82,7 +82,21 @@ function helm(b: Batch, captain: boolean) {
     b.rod('brass', [sign * 0.129, 0.037, -0.022], [sign * 0.105, 0.037, -0.022], 0.014, 8, brass);
     b.rod('brass', [sign * 0.082, -0.101, -0.06], [sign * 0.067, -0.101, -0.06], 0.008, 6, brass);
   }
-  b.rod('iron', [0, 0.062, -0.144], [0, -0.049, -0.128], 0.009, 6, 0xa4adba, 0.64);
+  // Join the raised nasal to the brim. The short wings pick up the
+  // brass on the shoulder clasp even when the wearer is in shade.
+  b.rod('iron', [0, 0.064, -0.149], [0, -0.024, -0.151], 0.0084, 8, 0xc2cad4, 0.61);
+  for (const side of sides) {
+    for (let i = 0; i < 3; i++) {
+      const x = side * (0.036 - 0.007 * i);
+      b.rod('brass', [0, 0.047 - i * 0.003, -0.157], [x, 0.069 - 0.009 * i, -0.143],
+        0.0028, 6, brass, 0.47);
+    }
+    for (const a of [0.27, 0.52, 0.77, 1.02, 1.27]) {
+      const x = side * Math.sin(a) * 0.132;
+      const z = 0.014 - Math.cos(a) * 0.171;
+      b.rod('brass', [x * 0.98, 0.044, z + 0.003], [x * 1.011, 0.044, z - 0.001], 0.0037, 7, 0xffdda0, 0.71);
+    }
+  }
   const length = 17;
   const ridge = (i: number, up: number): XYZ => {
     const a = -1.36 + i * 2.9 / length;
@@ -95,6 +109,26 @@ function helm(b: Batch, captain: boolean) {
       b.rod('paint', ridge(i, 0), tip, 0.016, 7, i % 2 ? 0xdc3c2c : red, 0.68);
     }
   }
+}
+
+// The cadet rigs place the eyes at different heights above the head
+// pivot. Fit the metal band to the sculpted brow in bind space once.
+function fitHelm(root: T.Group, helm: T.Group) {
+  const bounds = (name: string) => {
+    const mesh = root.getObjectByName(name) as T.SkinnedMesh;
+    const joint = mesh.skeleton.bones.findIndex(b => b.name === 'Head');
+    const transform = mesh.skeleton.boneInverses[joint].clone().multiply(mesh.bindMatrix);
+    const positions = mesh.geometry.getAttribute('position') as T.BufferAttribute;
+    return new T.Box3().setFromBufferAttribute(positions).applyMatrix4(transform);
+  };
+  const brow = bounds('Brow'), face = bounds('Face');
+  const bottom = brow.max.y + 0.011;
+  const width = Math.max(face.max.x, -face.min.x) + 0.022;
+  const front = Math.max(-brow.min.z + 0.035, -face.min.z + 0.016);
+  const rear = face.max.z + 0.026;
+  const depth = (front + rear) / 0.34;
+  helm.scale.set(width / 0.129, (face.max.y + 0.035 - bottom) / 0.132, depth);
+  helm.position.set(0, bottom - 0.033 * helm.scale.y, 0.156 * depth - front);
 }
 
 function scarf(b: Batch, color: number, formal = false) {
@@ -203,7 +237,9 @@ export class Wardrobe {
     const root = rider.group;
     if (guard) {
       root.getObjectByName('Hair')!.visible = false;
-      root.getObjectByName('Head')!.add(this.piece(style + ' helm', b => helm(b, style === 'captain')));
+      const hat = this.piece(style + ' helm', b => helm(b, style === 'captain'));
+      fitHelm(root, hat);
+      root.getObjectByName('Head')!.add(hat);
     }
     const torso = this.piece(style + ' livery', b => {
       if (guard || official || style === 'mess') mantle(b, colors[style], official);

@@ -2,7 +2,7 @@ import type { RiderPose } from '../../rider';
 import type { Point } from '../../sim/course';
 import { head } from '../motion';
 import { floorY } from '../plan';
-import { angle, distance, heading, limit } from '../space';
+import { angle, distance, heading, limit, relative } from '../space';
 import { intel, type Cadet } from '../squad';
 import type { Operation } from '../state';
 import type { Guard } from '../watch';
@@ -145,7 +145,18 @@ export function onWatch(actor: Actor, g: Guard, s: Operation, dt: number, t: num
   pose.gazeYaw = glancing * Number(!g.visible && !alert);
   actor.nod = 0;
   let target: Point | undefined;
-  if (dazed) {
+  if (g.mode === 'checking') {
+    const age = s.time - (s.passAt ?? s.time);
+    if (age < 3.2 && distance(g, s.player) < 6) {
+      const read = limit((age - 0.22) / 0.32) * limit((1.57 - age) / 0.47);
+      target = relative(head(s.player), s.player.yaw, 0.33 * read, 0.196 * read, -0.18 * read);
+      pose.gazeYaw = 0;
+    }
+    actor.nod = -0.18 * sin(Math.PI * limit((age - 0.76) / 0.54));
+    const wave = sin(Math.PI * limit((age - 1.12) / 1.26));
+    actor.hand(pose, 1, 0.19 + 0.24 * wave, 1.091 + 0.38 * wave, -0.34, 0.42 + 0.49 * wave,
+      [0.64, 0.4, -0.4], [-0.45, 0.73, -0.09], 0.22);
+  } else if (dazed) {
     pose.state = 'exhausted';
     actor.nod = -0.291 + 0.046 * cos(t * 5.9);
     actor.hand(pose, -1, -0.112, 1.466, -0.312, 0.914, [0.17, 1, 0.19], [1, 0.085, 0.06], 0.223);

@@ -7,7 +7,7 @@ import { patrolVoice } from './overheard';
 import { chamber, spot, type PlanPoint } from './plan';
 import { angle, distance, heading, limit, obstruction, relative, trace, type Leaves } from './space';
 
-export type WatchMode = 'patrol' | 'listen' | 'search' | 'chase' | 'return' | 'dazed';
+export type WatchMode = 'patrol' | 'listen' | 'search' | 'chase' | 'return' | 'dazed' | 'checking';
 export interface Guard extends Mobile {
   name: string;
   patrol: Point[];
@@ -107,8 +107,12 @@ export function observe(g: Guard, p: Player, leaves: Leaves, light: number, chal
     (d < 1.57 ? 1.24 : 0);
 }
 
+export function occupied(g: Guard) {
+  return g.mode === 'dazed' || g.mode === 'checking';
+}
+
 export function distract(g: Guard, point: Point, reason: string, strength: number, seconds: number) {
-  if (g.mode === 'dazed' || g.mode === 'chase' && g.visible && reason !== 'projection') return false;
+  if (occupied(g) || g.mode === 'chase' && g.visible && reason !== 'projection') return false;
   if (g.response > strength && g.keep > 1) return false;
   g.mode = 'listen';
   g.last = coords(point);
@@ -134,7 +138,7 @@ export function disturb(s: Patrol, at: Point, radius: number, reason: string) {
   const walk = reason === 'steps';
   for (const g of s.guards) {
     const d = distance(g, at);
-    if (d > radius || g.mode === 'dazed' || g.mode === 'chase' && (walk || g.visible)) continue;
+    if (d > radius || occupied(g) || g.mode === 'chase' && (walk || g.visible)) continue;
     if (walk && (!unauthorised(at) || g.attention > 0 || g.visible)) continue;
     const ear = relative(g, g.yaw, 0, 0, 1.54);
     const source = { x: at.x, y: Math.max(at.y, spot(at.x, at.z).y + 1.12), z: at.z };
@@ -149,13 +153,22 @@ export function disturb(s: Patrol, at: Point, radius: number, reason: string) {
   }
 }
 
-export function forget(g: Guard, duration: number) {
+function standDown(g: Guard, duration: number) {
   stop(g);
-  g.mode = 'dazed';
   g.lockout = duration;
   g.contact = g.recently = g.suspicion = g.keep = g.response = 0;
   g.visible = g.pursuing = false;
   g.reason = '';
+}
+
+export function checkPass(g: Guard) {
+  standDown(g, 9);
+  g.mode = 'checking';
+}
+
+export function forget(g: Guard, duration: number) {
+  standDown(g, duration);
+  g.mode = 'dazed';
   g.memory.length = 0;
 }
 
@@ -246,7 +259,7 @@ export function patrol(s: Patrol, dt: number, field: Field) {
     g.recently = Math.max(0, g.recently - dt);
     g.keep -= dt;
     g.lockout -= dt;
-    if (g.mode === 'dazed') {
+    if (occupied(g)) {
       if (g.lockout <= 0) g.mode = 'return';
       else continue;
     }

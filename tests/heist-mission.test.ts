@@ -392,3 +392,43 @@ test('An exhausted lookout and a single witness cannot silently end the whole mi
   assert.ok(s.immunity > 0);
   assert.equal(s.guards[0].mode, 'dazed');
 });
+
+test('Showing the night pass preserves the backup and patrol memory, but works just once', () => {
+  const { game, s, tick, tap } = play();
+  game.begin();
+  const paper = dossier.decree;
+  s.player = entrant(paper.x, paper.z + 1.24);
+  s.player.pitch = -0.47;
+  tap('use');
+  assert.equal(s.file, 'decree');
+  tap('back');
+  assert.ok(s.items.includes('decree'));
+  assert.notEqual(target(s)?.id, 'decree', 'the pass has left the table');
+
+  s.guards = s.guards.filter(g => g.name === 'Dale');
+  s.player = entrant(40, -38);
+  const guard = s.guards[0];
+  Object.assign(guard, mobile(40, -39.08, Math.PI), { suspicion: 0.99 });
+  guard.memory.push('steam valve');
+  tick(186);
+  assert.equal(guard.mode, 'checking');
+  assert.ok(guard.memory.includes('steam valve'));
+  assert.equal(s.graceUsed, false);
+  assert.ok(s.passAt! < s.time && s.time - s.passAt! < 1);
+  assert.match(s.line.line, /Kestrel/);
+
+  const loaded = new Mission({ ...setup, restored: JSON.parse(JSON.stringify(game.save())) });
+  const r = loaded.s;
+  assert.equal(r.passAt, s.passAt);
+  assert.equal(r.guards[0].mode, 'checking');
+  const input = idleInput();
+  for (let i = 0; i < 1640; i++) loaded.step(1 / 120, input);
+  assert.notEqual(r.guards[0].mode, 'checking');
+  assert.equal(r.immunity, 0);
+  Object.assign(r.guards[0], mobile(40, -39.08, Math.PI), { mode: 'patrol', suspicion: 0.99 });
+  for (let i = 0; i < 203; i++) loaded.step(1 / 120, input);
+  assert.ok(r.detections >= 2);
+  assert.notEqual(r.guards[0].mode, 'checking');
+  assert.equal(r.passAt, s.passAt);
+  assert.ok(r.graceUsed || r.won === false);
+});

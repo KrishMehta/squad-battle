@@ -6,7 +6,7 @@ import { avoid, head } from './motion';
 import { coords, face, mobile, stop, travel, type Field, type Mobile } from './movement';
 import { byDoor, chamber, doors, inside, rooms, spot } from './plan';
 import { distance, limit, openFloor, pushSide, relative, trace } from './space';
-import { distract, forget, type Guard, type Patrol } from './watch';
+import { distract, forget, occupied, type Guard, type Patrol } from './watch';
 
 export const team = ['Imogen', 'Liam', 'Rhiannon', 'Nadine', 'Quinn', 'Sawyer', 'Ridoc', 'Emery', 'Heaton'] as const;
 export type Name = typeof team[number];
@@ -222,7 +222,7 @@ export function closestGuard(s: Patrol, p: Point, radius: number, requireSight =
   let best: Guard | undefined;
   for (const g of s.guards) {
     const d = distance(g, p);
-    if (d >= radius || g.mode === 'dazed') continue;
+    if (d >= radius || occupied(g)) continue;
     if (requireSight && !sight(g, relative(p, 0, 0, 0, 1.21), s)) continue;
     radius = d;
     best = g;

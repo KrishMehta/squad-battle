@@ -47,7 +47,7 @@ export function overheard(s: Operation): Speech | undefined {
   if (!part || s.stage === 'present') return;
   const { voice, age, speaker } = part;
   const p = speaker === 'Off duty 0' ? messGuards[0] : speaker === 'Off duty 1' ? messGuards[1] :
-    s.guards.find(g => g.name === speaker && g.mode !== 'dazed');
+    s.guards.find(g => g.name === speaker && g.mode !== 'dazed' && g.mode !== 'checking');
   if (!p) return;
   const point = { x: p.x, y: p.y + (speaker === 'Captain' ? 1.72 : 1.58), z: p.z };
   return { voice, age, point, blocked: obstruction(head(s.player), point, s.leaves) };

@@ -93,5 +93,7 @@ export function actionChecks(state, s, room, props) {
     document: s.page === 'inspect', map: s.page === 'map', ward: s.page === 'ward', carry: s.carrying && p.speed > 0.8,
     flame: p.flame && !s.page, signet: s.mates.some(c => c.order === 'cast' && c.focus > 0),
     door: !!s.lastDoor && !s.page && Math.abs(s.leaves[s.lastDoor].goal - s.leaves[s.lastDoor].open) > 0.1,
+    pass: s.passAt != null && s.time - s.passAt > 0.42 && s.time - s.passAt < 1.87,
+    speaking: !!s.line.spoken && s.line.age < s.line.hold,
     rolling: s.folding > 0, pitch: s.page === 'offer', case: s.page === 'case' };
 }

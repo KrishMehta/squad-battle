@@ -43,9 +43,12 @@ export function heistHud(s: Operation, prefs: Preferences): Hud {
   const carrying = s.shutters.phase === 'dark' ? ' · Lamps ' + Math.ceil(s.shutters.until - s.time) + ' s' :
     s.carrying ? ' · Map secured' : '';
   const risk = chased ? 'Break sight' : alert > 0.2 ? 'Suspicion' : 'Light';
-  const status = s.stage === 'planning' ? 'Three hours · 60 points' : orderCount ? orderCount + ' on signal' :
-    readyCount + '/9 ready' + carrying;
-  const showGoal = view && !s.page && s.difficulty !== 'expert' && s.plan.set && !action &&
+  const wavedThrough = s.passAt !== undefined && s.time - s.passAt < 13 && s.immunity > 0;
+  const status = s.stage === 'planning' ? 'Three hours · 60 points' :
+    wavedThrough ? 'Pass accepted · ' + Math.ceil(s.immunity) + ' s' :
+      orderCount ? orderCount + ' on signal' : readyCount + '/9 ready' + carrying;
+  const checking = s.passAt !== undefined && s.time - s.passAt < 3.12;
+  const showGoal = view && !checking && alert < 0.68 && !s.page && s.difficulty !== 'expert' && s.plan.set && !action &&
     (s.difficulty === 'guided' || s.carrying || s.stage === 'scout' || s.stage === 'study' || s.tipTime <= 0);
   return {
     title: room.name, objective: presenting || s.page ? '' : objective,
@@ -55,8 +58,8 @@ export function heistHud(s: Operation, prefs: Preferences): Hud {
     prompt: s.page ? undefined : s.folding > 0 ? 'Rolling the map' : waitingOnDoor ? action?.hint :
       action ? '{use}  ' + action.label :
       chased ? 'Out of sight  ·  {run}  Run' : !s.plan.set ? '{plan}  Open the plan' : undefined,
-    hint: s.page || s.folding > 0 || waitingOnDoor ? undefined : hint,
-    reticle: prefs.first && !s.page, danger: reported ? 0 : Math.max(chased ? 0.94 : alert * 0.53, s.limit - s.time < 105 ? 0.38 : 0),
+    hint: s.page || s.folding > 0 || waitingOnDoor || checking && !action ? undefined : hint,
+    reticle: prefs.first && !s.page && (!checking || !!action), danger: reported ? 0 : Math.max(chased ? 0.94 : alert * 0.53, s.limit - s.time < 105 ? 0.38 : 0),
     marker: showGoal && distance(p, goal) > 2 ? { ...goal, label: Math.round(distance(p, goal)) + ' m' } : undefined,
     meters: presenting || s.page ? [] : [
       ...(p.stamina < 0.96 ? [{ label: 'Stamina', value: p.stamina, tone: 'gold' as const }] : []),

@@ -103,7 +103,8 @@ export function target(s: Operation, far = false): Target | undefined {
     if (Math.abs(file.x - p.x) > (far ? 18 : 6) || Math.abs(file.z - p.z) > (far ? 18 : 6)) continue;
     if (file.id === 'field' && s.drawer < 0.84 || file.id === 'drawer' && s.drawerOpen && !s.items.includes('field')) continue;
     const used = s.items.includes(file.id);
-    if (used && file.id !== 'shutters' && (file.kind === 'object' || file.kind === 'mechanism' || file.submit || file.kind === 'decoy')) continue;
+    const carried = file.id === 'decree' || file.kind === 'object' || file.submit;
+    if (used && file.id !== 'shutters' && (carried || file.kind === 'mechanism' || file.kind === 'decoy')) continue;
     const drawer = file.id === 'drawer';
     const verb = file.id === 'shutters' ? 'Set the patrol lamps' : drawer ? s.drawerOpen ? 'Close the drawer' : 'Open the drawer' : file.id === 'pump' ? 'Turn the steam valve' :
       file.kind === 'tip' ? file.name : (file.kind === 'decoy' ? 'Ring · ' : used ? 'Read · ' : 'Inspect · ') + file.name;
