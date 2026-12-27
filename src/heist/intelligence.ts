@@ -20,6 +20,7 @@ export interface File extends Point {
   submit?: Submission;
   effect?: string;
 }
+export const steamVent = spot(44, -33.5, 0.04);
 export const files: File[] = [];
 function add(id: string, name: string, author: string, text: string, x: number, z: number, h: number,
   kind: FileKind = 'paper', effect?: string, submit?: Submission) {
@@ -52,7 +53,7 @@ add('decree', 'Night pass', 'Officer of the day',
   40.4, 27.43, 0.985, 'paper', 'The pass opens the officers’ gate and grants one challenge without arrest.');
 add('pump', 'Steam valve', 'Service engineer',
   'Release the pressure here to cool both brass latches. The whistle carries across the mess. A little ice would do the same work in silence.',
-  32, -3.28, 0.946, 'mechanism', 'Both hot latches have cooled.');
+  32, -3.28, 0.946, 'mechanism', 'Both latches are cold. They’ll hear that whistle on the landing.');
 add('rumour', 'Listen at the table', 'Off-duty guards',
   '“Where are we to report for relief?” “The courtyard well. If the captain asks, we were checking the stair when the bell rang.”',
   56, 11.87, 0.93, 'tip', 'The relief assembles at the well in the courtyard.');

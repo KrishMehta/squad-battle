@@ -57,7 +57,7 @@ export function heistHud(s: Operation, prefs: Preferences): Hud {
     detail: s.page === 'lectern' ? 'Reported in time' : s.page === 'orders' ? selected.name + ' · ' + Math.round(selected.reserve * 100) + '%' : presenting ? '' : status,
     speech: known ? s.line.line : undefined, speaker: known ? s.line.by : undefined,
     prompt: s.page ? undefined : s.folding > 0 ? 'Rolling the map' : waitingOnDoor ? action?.hint :
-      action ? '{use}  ' + action.label :
+      action ? (action.approach ? '' : '{use}  ') + action.label :
       chased ? 'Out of sight  ·  {run}  Run' : !s.plan.set ? '{plan}  Open the plan' : undefined,
     hint: s.page || s.folding > 0 || waitingOnDoor || checking && !action ? undefined : hint,
     reticle: prefs.first && !s.page && (!checking || !!action), danger: reported ? 0 : Math.max(chased ? 0.94 : alert * 0.53, s.limit - s.time < 105 ? 0.38 : 0),

@@ -12,6 +12,7 @@ export type Target = Aim & {
   id: string;
   label: string;
   hint?: string;
+  approach?: boolean;
   cost: number;
 };
 
@@ -108,8 +109,11 @@ export function target(s: Operation, far = false): Target | undefined {
     const drawer = file.id === 'drawer';
     const verb = file.id === 'shutters' ? 'Set the patrol lamps' : drawer ? s.drawerOpen ? 'Close the drawer' : 'Open the drawer' : file.id === 'pump' ? 'Turn the steam valve' :
       file.kind === 'tip' ? file.name : (file.kind === 'decoy' ? 'Ring · ' : used ? 'Read · ' : 'Inspect · ') + file.name;
-    check({ kind: 'file', point: file, id: file.id, label: verb, file: file.id,
-      hint: file.kind === 'decoy' ? 'The sound will draw the watch' : undefined }, file.kind === 'tip' ? 4.71 : 1.89, 0.94);
+    const hint = file.kind === 'decoy' ? 'The sound will draw the watch' :
+      file.id === 'pump' ? 'Steam draws the watch · {signal}  Ridoc can freeze it quietly' : undefined;
+    const approach = file.id === 'pump' && !far && distance(p, file) > 1.21;
+    check({ kind: 'file', point: file, id: file.id, label: approach ? 'Step closer to turn the valve' : verb,
+      file: file.id, hint, approach }, file.kind === 'tip' ? 4.71 : 1.89, 0.94);
   }
   for (const o of doors) {
     if (Math.abs(o.x - p.x) > (far ? 19 : 5) || Math.abs(o.z - p.z) > (far ? 19 : 5)) continue;

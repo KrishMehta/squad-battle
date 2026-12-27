@@ -15,6 +15,7 @@ import { watchMess } from './mess';
 import { ceiling, chamber, chambers, doors, openings, props, rooms, rugs, walls, type Chamber, type Opening } from './plan';
 import { limit, type Leaves } from './space';
 import { studyWall } from './study-wall';
+import { landingGrate } from './valve';
 
 const smooth = T.MathUtils.smoothstep;
 const distanceTo = (r: Chamber, p: Point) => Math.hypot(
@@ -259,6 +260,7 @@ export class Interior {
     }
     if (r.id === 'court') court(art, objects, b);
     if (r.id === 'watch') watchMess(art, objects);
+    if (r.id === 'walk') landingGrate(b);
     b.bake(art.kit, objects);
     for (const [i, l] of lamps.entries()) {
       if (l.room !== r.id || !['hall', 'orb'].includes(l.kind)) continue;

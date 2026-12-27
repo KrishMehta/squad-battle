@@ -16,11 +16,13 @@ import { nightPass, passDuration, showPass } from './pass';
 import { chamber, floorY } from './plan';
 import { shutterBox } from './shutter-box';
 import { distance as distanceTo, lerp, limit, relative, trace, type Leaves } from './space';
+import { steamValve, type Valve } from './valve';
 
 export interface Hold {
   file?: string;
   pickupAge?: number;
   passAge?: number;
+  valve?: Valve;
   door?: string;
   rolling?: boolean;
   takeRoll?: { centre: Point; turn: number };
@@ -96,6 +98,7 @@ export class Hands {
   private readonly reverse: T.MeshStandardMaterial;
   readonly things = new Map<string, T.Group>();
   private readonly hardware: Hardware;
+  private readonly valve?: ReturnType<typeof steamValve>;
   private readonly shutters?: ReturnType<typeof shutterBox>;
   private glow = 0;
   private tucked = 0;
@@ -152,17 +155,13 @@ export class Hands {
         this.hardware.mount(file.id, g);
       } else if (file.id === 'shutters') {
         this.shutters = shutterBox(g, art, this.hardware);
-      } else if (file.id === 'pump' || file.kind === 'decoy') {
+      } else if (file.id === 'pump') {
+        this.valve = steamValve(g, art);
+      } else if (file.kind === 'decoy') {
         const b = new Batch(), f = new Frame(b, 0, 0, 0);
-        if (file.kind === 'decoy') {
-          f.rod('timber', [0, -0.98, 0], [0, 0.46, 0], 0.04, oak);
-          f.rod('brass', [0, 0, 0], [0, 0.33, 0], 0.195, gold, 15, 0.39);
-          f.ring('brass', 0, 0.05, 0, 0.18, 0.026, gold, true);
-        } else {
-          f.rod('iron', [0, 0, 0], [0, 0.28, 0], 0.038);
-          f.ring('brass', 0, 0.28, 0, 0.22, 0.03, gold, true);
-          f.box('brass', 0, 0.28, 0, 0.45, 0.037, 0.038);
-        }
+        f.rod('timber', [0, -0.98, 0], [0, 0.46, 0], 0.04, oak);
+        f.rod('brass', [0, 0, 0], [0, 0.33, 0], 0.195, gold, 15, 0.39);
+        f.ring('brass', 0, 0.05, 0, 0.18, 0.026, gold, true);
         b.bake(art.kit, g);
       }
     }
@@ -432,7 +431,7 @@ export class Hands {
           curl: 0.108 + 0.37 * (1 - raise), weight: limit(raise * 1.47)
         };
       }
-      if (hold.reach) reach(pose, p, chest, hold, leaves, Math.min(1, this.reaching * 1.14, hold.extend ?? 1));
+      if (hold.reach) reach(pose, p, chest, hold, leaves, Math.min(1, this.reaching * 1.14, hold.extend ?? 1), eyes);
     }
     if (take) pinch(pose, p, take, p.flame && !object ? litHand(0.404 * ratio ** 0.48) : undefined);
     const age = hold.passAge ?? Infinity;
@@ -483,9 +482,11 @@ export class Hands {
       const hidden = id === 'field' && (hold.drawer ?? 0) < 0.85;
       g.visible = hold.file !== id && !hidden && !hold.collected?.includes(id) && distanceTo(p, item) < 28;
     }
+    this.valve?.update(hold.valve, env.engine.prefs.reduced);
   }
 
   dispose() {
+    this.valve?.dispose();
     this.root.removeFromParent();
     this.root.traverse(o => {
       if (o instanceof T.Mesh && o.parent !== this.paper && o.geometry !== this.env.art.geometry) o.geometry.dispose();

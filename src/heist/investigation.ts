@@ -1,6 +1,6 @@
 import { sheetReady, trackChart } from './brief';
 import { regroupHint, rollReach, type Target } from './focus';
-import { dossier, pins, prizes, warMap, type File, type Submission } from './intelligence';
+import { dossier, pins, prizes, steamVent, warMap, type File, type Submission } from './intelligence';
 import { turnDoor } from './locks';
 import { coords, type Field } from './movement';
 import { spot } from './plan';
@@ -63,8 +63,11 @@ function handle(s: Operation, f: File, field: Field) {
         if (s.drawerOpen) tip(s, 'A field return · Look down into the drawer');
       } else {
         record(s.items, f.id);
-        field.cue('wind', f);
+        s.valve = { at: s.time, frozen: false };
+        field.cue('steam', f);
         field.noise(f, 48, 'steam');
+        // The pressure line vents in the stair landing, beyond the closed door.
+        field.noise(steamVent, 31, 'steam');
         caption(s, 'Violet', f.effect!);
       }
       break;
@@ -162,6 +165,7 @@ export function followRoad(s: Operation, i: number, field: Field) {
 }
 
 export function collect(s: Operation, action: Target, field: Field, partial = false) {
+  if (action.approach) return tip(s, action.label);
   s.reach = coords(action.point);
   s.lastDoor = '';
   s.lift = 0.91;

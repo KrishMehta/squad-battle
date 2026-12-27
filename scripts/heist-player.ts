@@ -444,10 +444,13 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
   if (escape === 'east') yield choose('exit');
   if (escape === 'west') { yield choose('exit'); yield choose('exit'); }
   yield choose('roster');
-  if (route === 'centre') {
+  // Take Ridoc along for a quiet, direct run. On the longer route the
+  // pressure release draws the watch to the stair while we study the rooms.
+  const freeze = route === 'east' && !recon && !study;
+  if (route === 'centre' || freeze) {
     yield choose('role/Ridoc');
     yield choose('role/Ridoc');
-    yield choose('role/Heaton');
+    if (route === 'centre') yield choose('role/Heaton');
   }
   yield delay(study ? 8 : 0.41, 'roster');
   yield choose('back');
@@ -509,9 +512,10 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     yield* read('watchlist');
     if (recon) yield* watchMess();
     else {
-      yield* go(32, -1.83);
+      yield* go(32, freeze ? -1.83 : -2.42);
       yield* look(32, -3.28, -0.5);
-      yield key('use');
+      if (freeze) yield* order('Ridoc');
+      else yield key('use');
     }
     yield* door('east');
     if (recon) {

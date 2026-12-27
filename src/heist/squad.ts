@@ -31,7 +31,7 @@ export const intel: Record<Name, { rider: number; title: string; line: string; c
   Sawyer: { rider: 3, title: 'Shape metal', cue: 'bend', cost: 0.36, time: 1.82, reach: 2.1,
     line: 'He can bend a lock, raise the spiral bolt, silence a warning thread or free a map fastening. Heat and wards resist him.' },
   Ridoc: { rider: 2, title: 'Freeze', cue: 'ice', cost: 0.38, time: 1.4, reach: 4.6,
-    line: 'He cools steam latches, stills alarms or jams a closed door against the watch. A frozen bolt needs time to thaw.' },
+    line: 'Freeze the valve to cool both latches quietly, or point to one hot lock. He can also silence bells and jam a closed door.' },
   Emery: { rider: -1, title: 'Quiet wind', cue: 'wind', cost: 0.49, time: 1.14, reach: 10,
     line: 'Put out a nearby chandelier and muffle our footsteps. Keep him close to help lift the chart on the run back.' },
   Heaton: { rider: -1, title: 'Rally', cue: 'signal', cost: 0.54, time: 1.36, reach: 9,
@@ -105,6 +105,7 @@ export interface Squad extends Patrol {
   support: string;
   pending: string;
   commandTime: number;
+  valve?: { at: number; frozen: boolean };
 }
 
 export const mate = (s: Squad, name: Name) => s.mates[team.indexOf(name)];
@@ -156,6 +157,11 @@ export function deploy(s: Squad, field: Field) {
   }
 }
 
+export function loose(s: Squad, id: string) {
+  const file = dossier[id];
+  return (file?.kind === 'object' || file?.kind === 'paper') && !s.items.includes(id);
+}
+
 export function instruct(s: Squad, field: Field, name: Name, order: Order, aim: Aim, silent = false) {
   const c = mate(s, name), spell = intel[name];
   const cast = order === 'cast' || order === 'stage';
@@ -169,8 +175,16 @@ export function instruct(s: Squad, field: Field, name: Name, order: Order, aim: 
       field.say(name, 'Show me an unbroken ward on one of the General’s doors.');
       return false;
     }
-    if ((name === 'Ridoc' || name === 'Sawyer') && !d && (name !== 'Sawyer' || aim.pin == null && !aim.map)) {
-      field.say(name, name === 'Sawyer' ? 'Point to a metal lock, alarm or chart pin.' : 'I need a door. A hot latch, a bell thread or a bolt.');
+    if (!d && (name === 'Ridoc' && aim.file !== 'pump' || name === 'Sawyer' && aim.pin == null && !aim.map)) {
+      field.say(name, name === 'Sawyer' ? 'Point to a metal lock, alarm or chart pin.' : 'Show me a door or the steam valve in the mess.');
+      return false;
+    }
+    if (name === 'Ridoc' && aim.file === 'pump' && s.items.includes('pump')) {
+      field.say(name, 'Both latches are already cold.');
+      return false;
+    }
+    if (name === 'Rhiannon' && aim.file && !s.carrying && !loose(s, aim.file)) {
+      field.say(name, aim.file === 'pump' ? 'That wheel is fixed. Ridoc can seal it with ice.' : 'Show me a loose object I can draw to us.');
       return false;
     }
     if (name === 'Rhiannon' && !aim.file && !aim.map && aim.pin == null && !s.carrying) {
@@ -299,7 +313,7 @@ function power(s: Squad, c: Cadet, field: Field) {
         line = 'I have the ring. Get the other end.';
       } else {
         const file = dossier[target.file!];
-        if (!file || !['object', 'paper'].includes(file.kind) || s.items.includes(file.id)) return fail('It has to be loose.');
+        if (!loose(s, target.file!)) return fail('It has to be loose.');
         s.pending = file.id;
         line = 'Got it. Have a look at this.';
       }
@@ -323,6 +337,13 @@ function power(s: Squad, c: Cadet, field: Field) {
       break;
     }
     case 'Ridoc':
+      if (target.file === 'pump') {
+        if (s.items.includes('pump')) return fail('Both latches are already cold.');
+        s.valve = { at: s.time, frozen: true };
+        s.items.push('pump');
+        line = 'Both latches are cold. No whistle.';
+        break;
+      }
       if (!o || !d) return fail('Hold still. I can’t see the door.');
       if (o.lock === 'heat' && !d.released) {
         d.released = true;

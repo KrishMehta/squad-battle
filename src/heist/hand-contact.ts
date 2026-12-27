@@ -4,10 +4,11 @@ import type { RiderPose } from '../rider';
 import type { Grasp } from '../rider/pose';
 import type { Point } from '../sim/course';
 import type { Hold } from './hands';
-import { warMap } from './intelligence';
+import { dossier, warMap } from './intelligence';
 import type { Player } from './motion';
 import { byDoor } from './plan';
 import { lerp, limit, relative, swing, trace, type Leaves } from './space';
+import { wheelAngle } from './valve';
 
 const smooth = (x: number) => x * x * (3 - 2 * x);
 
@@ -72,10 +73,11 @@ export function ringPoint(mark: Point, p: Point, angle: number) {
   };
 }
 
-export function reach(pose: RiderPose, p: Player, chest: Point, hold: Hold, leaves: Leaves, weight: number) {
+export function reach(pose: RiderPose, p: Player, chest: Point, hold: Hold, leaves: Leaves, weight: number, first = false) {
   const shoulder = relative(chest, p.yaw, 0, 0.165);
   const target = new Vector3().copy(hold.reach!);
   const door = hold.door && byDoor[hold.door];
+  const turn = hold.valve && !hold.valve.frozen && target.x === dossier.pump.x && target.z === dossier.pump.z;
   let grip: Grasp;
   if (hold.rolling) {
     // Press the near half of the broad sheet, then follow the outside
@@ -88,6 +90,12 @@ export function reach(pose: RiderPose, p: Player, chest: Point, hold: Hold, leav
     target.y = chest.y + 0.143 + 0.039 * coil;
     const towards = seam < warMap.z ? 1 : -1;
     grip = { fingers: [towards * s, 0.21, towards * c], palm: [c, 0, -s], curl: 0.14 + 0.21 * coil, weight };
+  } else if (turn) {
+    const a = wheelAngle(hold.valve!.age);
+    target.add(new Vector3(0.219 * Math.sin(a), 0.354, 0.219 * Math.cos(a)));
+    const lean = smooth(limit((target.distanceTo(shoulder) - 0.532) / 0.569)) * weight;
+    pose.reach = { amount: lean, first };
+    grip = { fingers: [-0.58, -0.13, -0.76], palm: [-0.56, -0.85, 0.32], curl: 0.61, weight };
   } else if (door) {
     target.copy(ringPoint(target, p, swing(door, leaves[door.id].open)));
     const close = limit((0.819 - target.distanceTo(shoulder)) / 0.176);
@@ -100,7 +108,7 @@ export function reach(pose: RiderPose, p: Player, chest: Point, hold: Hold, leav
     grip = { fingers: [-0.16, 0.3, -0.85], palm: [0, -1, -0.12], curl: 0.22, weight };
   }
   const safe = trace(shoulder, target, leaves, 0.055);
-  target.lerp(shoulder, 1 - safe).sub(shoulder).clampLength(0, 0.708);
+  target.lerp(shoulder, 1 - safe).sub(shoulder).clampLength(0, turn ? 1.172 : 0.708);
   pose.rightHand = target.add(shoulder);
   pose.rightGrip = grip;
 }

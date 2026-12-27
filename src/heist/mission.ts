@@ -15,7 +15,7 @@ import { argue, conclude, present, reveal, witness } from './presentation';
 import { restoreLight, setShutters, shutters } from './shutters';
 import { angle, distance, latch, limit, obstruction, openFloor, trace } from './space';
 import { followSheet } from './staves';
-import { burden, contingencies, coordinate, deploy, instruct, join, mate, release, roles, routes, team,
+import { burden, contingencies, coordinate, deploy, instruct, join, loose, mate, release, roles, routes, team,
   type Name, type Order } from './squad';
 import { ask, caption, close, record, start, tip, type Operation } from './state';
 import { encounter, enterRoom, introduce, whisper } from './story';
@@ -61,7 +61,9 @@ export class Mission {
       if (o.lock === 'heat') s.selected = 'Ridoc';
       else if (o.lock === 'ward') s.selected = 'Nadine';
       else s.selected = 'Sawyer';
-    } else if (s.command.file || s.command.map || s.command.pin != null) s.selected = 'Rhiannon';
+    } else if (s.command.file === 'pump') s.selected = 'Ridoc';
+    else if (s.command.file) s.selected = s.carrying || loose(s, s.command.file) ? 'Rhiannon' : 'Liam';
+    else if (s.command.map || s.command.pin != null) s.selected = 'Rhiannon';
     else if (s.command.guard) s.selected = 'Imogen';
     ask(s, s.command.name ? 'orders' : 'members', s.command.name ? 'members' : '');
   }

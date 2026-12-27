@@ -88,6 +88,7 @@ export const cues: Record<Cue, Layer[]> = {
   lock: [['locked', 0.49]],
   unlock: [['key', 0.49], ['seal', 0.38, 1.16, 0.46]],
   drawer: [['drawer', 0.61]],
+  steam: [['scrape1', 0.28, 0.82, 0.153], ['air', 0.66, 1.41, 0.238], ['air', 0.51, 0.89, 0.67], ['seal', 0.21, 1.22, 0.57]],
   paper: [['sheet', 0.46]],
   map: [['roll', 0.42, 1.1, 0, -0.17], ['slide', 0.36, 1.31, 0.44, 0.23], ['fold', 0.23, 1.23, 1.67]],
   stamp: [['stamp', 0.73]],

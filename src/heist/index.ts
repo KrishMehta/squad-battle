@@ -98,6 +98,7 @@ function props(s: Operation): Hold {
   const file = s.page === 'inspect' ? s.file : showing && !present ?
     Object.keys(dossier).find(key => dossier[key].submit === s.selection) : undefined;
   return {
+    valve: s.valve ? { age: s.time - s.valve.at, frozen: s.valve.frozen } : undefined,
     shutters: { rows: s.shutters.rows, active: s.shutters.phase === 'dark' },
     door: s.lastDoor || undefined, rolling: s.folding > 0, offering: showing,
     passAge: s.passAt !== undefined && !s.page ? s.time - s.passAt : undefined,

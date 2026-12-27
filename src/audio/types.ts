@@ -5,7 +5,7 @@ export type Cue =
   | 'mount' | 'takeoff' | 'wing' | 'call' | 'flag' | 'gate' | 'fall' | 'catch' | 'land' | 'horn' | 'strain'
   | 'punch' | 'hit' | 'block' | 'dodge' | 'grapple' | 'throw' | 'pin' | 'escape' | 'bell' | 'cheer' | 'gasp' | 'crowd'
   | 'stone' | 'wood' | 'metal' | 'gravel' | 'grass' | 'carpet' | 'mat' | 'leather' | 'armour' | 'breath'
-  | 'murmur' | 'door' | 'close' | 'creak' | 'lock' | 'unlock' | 'drawer' | 'paper' | 'map' | 'stamp'
+  | 'murmur' | 'door' | 'close' | 'creak' | 'lock' | 'unlock' | 'drawer' | 'steam' | 'paper' | 'map' | 'stamp'
   | 'signal' | 'distract' | 'alert' | 'danger' | 'flame' | 'magic' | 'memory' | 'sight' | 'retrieve'
   | 'ice' | 'bend' | 'projection' | 'ward' | 'wind';
 

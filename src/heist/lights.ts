@@ -49,6 +49,7 @@ lamp(1.55, -120.3, 1.62, 'wick', 4.1);
 lamp(5.9, -111.63, 1.35, 'wick', 3.5);
 lamp(-1.8, 99.9, 1.27, 'wick', 3.4);
 lamp(1.8, 99.9, 1.27, 'wick', 3.4);
+lamp(31.435, -3.345, 1.51, 'wick', 3.42);
 
 export function exposure(p: Player, extinguished: number[]) {
   if (p.flame) return 1;

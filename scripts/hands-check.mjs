@@ -188,6 +188,47 @@ try {
     }
     custom('stride', 'gallery-run', (_, p) => { p.gait = Math.PI - 0.47; });
     custom('guarded', 'gallery-low', (_, p) => { p.flame = false; p.speed = 1.14; p.gait = 0; });
+    // Drive both releases through the same interaction and signet paths as play.
+    custom('valve', 'file-decree', s => {
+      s.page = '';
+      s.tipTime = 0;
+      s.line.age = s.line.hold;
+      s.player = entrant(32, -2.43);
+      s.player.pitch = -0.49;
+      s.insights.push('watch');
+      const ridoc = s.mates.find(c => c.name === 'Ridoc');
+      Object.assign(ridoc, { x: 33.36, y: 0, z: -1.73, order: 'wait', tired: 0, reserve: 1 });
+    });
+    const wheel = idleInput();
+    for (const [name, z] of [['wheel', -2.43], ['extended', -2.13], ['far-wheel', -1.65]]) {
+      restore('valve');
+      s.player.z = z;
+      wheel.pressed.add('use');
+      for (let i = 0; i <= 122; i++) {
+        game.step(1 / 120, wheel);
+        wheel.pressed.clear();
+        if (i === 21 && name === 'wheel') capture('grasp-wheel');
+        if (i === 48) capture(name);
+        if (i === 73 && name === 'wheel') capture('turn-wheel');
+        if (i === 121 && name === 'wheel') capture('steam');
+      }
+      if (name === 'far-wheel') {
+        check(!s.valve && !s.reach, 'Turned the wheel from beyond arm’s reach');
+      } else check(s.valve && !s.valve.frozen, 'The wheel did not open the line');
+    }
+    restore('valve');
+    s.player.z = -1.86;
+    s.player.pitch = -0.342;
+    wheel.pressed.add('signal');
+    game.step(1 / 120, wheel);
+    wheel.pressed.clear();
+    check(s.selected === 'Ridoc', 'Wrong cadet signalled for valve');
+    game.choose('select/Ridoc');
+    capture('valve-order');
+    game.choose('order/cast');
+    for (let i = 0; i < 268; i++) game.step(1 / 120, wheel);
+    check(s.valve?.frozen, 'The wheel did not freeze');
+    capture('ice');
     // The night pass is a one-use way to talk through a real challenge.
     restore('file-decree');
     s.page = '';
@@ -340,6 +381,19 @@ try {
             }
           }
         }
+        if (s.valve) {
+          const hub = scene.getObjectByName('Valve handwheel');
+          const needle = scene.getObjectByName('Pressure needle');
+          const cloud = scene.getObjectByName('Escaping steam');
+          const frost = scene.getObjectByName('Rime on the valve');
+          const grip = hub.localToWorld(hero.position.clone().set(0, 0.354, 0.219));
+          info.grip = at('FingersR').sub(grip).toArray().map(round);
+          if (s.reach) check(Math.hypot(...info.grip) < 0.048, name + ' lost grip on the wheel');
+          info.needle = round(needle.rotation.z);
+          check(frost.visible === s.valve.frozen, 'Ice on the wrong valve');
+          if (name === 'steam') check(cloud.visible && info.needle > 1.4, 'No steam or pressure drop');
+          if (name === 'ice') check(info.needle > 1.4, 'Frozen valve still hot');
+        }
         if (roll.visible) info.roll = screen(roll.position);
         if (glow.visible) info.glow = screen(glow.position);
         if (first && /^(side|edge)/.test(name)) check(visible(info.right), 'Lost rotating item');
@@ -372,7 +426,7 @@ try {
   }, { ui, touch });
   const cases = process.argv.length > 3 ? process.argv.slice(3) : await study.evaluate(s => s.states);
   if (process.env.HAND_MATRIX) {
-    const critical = ['pass', 'pass-wave', 'near', 'inside', 'close', 'ajar', 'far', 'lamp', 'rolling', 'last', 'roll', 'gallery-light',
+    const critical = ['wheel', 'extended', 'ice', 'pass', 'pass-wave', 'near', 'inside', 'close', 'ajar', 'far', 'lamp', 'rolling', 'last', 'roll', 'gallery-light',
       'gallery-signal', 'gallery-carry', 'carry-near', 'side', 'side-back', 'edge-left', 'zoom-back', 'key', 'wax',
       'file-clasp', 'file-sealed', 'zoom', 'tilt', 'turned', 'atlas', 'atlas-lean', 'atlas-near', 'reveal',
       'offer-garrison', 'offer-convoy', 'offer-seal', 'offer-steel'];
@@ -381,7 +435,7 @@ try {
       'pick-sealed-34_52', 'pick-sealed-34_88', 'pick-sealed-34_69_t', 'pick-clasp-34_69_t',
       'pick-sealed-34-close_52', 'pick-sealed-34-close_88', 'pick-sealed-34-close_69_t');
     for (const label of critical) cases.push(label + '_52', label + '_88');
-    for (const label of ['pass', 'pass-wave', 'near', 'carry-near', 'file-sealed', 'gallery-light', 'roll', 'reveal', 'offer-steel']) {
+    for (const label of ['wheel', 'extended', 'ice', 'pass', 'pass-wave', 'near', 'carry-near', 'file-sealed', 'gallery-light', 'roll', 'reveal', 'offer-steel']) {
       cases.push(label + '_69_t');
     }
   }

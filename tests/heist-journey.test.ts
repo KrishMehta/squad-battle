@@ -18,6 +18,7 @@ test('Retrieve the chart without triggering a single alarm, alert or pursuit', (
   assert.equal(s.alerts, 0);
   assert.equal(s.detections, 0);
   assert.equal(s.knocks, 0);
+  assert.ok(s.valve?.frozen && s.actions.includes('Ridoc'));
   assert.equal(s.graceUsed, false);
   assert.ok(s.coordinated >= 1);
   assert.ok(s.actions.includes('Quinn') && s.actions.includes('Emery') && s.actions.includes('Rhiannon'));
@@ -101,6 +102,10 @@ for (const [route, stairs, entrance] of wings) {
       assert.equal(s.crossed, stairs);
       assert.equal(s.routeBack, escape);
       assert.equal(s.plan.entry.toLowerCase(), route);
+      if (route === 'east' && read) {
+        assert.equal(s.valve?.frozen, false);
+        assert.ok(s.detections > 0);
+      }
       assert.equal(s.plan.exit.toLowerCase(), exit);
       assert.ok(s.prizes.includes('map') && s.opened.includes(entrance));
       assert.ok(s.leaves[door].released);

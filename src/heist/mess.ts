@@ -163,12 +163,8 @@ function steam(f: Frame) {
   dial.rod('brass', [0, -0.454, 0], [0, -0.169, 0], 0.048, gold);
   dial.rod('brass', [0, 0, -0.04], [0, 0, 0.031], 0.206, gold, 20);
   dial.rod('leaf', [0, 0, 0.029], [0, 0, 0.037], 0.178, pale, 20);
-  for (let i = -5; i <= 5; i++) {
-    const a = i * 0.429;
-    dial.box('leaf', Math.sin(a) * 0.139, Math.cos(a) * 0.139, 0.039,
-      0.013, i % 2 ? 0.041 : 0.026, 0.003, i > 2 ? 0xb42921 : 0x262729, 0, -a);
-  }
-  dial.rod('iron', [0, 0, 0.052], [0.088, 0.078, 0.052], 0.016, pale, 6, 0.13);
+  dial.ring('brass', 0, 0, 0.034, 0.181, 0.011, gold);
+  // The moving needle and wheel use the same pressure state in steamValve.
 }
 
 function messTable(f: Frame, shade: Shade) {
@@ -186,6 +182,8 @@ function messTable(f: Frame, shade: Shade) {
     steam(f);
     shade(offset(f, 1.424, -0.24), 1.12);
     shade(offset(f, 0, 0.72), 0.67);
+    shade(offset(f, -0.565, 0.655), 0.45);
+    shade(offset(f, -1.06, 0.278, -0.38), 0.89, 0.27);
     shade(offset(f, 0.681, -0.24), 2.32, 0.274);
     shade(offset(f, 0, 0.256), 0.2, 1.516);
   } else if (f.z < 0) {
