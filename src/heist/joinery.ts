@@ -1,6 +1,7 @@
 import * as T from 'three';
 
 import { random, type Batch, type XYZ } from '../scene/kit';
+import { archive } from './bindings';
 import { Atelier, Frame, gold, half, oak, pale, smoke, stone, walnut } from './craft';
 import type { Prop } from './plan';
 import { mapCabinet, studyDesk } from './study';
@@ -10,14 +11,6 @@ export function candle(art: Atelier, root: T.Group, f: Frame, x: number, y: numb
   f.rod('paint', [x, y + 0.035, z], [x, y + h, z], 0.044, 0xffe1ad, 10);
   f.rod('ember', [x, y + h + 0.01, z], [x + 0.012, y + h + 0.108, z], 0.026, 0xffdb95, 7, 0.02);
   art.halo(root, f.at(x, y + h + 0.063, z), 0.86);
-}
-
-function volume(f: Frame, x: number, y: number, z: number, w: number, h: number, color: number, d = 0.25) {
-  f.box('timber', x, y + h / 2, z, w, h, d, color);
-  f.box('paint', x, y + h * 0.5, z - 0.013, w * 0.76, h - 0.014, d + 0.01, 0xf4dea1);
-  for (const k of [0.13, 0.71, 0.81]) {
-    f.box('brass', x, y + k * h, z + d * 0.5, w * 0.96, 0.011, 0.008, gold);
-  }
 }
 
 function furniture(f: Frame, w: number, d: number, h: number, detailed: boolean) {
@@ -70,38 +63,6 @@ function sword(f: Frame, x: number, y: number, z: number, size: number) {
   f.rod('timber', [x, y, z], [x, y + size * 0.23, z], 0.032, walnut);
   f.rod('brass', [x - 0.17, y + size * 0.21, z], [x + 0.17, y + size * 0.21, z], 0.026, gold);
   f.rod('brass', [x, y - 0.07, z], [x, y + 0.027, z], 0.041, gold, 9, 0.61);
-}
-
-function books(f: Frame, width: number, d: number, h: number, rich: boolean) {
-  const rand = random(Math.floor((f.x + 100) * 7 + f.z));
-  const rows = Math.floor(h / 0.47);
-  f.box('timber', 0, h / 2, -d * 0.37, width, h, d * 0.25, smoke);
-  for (let j = 0; j <= rows; j++) {
-    const y = j * (h - 0.122) / rows + 0.052;
-    f.box('timber', 0, y, 0, width, 0.085, d, oak);
-    if (j === rows) continue;
-    const inset = 0.1;
-    for (let x = -width / 2 + 0.21; x < width / 2 - 0.17;) {
-      const w = (rich ? 0.11 : 0.215) * (0.6 + rand() * 0.96);
-      const bookH = (0.64 + rand() * 0.34) * ((h - 0.122) / rows - 0.086);
-      const tint = [0x66231e, 0x244542, 0x47475a, 0xbb7d45, 0x98533f, 0x7f6954, 0x763529][Math.floor(rand() * 7)];
-      if (rand() > 0.042) {
-        const dz = d * 0.5 - inset - rand() * 0.057;
-        if (rich) volume(f, x, y + 0.048, dz - 0.11, w, bookH, tint, 0.31);
-        else {
-          f.box('timber', x, y + 0.048 + bookH / 2, dz - 0.1, w, bookH, 0.31, tint);
-          f.box('brass', x, y + 0.048 + bookH * 0.78, dz + 0.056, w * 0.83, 0.023, 0.007, gold);
-        }
-      }
-      x += w + 0.013;
-    }
-  }
-  const count = Math.ceil(width / 1.74);
-  for (let i = 0; i <= count; i++) {
-    const x = (width - 0.12) * (i / count - 0.5);
-    f.box('timber', x, h / 2, 0, 0.138, h, d + 0.04, walnut);
-    f.box('brass', x, h / 2, d * 0.5 + 0.029, 0.028, h * 0.99, 0.024, gold);
-  }
 }
 
 export function placeProp(art: Atelier, root: T.Group, b: Batch, prop: Prop) {
@@ -177,7 +138,9 @@ export function placeProp(art: Atelier, root: T.Group, b: Batch, prop: Prop) {
       }
       break;
     }
-    case 'bookcase': books(f, w, d, h, rich); break;
+    case 'bookcase':
+      archive(root, art, f, w, d, h, rich);
+      break;
     case 'bench':
     case 'bed':
       furniture(f, w, d, h * 0.74, false);

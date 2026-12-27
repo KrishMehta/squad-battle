@@ -99,11 +99,13 @@ function fixture(art: Atelier, parent: T.Group, b: Batch, l: Lamp, r: Chamber) {
     return;
   }
   const h = ceiling(r) - l.y;
+  // Two library lamps hang over a narrow gap at the back of the stacks.
+  const radius = r.id === 'library' && l.x === -31 ? 0.316 : 0.51;
   f.rod('iron', [0, 0.7, 0], [0, h, 0], 0.022);
-  f.ring('iron', 0, 0, 0, 0.51, 0.048, 0xe8a674, true);
-  f.ring('brass', 0, -0.04, 0, 0.51, 0.014, gold, true);
+  f.ring('iron', 0, 0, 0, radius, 0.048, 0xe8a674, true);
+  f.ring('brass', 0, -0.04, 0, radius, 0.014, gold, true);
   for (let i = 0; i < 8; i++) {
-    const x = 0.51 * Math.sin(i * Math.PI / 4), z = 0.51 * Math.cos(i * Math.PI / 4);
+    const x = radius * Math.sin(i * Math.PI / 4), z = radius * Math.cos(i * Math.PI / 4);
     if (!(i % 2)) f.rod('iron', [0, 0.74, 0], [x, 0, z], 0.016);
     f.rod('brass', [x, -0.02, z], [x, 0.09, z], 0.037, gold, 6, 1.61);
     f.rod('paint', [x, 0.08, z], [x, 0.22, z], 0.034, 0xffece6, 6);
