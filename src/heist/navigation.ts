@@ -1,4 +1,4 @@
-import { doors, spot, type PlanPoint } from './plan';
+import { chamber, chambers, doors, openings, spot, type Chamber, type PlanPoint } from './plan';
 import { againstDoor, distance, openFloor, type Leaves } from './space';
 
 // Half-metre sampling retains both sides of a partly opened door. The grid
@@ -28,7 +28,13 @@ export function straight(a: PlanPoint, b: PlanPoint, leaves?: Leaves, radius = 0
   return true;
 }
 
+const edges = openings.map(o => {
+  const dx = o.side ? 0.7 : 0, dz = o.side ? 0 : 0.7;
+  return { a: chamber(o.x + dx, o.z + dz)!, b: chamber(o.x - dx, o.z - dz)!, o };
+});
+
 export class Navigator {
+  private readonly zones = new Map<Chamber, number>();
   readonly grid: Uint8Array;
   readonly passable: Uint8Array;
   private fingerprint = '';
@@ -50,6 +56,14 @@ export class Navigator {
     if (state === this.fingerprint) return;
     this.fingerprint = state;
     this.version++;
+    // A locked ward can disconnect an entire floor. Avoid searching the
+    // accessible half of the building once per companion while it turns.
+    chambers.forEach((r, i) => this.zones.set(r, i));
+    for (const { a, b, o } of edges) {
+      if (o.door && !this.leaves[o.id].released) continue;
+      const from = this.zones.get(a), to = this.zones.get(b)!;
+      if (from !== to) for (const [r, n] of this.zones) if (n === from) this.zones.set(r, to);
+    }
     this.grid.set(base!);
     this.passable.set(base!);
     for (const o of doors) {
@@ -85,6 +99,10 @@ export class Navigator {
   }
 
   path(a: PlanPoint, b: PlanPoint, ignoreDoors: boolean | 'unlocked' = false) {
+    if (ignoreDoors === 'unlocked') {
+      const startRoom = chamber(a.x, a.z), endRoom = chamber(b.x, b.z);
+      if (startRoom && endRoom && this.zones.get(startRoom) !== this.zones.get(endRoom)) return [];
+    }
     const clear = (start: PlanPoint, end: PlanPoint) => {
       if (ignoreDoors !== 'unlocked') return straight(start, end, ignoreDoors ? undefined : this.leaves);
       const n = Math.ceil(distance(start, end) / 0.23);

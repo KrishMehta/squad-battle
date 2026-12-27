@@ -1,0 +1,209 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { idleInput } from '../src/contracts';
+import { target } from '../src/heist/focus';
+import { dossier, files, pins, podium, table, warMap } from '../src/heist/intelligence';
+import { matched, ward, wrap } from '../src/heist/locks';
+import { Mission } from '../src/heist/mission';
+import { entrant } from '../src/heist/motion';
+import { mobile } from '../src/heist/movement';
+import { byDoor, doors, spot } from '../src/heist/plan';
+import { close, remaining } from '../src/heist/state';
+import { distance, heading, openFloor } from '../src/heist/space';
+import { mate } from '../src/heist/squad';
+
+const setup = { seed: 8, mode: 'story', rider: 0, difficulty: 'standard' } as const;
+function play() {
+  const game = new Mission(setup);
+  const input = idleInput();
+  const s = game.s;
+  const tick = (n: number) => { for (let i = 0; i < n; i++) game.step(1 / 120, input); };
+  const tap = (key: 'use' | 'peek' | 'signal' | 'back' | 'light' | 'plan') => {
+    input.pressed.add(key);
+    tick(1);
+    input.pressed.clear();
+  };
+  return { game, s, tick, tap, choose: game.choose.bind(game) };
+}
+
+test('All documents and mechanisms are reachable from several open positions', () => {
+  const { s } = play();
+  for (const [id, q] of [...files.map(f => [f.id, f] as const), ['chart', warMap], ['pin0', pins[0]],
+    ['pin1', pins[1]], ['podium', podium], ['table', table]] as const) {
+    s.drawerOpen = id === 'field';
+    s.drawer = Number(s.drawerOpen);
+    let count = 0;
+    for (let n = 0; n < 24; n++) {
+      const a = n * Math.PI / 12;
+      const p = s.player = entrant(q.x + 1.29 * Math.sin(a), q.z + 1.29 * Math.cos(a));
+      if (!openFloor(p.x, p.z, s.leaves)) continue;
+      p.yaw = heading(p, q);
+      p.pitch = Math.atan2(q.y - p.y - 1.63, 1.29);
+      if (target(s)?.id === id) count++;
+    }
+    assert.ok(count >= 4, id + ' ' + count);
+  }
+});
+
+test('Every door latch can be targeted from both sides and the camera never substitutes for the body', () => {
+  const { s } = play();
+  for (const o of doors) {
+    for (const sign of [-1, 1]) {
+      const p = s.player = entrant(o.x + (o.side ? 1.45 * sign : 0), o.z + (o.side ? 0 : 1.45 * sign));
+      p.yaw = heading(p, o);
+      assert.equal(target(s)?.door, o.id, o.id);
+    }
+  }
+  s.player = entrant(0, -105.1);
+  assert.equal(target(s)?.id, 'office');
+  assert.notEqual(target(s, true)?.file, 'official');
+});
+
+test('Planning affects assignments and slow orders, inspection and the deadline use the same clock', () => {
+  const { s, tick, tap, choose } = play();
+  assert.equal(remaining(s), '03:00:00');
+  tap('use');
+  assert.equal(s.page, 'plan');
+  tick(1200);
+  choose('entry');
+  choose('roster');
+  choose('role/Liam');
+  choose('back');
+  choose('deploy');
+  assert.equal(s.plan.entry, 'Centre');
+  assert.equal(mate(s, 'Liam').order, 'wait');
+  tap('signal');
+  const before = s.time;
+  tick(1200);
+  assert.ok(Math.abs(s.time - before - 2.1) < 1e-5);
+  tap('back');
+  s.time = s.limit - 0.07;
+  tick(10);
+  assert.equal(s.won, false);
+  assert.equal(remaining(s), '00:00:00');
+});
+
+for (const id of ['office', 'private', 'cloak']) test('Solve the linked rings at ' + id + ' and open without sounding the alarm', () => {
+  const { game, s, tick, tap, choose } = play();
+  game.begin();
+  s.guards = [];
+  const o = byDoor[id];
+  const p = s.player = entrant(o.x + (o.side ? Math.sign(o.x) * 1.36 : 0), o.z + (o.side ? 0 : 1.43));
+  p.yaw = heading(p, o);
+  tap('use');
+  assert.equal(s.page, 'ward');
+  const w = ward(s, id);
+  for (let i = 0; i < 3; i++) {
+    choose('ring' + i);
+    for (let j = 0; j < 12 && !matched(w, i); j++) choose(wrap(w.targets[i] - w.ticks[i]) <= 6 ? 'cw' : 'ccw');
+  }
+  assert.equal(s.leaves[id].released, true);
+  tap('peek');
+  tick(75);
+  assert.equal(Math.abs(s.leaves[id].open), 0.16);
+  tap('use');
+  tick(160);
+  assert.equal(Math.abs(s.leaves[id].open), 1);
+  assert.equal(s.leaves[id].alarmed, false);
+});
+
+test('An office investigation survives mid-document restore and needs a physical assistant to lift the chart', () => {
+  const { game, s, choose, tap, tick } = play();
+  s.stage = 'study'; s.plan.set = true; s.intro = 30;
+  s.guards = [];
+  s.player = entrant(-5.72, -110.91);
+  s.player.pitch = -0.77;
+  tap('use');
+  tick(120);
+  assert.equal(s.drawer, 1);
+  tap('use');
+  assert.equal(s.file, 'field');
+  const snapshot = JSON.parse(JSON.stringify(game.save()));
+  const fresh = new Mission({ ...setup, restored: snapshot });
+  assert.deepEqual(JSON.parse(JSON.stringify(fresh.save())), snapshot);
+  fresh.choose('zoom');
+  assert.notEqual(fresh.s.zoom, s.zoom);
+  choose('back');
+  s.player = entrant(5.22, -116.81); s.player.yaw = Math.PI / 2;
+  tap('use');
+  assert.equal(s.page, 'chart');
+  choose('post/1');
+  assert.equal(s.trace.length, 0);
+  for (const n of [8, 7, 6]) choose('post/' + n);
+  choose('proof/1');
+  for (const q of pins) {
+    s.player = entrant(q.x - 1.13, q.z); s.player.yaw = Math.PI / 2;
+    tap('use');
+  }
+  assert.deepEqual(s.engaged, [0, 1]);
+  s.player = entrant(7.01, -116.81); s.player.yaw = Math.PI / 2;
+  tap('use');
+  assert.equal(s.folding, 0);
+  Object.assign(mate(s, 'Rhiannon'), mobile(6, -119.5));
+  tap('use');
+  tick(324);
+  assert.equal(s.carrying, true);
+  assert.equal(s.stage, 'escape');
+  assert.ok(s.prizes.includes('map') && s.prizes.includes('garrison'));
+});
+
+for (const [submission, answers, win] of [
+  ['map', [1, 0, 2], true], ['map', [0, 0, 2], false], ['steel', [1], false],
+  ['convoy', [2, 1], false], ['garrison', [1, 0], true]
+] as const) test('Present ' + submission + ' to the judges and ' + (win ? 'win' : 'lose'), () => {
+  const { s, game, tick, tap, choose } = play();
+  game.begin();
+  s.prizes = [submission];
+  s.items = ['field', 'official'];
+  s.player = entrant(34, 76);
+  s.time = s.limit - 1;
+  tap('use');
+  assert.equal(s.page, 'lectern');
+  choose('submit/' + submission);
+  const stoppedAt = s.time;
+  for (let i = 0; i < 4; i++) {
+    tick(220);
+    assert.equal(s.part, i);
+    choose('next');
+  }
+  assert.equal(s.time, stoppedAt);
+  choose('offer');
+  for (const a of answers) choose('answer/' + a);
+  assert.equal(s.page, 'judgement');
+  choose('conclude');
+  assert.equal(s.won, win);
+  assert.equal(s.verdict, win ? 60 : 0);
+});
+
+test('The lamp key, officer’s pass and cooling valve give independent routes through the watch', () => {
+  for (const [door, item] of [['west', 'key'], ['guard', 'decree'], ['east', 'pump']]) {
+    const { game, s, tap } = play();
+    game.begin();
+    const gate = byDoor[door];
+    s.player = entrant(gate.x, gate.z + 1.5);
+    tap('use');
+    assert.equal(s.leaves[door].released, false);
+    s.items.push(item);
+    tap('use');
+    assert.equal(s.leaves[door].released, true);
+    assert.equal(s.leaves[door].alarmed, door === 'guard');
+  }
+});
+
+test('An exhausted lookout and a single witness cannot silently end the whole mission on first contact', () => {
+  const { game, s, tick } = play();
+  game.begin();
+  s.player = entrant(0, -99.5);
+  s.player.flame = true;
+  s.guards = s.guards.slice(-1);
+  Object.assign(s.guards[0], mobile(0, -98.6));
+  Object.assign(mate(s, 'Imogen'), mobile(1.3, -100.12));
+  mate(s, 'Liam').reserve = 0;
+  tick(370);
+  assert.equal(s.detections, 1);
+  assert.equal(s.graceUsed, true);
+  assert.equal(s.won, undefined);
+  assert.ok(s.immunity > 0);
+  assert.equal(s.guards[0].mode, 'dazed');
+});
