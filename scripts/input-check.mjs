@@ -146,6 +146,31 @@ async function run(touch) {
     }
     await stage(leg);
     await verify('Stage selection', s => s.leg === leg && s.rider === (leg === 'mats' ? 2 : 0));
+    if (leg === 'race') {
+      // The bordered corner is the tip. Check its final screen direction,
+      // including the rotation supplied by the deployed stylesheet.
+      await page.locator('#bearing').evaluate(marker => {
+        const sample = marker.cloneNode(true);
+        marker.replaceWith(sample);
+        try {
+          sample.classList.add('outside');
+          sample.hidden = false;
+          for (let k = 0; k < 8; k++) {
+            const angle = k * Math.PI / 4;
+            sample.style.setProperty('--angle', angle + 'rad');
+            const style = getComputedStyle(sample.querySelector('i'));
+            const transform = new DOMMatrix(style.transform);
+            const dx = parseFloat(style.borderRightWidth) - parseFloat(style.borderLeftWidth);
+            const dy = parseFloat(style.borderBottomWidth) - parseFloat(style.borderTopWidth);
+            const tip = new DOMPoint(dx, dy).matrixTransform(transform);
+            const dot = tip.x * Math.cos(angle) + tip.y * Math.sin(angle);
+            if (!(dot > Math.hypot(tip.x, tip.y) * 0.999)) throw Error('Wrong arrow direction at ' + angle);
+          }
+        } finally {
+          sample.replaceWith(marker);
+        }
+      });
+    }
     note('Started ' + leg);
   }
 
