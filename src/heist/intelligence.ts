@@ -100,3 +100,10 @@ export const pins = [spot(8.39, -118.926, 1.62), spot(8.39, -114.694, 1.62)];
 export const warMap = spot(8.47, -116.81, 2.05);
 export const table = spot(0, 99.76, 0.918);
 export const podium = spot(34, 74.44, 1.16);
+
+export const posts = [
+  ['Briar', 0.13, 0.64, 180], ['Moor', 0.2, 0.44, 82], ['Hart', 0.31, 0.27, 60],
+  ['Rook', 0.425, 0.43, 140], ['Merrow', 0.55, 0.29, 90], ['Quarry', 0.685, 0.18, 65],
+  ['Northcut', 0.84, 0.31, 18], ['Glass Ford', 0.73, 0.54, 12], ['Red Fell', 0.53, 0.65, 48],
+  ['White Gate', 0.35, 0.77, 240], ['Banner', 0.64, 0.82, 96], ['Sparrow', 0.88, 0.72, 41]
+] as const;

@@ -2,6 +2,7 @@ import * as T from 'three';
 
 import { blade, wing } from '../emblem';
 import { random } from '../scene/kit';
+import { posts } from './intelligence';
 import { chambers, openings } from './plan';
 
 export type Pen = CanvasRenderingContext2D;
@@ -95,13 +96,6 @@ export function rose(c: Pen, x: number, y: number, r: number) {
   c.fillText('N', 0, -r * 1.07);
   c.restore();
 }
-
-export const posts = [
-  ['Briar', 0.13, 0.64, 180], ['Moor', 0.2, 0.44, 82], ['Hart', 0.31, 0.27, 60],
-  ['Rook', 0.425, 0.43, 140], ['Merrow', 0.55, 0.29, 90], ['Quarry', 0.685, 0.18, 65],
-  ['Northcut', 0.84, 0.31, 18], ['Glass Ford', 0.73, 0.54, 12], ['Red Fell', 0.53, 0.65, 48],
-  ['White Gate', 0.35, 0.77, 240], ['Banner', 0.64, 0.82, 96], ['Sparrow', 0.88, 0.72, 41]
-] as const;
 
 export function campaignMap() {
   const w = 2048, h = 1280;

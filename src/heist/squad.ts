@@ -163,7 +163,7 @@ export function instruct(s: Squad, field: Field, name: Name, order: Order, aim: 
         field.say(name, 'I need a sentry in reach. Point to one if you can.');
         return false;
       }
-      aim = { ...aim, guard: g.name, point: coords(g) };
+      aim = { guard: g.name, point: coords(g) };
     }
   }
   c.order = order;
@@ -377,7 +377,7 @@ function perform(s: Squad, c: Cadet, field: Field, dt: number) {
     // A latch belongs to two rooms. Approach the side Violet marked,
     // keeping the actual fitting as the target for reach and line of sight.
     let approach = p;
-    if (c.aim.door) {
+    if (c.aim.door && (c.name === 'Sawyer' || c.name === 'Nadine' || c.name === 'Ridoc')) {
       const o = byDoor[c.aim.door];
       const side = pushSide(distance(o, s.player) < 3.2 ? s.player : c, o);
       approach = spot(o.x + (o.side ? -0.87 * side : 0.23), o.z + (o.side ? 0.23 : 0.87 * side));
