@@ -1,4 +1,5 @@
 import type { Point } from '../sim/course';
+import { nextClue } from './brief';
 import { dossier, pins, podium, table, warMap } from './intelligence';
 import { compared } from './investigation';
 import { chamber, chambers, openings, spot, type Chamber, type Opening, type PlanPoint } from './plan';
@@ -72,6 +73,8 @@ export function returning(s: Operation) {
 export function objective(s: Operation): Goal {
   if (!s.plan.set) return ['Plan the operation with Imogen', table];
   if (returning(s)) return ['Present the intelligence at Battle Brief', podium];
+  const clue = nextClue(s);
+  if (clue) return [clue.title, clue.file];
   switch (s.plan.target) {
     case 'steel': return ['Find a flight clasp in the stores', dossier.clasp];
     case 'convoy': return ['Find the convoy ledger in Dispatch', dossier.convoy];

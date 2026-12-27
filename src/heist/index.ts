@@ -22,7 +22,7 @@ export interface Heist extends Activity {
   choose(key: string): void;
 }
 
-function officeProps(env: Interior) {
+function officeProps(env: Interior, atlas: Atlas) {
   const wall = env.root.getObjectByName('Military map') as T.Mesh<T.PlaneGeometry, T.Material>;
   const drawer = env.root.getObjectByName('Map drawer')!;
   const clamps = ['West pin', 'East pin'].map(name => env.root.getObjectByName(name)!);
@@ -32,10 +32,22 @@ function officeProps(env: Interior) {
   wall.geometry = paper;
   const at = wall.position.clone();
   const seam = new T.Vector3();
+  let replacement: T.Mesh | undefined;
   return (s: Operation, hold: Hold) => {
     drawer.position.z = 0.694 * s.drawer;
     for (const [i, pin] of clamps.entries()) pin.position.y = s.engaged.includes(i) ? 0.258 : 0;
     wall.visible = !s.carrying && s.stage !== 'present';
+    if (s.recon.fitted && (s.folding > 0 || s.carrying) && !replacement) {
+      const copy = atlas.classroom();
+      copy.emissiveIntensity = env.art.globe.emissiveIntensity;
+      replacement = new T.Mesh(env.art.geometry, copy);
+      replacement.name = 'Classroom chart';
+      replacement.position.copy(at);
+      replacement.position.x += 0.012;
+      replacement.quaternion.copy(wall.quaternion);
+      replacement.scale.copy(wall.scale);
+      wall.parent!.add(replacement);
+    }
     if (!wall.visible || !s.folding) return;
     const t = 1 - s.folding / 2.6;
     const ease = t * t * (3 - 2 * t);
@@ -99,8 +111,8 @@ export async function createHeist(engine: Engine, setup: Setup, progress: (p: nu
   const hero = rider;
   const hands = new Hands(env, hero);
   const shade = env.art.shadow(hands.root, [0, 0, 0], 1.4, 1.29);
-  const updateOffice = officeProps(env);
   const atlas = new Atlas(env.art, hands.paper, env.root.getObjectByName('Military map') as T.Mesh);
+  const updateOffice = officeProps(env, atlas);
   let age = 0;
   return {
     camera, mission, env, atlas,

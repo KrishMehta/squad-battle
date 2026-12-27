@@ -7,6 +7,7 @@ import { openFloor } from '../heist/space';
 import { ask, type Operation } from '../heist/state';
 import type { Preferences } from '../contracts';
 import { button, el, escape, kbd, register, setContents } from './dom';
+import { documents, frameSheet } from './investigation';
 
 type Ink = CanvasRenderingContext2D;
 const gold = '#ddbc81', ivory = '#fff2c8';
@@ -73,7 +74,9 @@ function markup(page: Prompt, prefs: Preferences) {
   if (!page.art) return prompt;
   const [w, h] = page.art === 'ward' ? [720, 720] : page.art === 'floor' ? [1400, 920] : [2048, 1280];
   const label = page.art === 'floor' ? 'Point to an open area to direct a squad member' :
-    page.art === 'ward' ? 'Turn each ring until the marks align' : 'Select a military outpost';
+    page.art === 'ward' ? 'Turn each ring until the marks align' :
+      page.art === 'pair' ? 'The two accounts you have chosen' :
+        page.art === 'mount' ? 'Tap to turn the sheet or drag it into the mounts' : 'Select a military outpost';
   return '<div class="illustration"><canvas id="vellum" width="' + w + '" height="' + h + '" aria-label="' +
     label + '"></canvas></div>' + prompt;
 }
@@ -86,6 +89,22 @@ export class TacticalUI {
   private game?: Heist;
   constructor(onSelect: (key: string) => void) {
     register(this.root, onSelect);
+    let drag: { x: number; y: number; id: number } | undefined;
+    this.root.addEventListener('pointerdown', e => {
+      if (this.game?.mission.s.page !== 'mount' || (e.target as Element).id !== 'vellum') return;
+      drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      (e.target as Element).setPointerCapture(e.pointerId);
+    });
+    this.root.addEventListener('pointercancel', () => { drag = undefined; });
+    this.root.addEventListener('pointerup', e => {
+      if (!drag || drag.id !== e.pointerId || this.game?.mission.s.page !== 'mount') return;
+      const size = Math.max(10, el('vellum').offsetWidth * 47 / 2048);
+      const x = Math.round((e.clientX - drag.x) / size), y = Math.round((e.clientY - drag.y) / size);
+      drag = undefined;
+      if (!x && !y) onSelect('rotate');
+      for (let i = 0; i < Math.min(8, Math.abs(x)); i++) onSelect(x < 0 ? 'left' : 'right');
+      for (let i = 0; i < Math.min(6, Math.abs(y)); i++) onSelect(y < 0 ? 'up' : 'down');
+    });
     this.root.addEventListener('click', e => {
       const canvas = e.target as HTMLElement;
       if (canvas.id !== 'vellum' || !this.game) return;
@@ -96,7 +115,10 @@ export class TacticalUI {
       if (!point) return;
       const [x, y] = point;
       const { s } = this.game.mission;
-      if (s.page === 'chart') {
+      if (s.page === 'compare') {
+        const id = s.recon.documents[x < 0.5 ? 0 : 1];
+        if (id) onSelect('source/' + id);
+      } else if (s.page === 'chart') {
         const i = posts.findIndex(([, u, v]) => Math.hypot((u - x) * 1.6, v - y) < 0.079);
         if (i >= 0) onSelect('post/' + i);
       } else if (s.page === 'ward') {
@@ -160,10 +182,12 @@ export class TacticalUI {
         this.root.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true });
       }
     }
-    if (page.art && !physical && (this.redraw < 0 || s.elapsed - this.redraw > 0.21)) {
+    if (page.art && !physical && (this.redraw < 0 || page.art === 'floor' && s.elapsed - this.redraw > 0.21)) {
       this.redraw = s.elapsed;
       const ctx = el<HTMLCanvasElement>('vellum').getContext('2d')!;
       if (page.art === 'ward') rings(ctx, s);
+      else if (page.art === 'pair') documents(ctx, activity);
+      else if (page.art === 'mount') frameSheet(ctx, activity);
       else {
         const print = page.art === 'floor' ? activity.atlas.campus(s) : activity.atlas.frontier(s);
         ctx.drawImage(print.map!.image as HTMLCanvasElement, 0, 0);

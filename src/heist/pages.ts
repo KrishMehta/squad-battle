@@ -1,35 +1,19 @@
+import { leads, nextClue, sheetReady } from './brief';
 import { returning } from './directions';
+import { fieldPrompt } from './field-pages';
 import { targetName } from './focus';
 import { dossier, posts, prizes } from './intelligence';
 import { compared, fieldTasks } from './investigation';
 import { matched, ward } from './locks';
 import { byDoor, chamber } from './plan';
 import { offers, questions } from './presentation';
+import { action, back, resume, type Prompt } from './prompts';
 import { distance } from './space';
 import { info, intel, mate, ready, waiting } from './squad';
 import type { Operation } from './state';
 
-export interface Choice {
-  key: string;
-  label: string;
-  detail?: string;
-  featured?: boolean;
-  disabled?: boolean;
-}
+export type { Prompt } from './prompts';
 
-export interface Prompt {
-  heading: string;
-  tag: string;
-  body?: string;
-  choices: Choice[];
-  hint?: string;
-  art?: 'ward' | 'floor' | 'field';
-}
-
-const action = (key: string, label: string, detail?: string, featured = false, disabled = false): Choice =>
-  ({ key, label, detail, featured, disabled });
-const back = action('back', 'Back');
-const resume = action('resume', 'Return');
 const approach = {
   West: 'Find the lamp key in the west passage. Climb to the Registry, take the spiral stair and go through the aides’ rooms.',
   Centre: 'Cross the court. Get a seal for the officers’ gate or take Sawyer. Keep the warning threads quiet.',
@@ -42,6 +26,8 @@ const backup = {
 };
 export function pageFor(s: Operation, first = true, read = false): Prompt | undefined {
   const plan = s.plan;
+  const search = action('leads', 'Reconnaissance', s.recon.lead === 'direct' ? 'Optional' : leads[s.recon.lead]);
+  const fit = sheetReady(s) && !s.recon.fitted ? [action('mount', 'Fit the teaching copy', 'Avoid the alarm', true)] : [];
   const room = chamber(s.player.x, s.player.z)!;
   switch (s.page) {
     case 'plan':
@@ -49,7 +35,7 @@ export function pageFor(s: Operation, first = true, read = false): Prompt | unde
         tag: 'Flame Section  /  Imogen in command', heading: 'The last challenge',
         body: 'Bring the most valuable prize for an enemy of Navarre to Battle Brief. We have three hours. The winning squad takes sixty points.',
         choices: [
-          action('target', 'Objective', prizes[plan.target].title),
+          action('target', 'Objective', prizes[plan.target].title), search,
           action('entry', 'Way in', plan.entry), action('exit', 'Way out', plan.exit),
           action('backup', 'If caught', plan.backup), action('roster', 'Assign the squad', '9 cadets'),
           action('map', 'Study the plan'), plan.set ? resume : action('deploy', 'Give the signal', undefined, true)
@@ -68,8 +54,8 @@ export function pageFor(s: Operation, first = true, read = false): Prompt | unde
       return {
         tag: 'Basgiath  /  ' + room.name, heading: 'Command levels', art: 'floor',
         body: returning(s) ? 'Take ' + prizes[plan.target].title.toLowerCase() + ' to the lectern at Battle Brief.' :
-          approach[plan.entry],
-        choices: [action('notes', 'Evidence', String(s.read.length)), action('target', 'Objective', prizes[plan.target].title), action('entry', 'Way in', plan.entry),
+          nextClue(s)?.title ?? approach[plan.entry],
+        choices: [search, action('notes', 'Evidence', String(s.read.length)), action('target', 'Objective', prizes[plan.target].title), action('entry', 'Way in', plan.entry),
           action('exit', 'Way out', plan.exit), plan.set ? action('signal', 'Squad orders') : action('plan', 'Planning'),
           action('back', 'Fold the plan', undefined, true)],
         hint: plan.set ? 'Blue marks you, gold the squad and red the watch. Select a place on the plan to give an order.' :
@@ -78,7 +64,7 @@ export function pageFor(s: Operation, first = true, read = false): Prompt | unde
     case 'notes':
       return { tag: 'Field notes  /  Violet', heading: 'Evidence',
         body: s.read.length ? 'Open a report to review it. The clock keeps running.' : 'Your notes will appear here as you examine objects and overhear the watch.',
-        choices: [...s.read.map(id => action('read/' + id, dossier[id].name, dossier[id].author)), back] };
+        choices: [action('evidence', 'Build the case', s.recon.proven.length + ' / 3'), ...s.read.map(id => action('read/' + id, dossier[id].name, dossier[id].author)), back] };
     case 'members': {
       const queue = waiting(s);
       return {
@@ -131,13 +117,13 @@ export function pageFor(s: Operation, first = true, read = false): Prompt | unde
       return { tag: 'Classified  /  Last thirty days', heading: 'Trace the road', art: 'field',
         body: fieldTasks[s.trace.length], choices: [
           ...posts.map(([name, , , count], i) => action('post/' + i, name, String(count), s.trace.includes(i), s.trace.length >= 3)),
-          action('back', 'Step back')
+          ...fit, action('back', 'Step back')
         ], hint: s.note || 'Select the outposts on the chart. The figures count soldiers on watch.' };
     case 'proof':
       return { tag: 'The General’s office', heading: 'A vulnerable crossing',
         body: compared(s) ? 'Eighty on the public roll. Twelve on the field return. Sixty-eight men have been reassigned. Last night a patrol was lost.' :
           'Glass Ford holds twelve. The chart shows fighting last night. Look on the desk and in the west cabinet for the written record.',
-        choices: [action('proof/0', compared(s) ? 'Pair the two accounts' : 'Look for the reports'), action('proof/1', 'Take the chart alone')],
+        choices: [...fit, action('proof/0', compared(s) ? 'Pair the two accounts' : 'Look for the reports'), action('proof/1', 'Take the chart alone')],
         hint: 'Lift the two brass pins and bring a cadet close to help with the weight.' };
 
     case 'lectern':
@@ -161,5 +147,6 @@ export function pageFor(s: Operation, first = true, read = false): Prompt | unde
     case 'judgement':
       return { tag: 'Commandant Panchek', heading: s.verdict ? 'Sixty points' : 'The judgement',
         body: s.reason, choices: [action('conclude', 'See standings', undefined, true)] };
+    default: return fieldPrompt(s);
   }
 }

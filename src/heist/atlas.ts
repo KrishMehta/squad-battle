@@ -4,7 +4,7 @@ import type { Atelier } from './craft';
 import { course } from './directions';
 import type { Hands } from './hands';
 import { posts } from './intelligence';
-import { sheet, type Pen } from './paper';
+import { campaignMap, sheet, type Pen } from './paper';
 import type { Operation } from './state';
 
 function circle(c: Pen, x: number, y: number, r: number) {
@@ -65,8 +65,10 @@ function mark(c: Pen, art: Atelier, s: Operation, floor: boolean) {
   for (const m of s.mates) pin(m, '#ab7928', 6.4);
   for (const g of s.guards) {
     const full = s.items.includes('watchlist');
-    if (!full && !(s.markedGuards[g.name] > s.time)) continue;
-    if (full) {
+    const tracked = full || s.markedGuards[g.name] > s.time;
+    const learned = s.recon.watched.includes(g.name);
+    if (!learned && !tracked) continue;
+    if (learned || full) {
       c.save();
       c.beginPath();
       c.strokeStyle = '#95391f9d';
@@ -74,7 +76,7 @@ function mark(c: Pen, art: Atelier, s: Operation, floor: boolean) {
       for (const p of g.patrol) c.lineTo(700 + p.x * 7, 530 + p.z * 2.86);
       c.closePath(); c.stroke(); c.restore();
     }
-    pin(g, '#9c2924', 9, g.yaw);
+    if (tracked) pin(g, '#9c2924', 9, g.yaw);
   }
   pin(s.player, '#184975', 17, s.player.yaw);
 }
@@ -101,6 +103,10 @@ export class Atlas {
       this.lastUpdate = s.elapsed;
     }
     return page;
+  }
+
+  classroom() {
+    return this.art.print('classroom', () => campaignMap(true));
   }
 
   frontier(s: Operation) {

@@ -1,5 +1,6 @@
 import type { PlayCue } from '../audio/types';
 import type { Input, Setup } from '../contracts';
+import { preparations } from './brief';
 import { aim, target } from './focus';
 import { dossier, prizes, type Submission } from './intelligence';
 import { collect, discuss, extract, followRoad, inspect } from './investigation';
@@ -9,7 +10,8 @@ import { head, pointAlong, walk } from './motion';
 import { coords, swingDoors, type Field } from './movement';
 import { Navigator } from './navigation';
 import { byDoor, chamber, spot } from './plan';
-import { argue, conclude, present, reveal } from './presentation';
+import { adviser, consult, research, studyWatch } from './recon';
+import { argue, conclude, present, reveal, witness } from './presentation';
 import { angle, distance, latch, limit, obstruction, openFloor, trace } from './space';
 import { burden, contingencies, coordinate, deploy, instruct, join, mate, release, roles, routes, team,
   type Name, type Order } from './squad';
@@ -25,6 +27,7 @@ export class Mission {
   constructor(setup: Setup, cue: PlayCue = () => {}, readonly checkpoint = () => {}) {
     const old = setup.restored as Operation;
     const s = this.s = old?.schema === 1 && old.mode === setup.mode ? structuredClone(old) : start(setup);
+    s.recon ??= preparations(s.seed);
     this.field = {
       nav: new Navigator(s.leaves), say: (by, line, duration) => caption(s, by, line, duration),
       noise: (at, n, why) => disturb(s, at, n, why),
@@ -73,7 +76,9 @@ export class Mission {
     const { s, field } = this;
     if (!s.page || s.won != null) return;
     if (key === 'back') return close(s);
-    if (key === 'resume') return ask(s, '');
+    if (key === 'resume' && s.stage !== 'present') return ask(s, '');
+    if (s.page === 'witness' && key.startsWith('witness/')) return witness(s, key === 'witness/call', field);
+    if (research(s, key, field)) return;
     if (key === 'map') return ask(s, 'map', s.page === 'plan' ? 'plan' : '');
     if (key === 'notes') return ask(s, 'notes', 'map');
     if (key === 'signal') return this.signal();
@@ -160,6 +165,10 @@ export class Mission {
         return ask(s, 'plan');
       }
       return ask(s, 'map');
+    }
+    if (keys.has('signal') && !s.plan.set && !s.page) {
+      s.recon.origin = 'plan';
+      return consult(s, adviser(s) ?? 'Imogen', field);
     }
     if (keys.has('signal') && s.plan.set) {
       if (s.page === 'orders' || s.page === 'members') return ask(s, '');
@@ -268,6 +277,7 @@ export class Mission {
       const tick = 0.05;
       s.aiTime -= tick;
       s.exposed = exposure(p, s.extinguished);
+      studyWatch(s, tick, field);
       coordinate(s, tick, field);
       patrol(s, tick, field);
       encounter(s, field);

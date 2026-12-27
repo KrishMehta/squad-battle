@@ -29,6 +29,9 @@ function add(id: string, name: string, author: string, text: string, x: number, 
 add('bulletin', 'The official brief', 'For all cadets',
   'Glass Ford reports a full complement of eighty. The river road is clear and the garrison reports no engagement in the last thirty days.',
   -28.6, 76.44, 0.975, 'paper', 'You can check this account against a fresh return.');
+add('teaching', 'Classroom chart', 'Instructor’s copy',
+  'A folded chart of the frontier, sized for a command frame. This copy shows last winter’s positions. Find a spare flight clasp and check the frame repairs in the General’s office.',
+  -34, 74.32, 1.158, 'paper', 'This could cover an empty frame if we can fit the corners.');
 add('register', 'Doors of command', 'Keeper of the stacks',
   'Three stairs join the covered walk. The lamp key opens the west stair. In the centre, an officer’s seal. To the east, cool the latch or bleed its steam.',
   -33, 50.42, 1.005, 'paper', 'The key hangs beside the lamp book in the passage beyond the shelves.');
@@ -48,8 +51,8 @@ add('pump', 'Steam valve', 'Service engineer',
   'Release the pressure here to cool both brass latches. The whistle carries across the mess. A little ice would do the same work in silence.',
   32, -3.28, 0.946, 'mechanism', 'Both hot latches have cooled.');
 add('rumour', 'Listen at the table', 'Off-duty guards',
-  '“The General’s guard never goes past the landing.” “Unless he sees another cadet on the stairs. That one ran him all the way to the gatehouse.”',
-  56, 11.87, 0.93, 'tip', 'Draw the sentry beyond the landing with a projection.');
+  '“Where are we to report for relief?” “The courtyard well. If the captain asks, we were checking the stair when the bell rang.”',
+  56, 11.87, 0.93, 'tip', 'The relief assembles at the well in the courtyard.');
 add('gong', 'Exercise bell', 'Practice court',
   'Strike the bell to summon the guard to the combat yard. The echo reaches the stairs. You can only use the same trick once.',
   0, 25.37, 1.22, 'decoy');
@@ -79,7 +82,7 @@ add('chimes', 'Signal code', 'Tower log',
   37.16, -119.41, 0.964, 'paper', 'A report of fighting where the public brief says the road is clear.');
 add('familypost', 'An unsent note', 'A folded letter',
   'The rain has got into the binding again. Your father would have scolded me for setting ink beside that book. If you take it, see that it stays dry.',
-  4.74, -110.62, 0.926, 'paper', 'On the reverse, a list of repairs for the map cabinet.');
+  4.74, -110.62, 0.926, 'paper', 'On the reverse, a drawing of the chart frame. Crest at the top, cloth corners inside the mounts.');
 add('official', 'Morning return', 'Battle Brief copy',
   'For general circulation. Glass Ford holds eighty infantry. Both northern roads remain secure. No engagements on the river this month.',
   -0.47, -119.63, 0.995, 'paper', 'Compare this with the sealed report in the low cabinet.');

@@ -3,6 +3,7 @@ import { dossier, pins, prizes, warMap, type File, type Submission } from './int
 import { turnDoor } from './locks';
 import { coords, type Field } from './movement';
 import { spot } from './plan';
+import { dispatchRelief } from './recon';
 import { bearer, instruct } from './squad';
 import { distance } from './space';
 import { ask, caption, close, record, tip, type Operation } from './state';
@@ -109,16 +110,17 @@ export function extract(s: Operation, field: Field) {
   s.player.crouching = false;
   s.carryAt = s.time;
   s.stage = 'escape';
-  s.alarm = 23;
+  s.recon.swapped = s.recon.fitted;
+  if (!s.recon.swapped) s.alarm = 23;
   retain(s, 'map');
   const helper = s.mates.find(c => c.name === s.support);
   if (helper) instruct(s, field, helper.name, 'follow', { point: coords(s.player) }, true);
   const captain = s.guards.find(g => g.name === 'Captain');
-  if (captain && captain.mode !== 'dazed' && captain.reason !== 'projection') {
+  if (!s.recon.swapped && captain && captain.mode !== 'dazed' && captain.reason !== 'projection') {
     distract(captain, spot(0, -118), 'map', 4.8, 52);
   }
   for (const g of s.guards) {
-    if (g.name === 'Captain' || g.mode !== 'patrol') continue;
+    if (s.recon.swapped || g.name === 'Captain' || g.mode !== 'patrol') continue;
     if (g.memory.length || s.difficulty === 'expert') {
       g.direction *= -1;
       g.recently = 50;
@@ -126,8 +128,10 @@ export function extract(s: Operation, field: Field) {
     }
   }
   field.cue('strain');
-  field.noise(warMap, 11.6, 'paper');
-  caption(s, 'Imogen', 'Down to Battle Brief. Watch the main door. The captain may have a key.');
+  field.noise(warMap, s.recon.swapped ? 4.6 : 11.6, 'paper');
+  caption(s, 'Imogen', s.recon.swapped ? 'The copy is in place. Leave before anyone takes a closer look.' :
+    'Down to Battle Brief. Watch the main door. The captain may have a key.');
+  dispatchRelief(s, field);
   tip(s, '{signal}  Use wind or retrieval to help bear the weight', 7);
 }
 

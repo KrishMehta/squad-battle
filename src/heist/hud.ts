@@ -3,6 +3,7 @@ import { destination } from './directions';
 import { target } from './focus';
 import { prizes } from './intelligence';
 import { chamber } from './plan';
+import { adviser } from './recon';
 import { distance } from './space';
 import { ready, waiting } from './squad';
 import { remaining, type Operation } from './state';
@@ -20,12 +21,15 @@ export function heistHud(s: Operation, prefs: Preferences): Hud {
   const view = prefs.tutorials && !prefs.immersive;
   const readyCount = s.mates.filter(ready).length;
   const orderCount = waiting(s).length;
-  const known = s.line.age < s.line.hold && !presenting;
+  const known = s.line.age < s.line.hold && !presenting && s.page !== 'council';
   const selected = s.mates.find(c => c.name === s.selected)!;
+  const speaker = !s.plan.set && !s.page ? adviser(s) : undefined;
   let hint = action?.hint;
   if (!hint && s.tipTime > 0) hint = s.tip;
   if (!hint && view) {
-    if (!s.plan.set) hint = '{move}  Walk    {look}  Look    {view}  Camera';
+    if (speaker) hint = '{signal}  Consult ' + speaker + '    {view}  Camera';
+    else if (!s.plan.set) hint = s.intro > 12 ? '{signal}  Consult a cadet    {plan}  Plan' : '{move}  Walk    {look}  Look    {view}  Camera';
+    else if (s.recon.watching && s.recon.attention > 0.6) hint = 'Studying patrol · Keep the sentry in sight';
     else if (s.stage === 'scout') hint = '{plan}  Map    {signal}  Squad    {light}  Light';
     else if (s.wind > 0) hint = 'Wind cover · ' + Math.ceil(s.wind) + ' s';
     else if (s.assist > 0) hint = 'Retrieval · ' + Math.ceil(s.assist) + ' s';

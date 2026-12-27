@@ -1,4 +1,5 @@
 import type { Outcome } from '../contracts';
+import { questions as findings } from './brief';
 import { prizes, type Submission } from './intelligence';
 import { compared } from './investigation';
 import { entrant } from './motion';
@@ -33,6 +34,7 @@ export const questions: Record<Submission, Question[]> = {
 
 export function present(s: Operation, selection: Submission, field: Field) {
   if (!s.prizes.includes(selection) || s.time >= s.limit) return false;
+  s.recon.disputed = -1;
   s.returned = s.time;
   s.elapsedReturn = s.elapsed;
   s.selection = selection;
@@ -69,7 +71,34 @@ export function argue(s: Operation, choice: number, field: Field) {
   }
   if (s.page !== 'case') return;
   const list = questions[s.selection];
-  if (choice === list[s.challenge][2]) s.answers++;
+  const correct = choice === list[s.challenge][2];
+  const fact = s.selection === 'map' ? [0, 2, 1][s.challenge] : s.selection === 'garrison' ? 0 : -1;
+  if (!correct && s.recon.proven.includes(fact) && !s.recon.witnesses.includes(fact)) {
+    s.recon.disputed = fact;
+    ask(s, 'witness');
+    field.cue('murmur');
+    return;
+  }
+  if (correct) s.answers++;
+  nextQuestion(s, field);
+}
+
+export function witness(s: Operation, support: boolean, field: Field) {
+  const fact = s.recon.disputed;
+  if (s.page !== 'witness' || !s.recon.proven.includes(fact) || s.recon.witnesses.includes(fact)) return;
+  if (support) {
+    s.answers++;
+    s.recon.witnesses.push(fact);
+    field.cue('paper');
+    s.recon.comment = findings[fact].result;
+  }
+  s.recon.disputed = -1;
+  ask(s, 'case');
+  nextQuestion(s, field);
+}
+
+function nextQuestion(s: Operation, field: Field) {
+  const list = questions[s.selection];
   s.challenge++;
   if (s.challenge < list.length) return;
   const precise = s.answers === list.length;
@@ -105,7 +134,11 @@ export function outcome(s: Operation): Outcome {
       ['Award', s.verdict + ' points'],
       ['Spotted', String(s.detections)], ['Orders', String(s.orders)],
       ['Signets & support', s.actions.length + ' / 9'], ['Simultaneous orders', String(s.coordinated)],
-      ['Discoveries', String(s.read.length)],
+      ['Discoveries', String(s.read.length)], ['Patrols studied', String(s.recon.watched.length)],
+      ['Conclusions proved', s.recon.proven.length + ' / 3'],
+      ['Relief order', s.recon.relief === 'sent' ? s.recon.taken.length + ' moved' :
+        s.recon.relief === 'failed' ? 'Challenged' : 'Unused'],
+      ['Teaching copy', s.recon.swapped ? 'In the frame' : 'Unused'],
       ['Route', (s.crossed || 'Lower floor') + (s.routeBack ? ' / ' + s.routeBack : '')],
       ['Distance', Math.round(s.pathLength) + ' m']
     ]

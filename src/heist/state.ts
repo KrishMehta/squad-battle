@@ -1,5 +1,6 @@
 import type { Mode, Setup } from '../contracts';
 import type { Point } from '../sim/course';
+import { preparations, type Recon } from './brief';
 import { table, type Submission } from './intelligence';
 import { entrant } from './motion';
 import { cadets, initialPlan, type Aim, type Name, type Squad } from './squad';
@@ -7,11 +8,13 @@ import { shutDoors } from './space';
 import { watch } from './watch';
 
 export type Page = 'plan' | 'assign' | 'map' | 'notes' | 'members' | 'orders' | 'ward' | 'chart' | 'inspect'
-  | 'lectern' | 'show' | 'case' | 'proof' | 'offer' | 'answer' | 'judgement' | 'evidence' | '';
+  | 'lectern' | 'show' | 'case' | 'proof' | 'offer' | 'answer' | 'judgement' | 'evidence'
+  | 'council' | 'leads' | 'relief' | 'mount' | 'compare' | 'deduce' | 'witness' | '';
 export interface Ward { ticks: number[]; targets: number[]; ring: number; errors: number; help: number }
 export interface Message { by: string; line: string; age: number; hold: number }
 export interface Operation extends Squad {
   schema: 1;
+  recon: Recon;
   mode: Mode;
   seed: number;
   elapsed: number;
@@ -89,7 +92,7 @@ export function start(setup: Setup): Operation {
   const seed = setup.mode === 'story' ? 8 : setup.seed;
   const player = entrant();
   return {
-    schema: 1, difficulty, seed, mode: setup.mode,
+    schema: 1, recon: preparations(seed), difficulty, seed, mode: setup.mode,
     player, guards: watch(seed, difficulty === 'expert'), leaves: shutDoors(), extinguished: [], mates: cadets(),
     intro: setup.mode === 'story' || challenge ? 0 : 30, stage: 'planning', page: '', elapsed: 0, time: 0,
     limit: difficulty === 'guided' ? 2160 : difficulty === 'expert' ? 1620 : 1980,
@@ -135,6 +138,16 @@ export function ask(s: Operation, id: Page, returnPage: Page = '') {
 export function close(s: Operation) {
   const prev = s.page;
   const next = s.returnPage;
+  if (prev === 'mount') return ask(s, 'proof');
+  if (prev === 'compare') return ask(s, 'evidence', s.recon.origin);
+  if (prev === 'deduce') return ask(s, 'compare', 'evidence');
+  if (prev === 'evidence' && s.recon.origin === 'notes') return ask(s, 'notes', 'map');
+  if (prev === 'evidence' || prev === 'relief' || prev === 'council') return ask(s, 'leads', s.recon.origin);
+  if (prev === 'leads') {
+    if (s.recon.origin === 'map') return ask(s, 'map', s.plan.set ? '' : 'plan');
+    if (s.recon.origin === 'notes') return ask(s, 'notes', 'map');
+    return ask(s, 'plan');
+  }
   if (prev === 'inspect') {
     s.file = '';
     if (next === 'notes') return ask(s, 'notes', 'map');

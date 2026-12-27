@@ -128,3 +128,13 @@
 .held-map .illustration { inset: 0 auto 0 0; width: calc(100% - var(--right-panel)); height: 100%; }
 .held-map #vellum { width: 100%; height: 100%; opacity: 0; }
 #dialog.with-art:not(.held-map) { backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }
+.pg-mount .choices { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 0 .78em; }
+.pg-mount .choices button:is(:first-child, :nth-child(6), :last-child) { grid-column: 1 / -1; }
+.pg-mount #vellum { cursor: grab; touch-action: none; }
+.pg-mount #vellum:active { cursor: grabbing; }
+.pg-compare .choices { font-size: .9em; }
+.pg-council p { font-style: italic; font-size: 1.15em; }
+.pg-leads button small, .pg-plan button small { max-width: 54%; }
+.pg-council .choices button[data-key^="lead/"] { color: var(--gold); }
+.pg-compare button:first-child { position: sticky; top: 0; background-color: #0b1019eb; z-index: 1; }
+.pg-compare button:first-child:disabled { opacity: 1; color: #bdb9ae; }

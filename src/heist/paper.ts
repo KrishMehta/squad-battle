@@ -97,7 +97,7 @@ export function rose(c: Pen, x: number, y: number, r: number) {
   c.restore();
 }
 
-export function campaignMap() {
+export function campaignMap(classroom = false) {
   const w = 2048, h = 1280;
   const c = vellum(w, h, 883);
   const rand = random(34);
@@ -184,13 +184,14 @@ export function campaignMap() {
     const x = ax * w, y = ay * h, u = bx * w, v = by * h;
     c.beginPath(); c.moveTo(x, y);
     c.bezierCurveTo(x + (u - x) * 0.64, y + 106 * rand(), u - 48, v - 142 * rand(), u, v);
-    c.strokeStyle = b === 7 || a === 7 ? '#972b18' : '#463527';
+    c.strokeStyle = !classroom && (b === 7 || a === 7) ? '#972b18' : '#463527';
     c.lineWidth = b === 7 || a === 7 ? 7 : 4;
     c.stroke();
   }
   c.setLineDash([]);
   c.textAlign = 'center';
-  for (const [name, fx, fy, number] of posts) {
+  for (const [name, fx, fy, count] of posts) {
+    const number = classroom ? name === 'Glass Ford' ? 80 : name === 'Northcut' ? 46 : count : count;
     const x = fx * w, y = fy * h;
     c.fillStyle = number < 20 ? '#87230c' : '#302518';
     c.fillRect(x - 13, y - 8, 26, 19);
@@ -207,15 +208,17 @@ export function campaignMap() {
     c.strokeText(String(number), x + 49, y - 23);
     c.fillText(String(number), x + 49, y - 23);
   }
-  for (const [x, y] of [[1465, 550], [1572, 608], [1658, 510], [731, 701], [392, 425], [1406, 666]]) {
-    for (const sign of [-1, 1]) line('M' + (x - sign * 13) + ' ' + (y - 18) + 'l' + (sign * 26) + ' 36', '#91200f', 8);
+  if (!classroom) {
+    for (const [x, y] of [[1465, 550], [1572, 608], [1658, 510], [731, 701], [392, 425], [1406, 666]]) {
+      for (const sign of [-1, 1]) line('M' + (x - sign * 13) + ' ' + (y - 18) + 'l' + (sign * 26) + ' 36', '#91200f', 8);
+    }
+    c.strokeStyle = '#942616';
+    c.lineWidth = 4;
+    c.beginPath(); c.ellipse(1524, 647, 183, 160, -0.65, 0, 6.28); c.stroke();
+    c.font = 'italic 33px Georgia';
+    c.fillStyle = '#7a150b';
+    c.fillText('Last night', 1806, 615);
   }
-  c.strokeStyle = '#942616';
-  c.lineWidth = 4;
-  c.beginPath(); c.ellipse(1524, 647, 183, 160, -0.65, 0, 6.28); c.stroke();
-  c.font = 'italic 33px Georgia';
-  c.fillStyle = '#7a150b';
-  c.fillText('Last night', 1806, 615);
   c.restore();
   c.fillStyle = '#dfc698';
   c.fillRect(50, 48, 669, 173);
@@ -226,9 +229,9 @@ export function campaignMap() {
   c.font = 'bold 51px Georgia';
   c.fillText('NAVARRE', 237, 126);
   c.font = '26px Georgia';
-  c.fillText('Field dispositions  /  Last 30 days', 237, 173);
+  c.fillText(classroom ? 'Winter dispositions  /  Lesson IV' : 'Field dispositions  /  Last 30 days', 237, 173);
   c.fillStyle = '#832316';
-  c.fillText('SECRET', 548, 122);
+  c.fillText(classroom ? 'TACTICS' : 'SECRET', 548, 122);
   rose(c, 1858, 177, 94);
   c.fillStyle = '#e7d1a9';
   c.fillRect(54, 1071, 447, 143);
@@ -238,7 +241,7 @@ export function campaignMap() {
   c.fillText('Fort     Infantry on watch', 86, 1119);
   c.fillText('• • •     Provision route', 86, 1154);
   c.fillStyle = '#972b18';
-  c.fillText('   ×       Confirmed skirmish', 86, 1189);
+  c.fillText(classroom ? '        For instruction only' : '   ×       Confirmed skirmish', 86, 1189);
   return c;
 }
 
