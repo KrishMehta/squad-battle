@@ -30,6 +30,7 @@ export function straight(a: PlanPoint, b: PlanPoint, leaves?: Leaves, radius = 0
 
 export class Navigator {
   readonly grid: Uint8Array;
+  readonly passable: Uint8Array;
   private fingerprint = '';
   version = 0;
 
@@ -39,27 +40,32 @@ export class Navigator {
       for (let i = 0; i < length; i++) base[i] = Number(openFloor(px(i), pz(i), undefined, 0.36));
     }
     this.grid = base.slice();
+    this.passable = base.slice();
     this.refresh();
   }
 
   refresh() {
     let state = '';
-    for (const o of doors) state += String.fromCharCode(100 + Math.round(12 * this.leaves[o.id].open));
+    for (const o of doors) state += String.fromCharCode(100 + 32 * Number(this.leaves[o.id].released) + Math.round(12 * this.leaves[o.id].open));
     if (state === this.fingerprint) return;
     this.fingerprint = state;
     this.version++;
     this.grid.set(base!);
+    this.passable.set(base!);
     for (const o of doors) {
       const open = this.leaves[o.id].open;
       for (let i = -7; i <= 7; i++) for (let j = -7; j <= 7; j++) {
         const k = at(o.x + i / 2, o.z + j / 2);
-        if (this.grid[k] && againstDoor(px(k), pz(k), o, open, 0.36)) this.grid[k] = 0;
+        if (this.grid[k] && againstDoor(px(k), pz(k), o, open, 0.36)) {
+          this.grid[k] = 0;
+          if (!this.leaves[o.id].released || Math.abs(open) > 0.86) this.passable[k] = 0;
+        }
       }
     }
   }
 
-  closest(point: PlanPoint, ignoreDoors = false) {
-    const grid = ignoreDoors ? base! : this.grid;
+  closest(point: PlanPoint, ignoreDoors: boolean | 'unlocked' = false) {
+    const grid = ignoreDoors === 'unlocked' ? this.passable : ignoreDoors ? base! : this.grid;
     const origin = at(point.x, point.z);
     if (grid[origin]) return origin;
     let best = -1, nearest = Infinity;
@@ -78,13 +84,22 @@ export class Navigator {
     return best;
   }
 
-  path(a: PlanPoint, b: PlanPoint, ignoreDoors = false) {
-    const leaves = ignoreDoors ? undefined : this.leaves;
-    const grid = ignoreDoors ? base! : this.grid;
+  path(a: PlanPoint, b: PlanPoint, ignoreDoors: boolean | 'unlocked' = false) {
+    const clear = (start: PlanPoint, end: PlanPoint) => {
+      if (ignoreDoors !== 'unlocked') return straight(start, end, ignoreDoors ? undefined : this.leaves);
+      const n = Math.ceil(distance(start, end) / 0.23);
+      for (let i = 1; i <= n; i++) {
+        const x = start.x + (end.x - start.x) * i / n;
+        const z = start.z + (end.z - start.z) * i / n;
+        if (!this.passable[at(x, z)] || !openFloor(x, z, undefined, 0.34)) return false;
+      }
+      return true;
+    };
+    const grid = ignoreDoors === 'unlocked' ? this.passable : ignoreDoors ? base! : this.grid;
     const start = this.closest(a, ignoreDoors), goal = this.closest(b, ignoreDoors);
     if (start < 0 || goal < 0) return [];
     const end = spot(px(goal), pz(goal));
-    if (distance(a, end) < 25 && straight(a, end, leaves)) return [end];
+    if (distance(a, end) < 25 && clear(a, end)) return [end];
     let count = 0;
     const search = ++serial;
     function push(cell: number, score: number) {
@@ -127,7 +142,7 @@ export class Navigator {
         let from = a;
         for (let i = route.length - 2; i >= 0;) {
           let j = Math.max(0, i - 24);
-          while (j < i && !straight(from, { x: px(route[j]), z: pz(route[j]) }, leaves)) j++;
+          while (j < i && !clear(from, { x: px(route[j]), z: pz(route[j]) })) j++;
           from = spot(px(route[j]), pz(route[j]));
           points.push(spot(from.x, from.z));
           i = j - 1;
