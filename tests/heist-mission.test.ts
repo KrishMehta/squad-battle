@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { idleInput } from '../src/contracts';
-import { target } from '../src/heist/focus';
+import { aim, target } from '../src/heist/focus';
 import { dossier, files, pins, podium, table, warMap } from '../src/heist/intelligence';
 import { matched, ward, wrap } from '../src/heist/locks';
 import { Mission } from '../src/heist/mission';
@@ -44,6 +44,19 @@ test('All documents and mechanisms are reachable from several open positions', (
     }
     assert.ok(count >= 4, id + ' ' + count);
   }
+});
+
+test('A distant loose document can be marked for retrieval without extending hand reach', () => {
+  const { s } = play();
+  const p = s.player = entrant(-36.9, -55.4);
+  const q = dossier.knots;
+  p.yaw = heading(p, q);
+  p.pitch = Math.atan2(q.y - p.y - 1.63, distance(p, q));
+  assert.ok(distance(p, q) > 9);
+  assert.notEqual(target(s)?.file, 'knots');
+  assert.equal(aim(s).file, 'knots');
+  p.yaw += 0.34;
+  assert.notEqual(aim(s).file, 'knots');
 });
 
 test('Every door latch can be targeted from both sides and the camera never substitutes for the body', () => {

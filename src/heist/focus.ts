@@ -4,7 +4,7 @@ import { head, pointAlong, visibleToPlayer } from './motion';
 import { coords } from './movement';
 import { byDoor, chamber, doors, floorY, spot, type Opening } from './plan';
 import { angle, distance, heading, latch, limit, openFloor, relative, trace } from './space';
-import type { Aim } from './squad';
+import { intel, type Aim } from './squad';
 import type { Operation } from './state';
 
 export type Target = Aim & {
@@ -104,7 +104,10 @@ export function target(s: Operation, far = false): Target | undefined {
 export function aim(s: Operation): Aim {
   const p = s.player;
   const object = target(s, true);
-  if (object && object.cost < 1.69) return object;
+  // A loose document can be signalled across a room even though the player
+  // cannot reach it. The stricter distant aim and sight tests still apply.
+  if (object && (object.cost < 1.69 || object.file && distance(p, object.point) <= intel.Rhiannon.reach &&
+    ['paper', 'object'].includes(dossier[object.file].kind))) return object;
   let rank = 0.28, chosen: Aim | undefined;
   for (const c of [...s.mates, ...s.guards]) {
     const d = distance(p, c);
