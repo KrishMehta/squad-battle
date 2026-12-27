@@ -61,7 +61,7 @@ try {
     // Send rays into the taller hall's side at and above the gym windows.
     // The two rooms must keep independent backing even after crossing x=36.
     const { rooms, openings, chamber } = await import('/src/heist/plan.ts');
-    const { Raycaster, Vector3 } = await import('/node_modules/three/build/three.module.js');
+    const { Box3, Raycaster, Vector3 } = await import('/node_modules/three/build/three.module.js');
     const { spaces } = game.env;
     const leaves = structuredClone(s.leaves);
     for (const [sign, hall] of [[1, rooms.brief], [-1, rooms.lecture]]) {
@@ -103,6 +103,9 @@ try {
       map: pins, pin: [pins[0]]
     };
     const positions = {
+      keeper: [-56, -2.455, 0, -0.336, true], armed: [-56, -2.455, 0, -0.336, true],
+      partial: [-56, -2.455, 0, -0.336], active: [-56, -2.455, 0, -0.336], side: [-54.772, -2.377, -0.792, -0.174, true],
+      rear: [-56.533, -5.82, 2.81, -0.21, true],
       table: [0, 101.34, 0, -0.37], gym: [0, 90, 0, 0.12], arcade: [0, 60, -1.53, 0.04],
       enterA: [0, 54.01, 0, 0.09], enterB: [0, 53.99, 0, 0.09],
       exitA: [0, -10.01, Math.PI, 0.11], exitB: [0, -9.99, Math.PI, 0.11],
@@ -149,6 +152,10 @@ try {
         s.drawer = Number(label === 'drawer');
         s.elapsed = 35;
       }
+      const keeper = ['keeper', 'armed', 'partial', 'active', 'side', 'rear'].includes(label);
+      const selected = keeper && label !== 'keeper';
+      s.shutters.rows = !selected ? [-1, -1, -1] : label === 'partial' ? [-1, 2, -1] : [1, 0, 2];
+      s.shutters.phase = !selected ? 'idle' : label === 'armed' ? 'armed' : 'dark';
       const before = JSON.stringify(s);
       for (const first of [true, false]) {
         prefs.first = first;
@@ -176,6 +183,25 @@ try {
             check(stats.delta < 5, 'Light jumped at ' + key + ' by ' + stats.delta);
           }
           thresholds[name] = rgb;
+        }
+        if (keeper) {
+          const box = scene.getObjectByName(dossier.shutters.name);
+          const bounds = new Box3().setFromObject(box, true);
+          check(Math.abs(bounds.min.y - 0.9) < 0.003, 'Keeper’s box sits at ' + bounds.min.y);
+          if (x === -56) check(target(s)?.id === 'shutters', 'Patrol lamps unreachable from ' + key);
+          for (const [i, wing] of s.shutters.rows.entries()) {
+            const slide = box.getObjectByName('Shutter ' + i);
+            const carriage = wing === -1 ? 0.431 : (wing - 1) * 0.24;
+            check(Math.abs(slide.position.x - carriage) < 0.002, 'Incorrect wing in ' + key);
+            // Aim perpendicular to the engraving through each lamp.
+            for (let lens = 0; lens < 3; lens++) {
+              const origin = new Vector3((lens - 1) * 0.24, slide.position.y, 0.38).applyMatrix4(slide.parent.matrixWorld);
+              const direction = new Vector3(0, 0, -1).transformDirection(slide.parent.matrixWorld);
+              const hit = new Raycaster(origin, direction, 0, 0.5).intersectObject(box)[0];
+              const lit = s.shutters.phase !== 'dark' || wing !== lens;
+              check(!!hit && (hit.object.name === 'ember') === lit, key + ' row ' + i + ' lamp ' + lens);
+            }
+          }
         }
         if (label === 'bell') {
           check(target(s)?.id === 'gong', 'Exercise bell is out of reach in ' + key);
