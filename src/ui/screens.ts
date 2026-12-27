@@ -214,7 +214,8 @@ export function results(run: Run, result: Outcome, best = false) {
   const rank = run.standings.findIndex(r => r.id === second) + 1;
   const game = Object.values(run.events).reduce((n, o) => n + o.seconds, 0);
   const more = continuous(run) && leg !== 'heist';
-  const next = more ? action('advance', 'Continue to the mats') : victory ? action('board', 'Final standings') :
+  const next = more ? action('advance', 'Continue to the mats') :
+    victory ? button('board', 'Final standings', '', 'lit default-action') :
     run.checkpoint && !result.won ? action('checkpoint', 'Retry checkpoint') : action('restart', 'Play again');
   return pane(header((best && mode === 'trial' ? 'Personal best' : modes[mode]) + '  /  ' + duration(leg === 'heist' ? game : result.seconds),
     victory ? 'Montserrat awaits' : result.title),

@@ -48,7 +48,8 @@ export function navigate(node: HTMLElement, dir: string) {
   if (!items.length) return;
   const focused = document.activeElement as HTMLElement;
   const i = items.indexOf(focused);
-  const fallback = items.find(b => b.hasAttribute('autofocus')) ?? items[0];
+  // An explicit default handles Enter and A without moving browser focus on a new screen.
+  const fallback = items.find(b => b.matches('[autofocus], .default-action')) ?? items[0];
   const current = i < 0 ? fallback : focused;
   if (dir === 'confirm') { current.click(); return; }
   if ((dir === 'left' || dir === 'right') && current instanceof HTMLInputElement && current.type === 'range') {
