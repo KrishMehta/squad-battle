@@ -56,3 +56,21 @@ test('The watch walls and rocky spurs extend the flight surface down to the vall
     assert.ok(land.top(w.x + w.radius + 0.02, w.z, 1) >= w.y);
   }
 });
+
+test('Alpine trees only take root below both levels of terrain detail', () => {
+  assert.equal(land.root(0, 0), undefined);
+  assert.equal(land.root(3300, 80), undefined);
+  let count = 0;
+  for (let j = 0; j < 100; j++) {
+    const a = j * 2 * Math.PI / 100;
+    for (const r of [1110, 1280, 1510, 1690, 1830]) {
+      const x = r * Math.cos(a), z = r * Math.sin(a);
+      const root = land.root(x, z);
+      if (root == null) continue;
+      const d = land.earth(x, z) - root;
+      assert.ok(d >= 0 && d <= 2.1);
+      count++;
+    }
+  }
+  assert.ok(count > 40);
+});

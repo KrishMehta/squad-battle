@@ -84,11 +84,12 @@ export class SkyCamera {
       cam.fov = Math.min(101, prefs.fov + (narrow - 1) * 26 + 4 * speed * motion);
     } else {
       const angle = this.heading + this.orbit;
-      const pitch = clamp(this.pitch * 0.87 + this.tilt - 0.227, -1.42, 1.28);
+      const climb = ease((this.pitch - 0.08) / 0.43);
+      const pitch = clamp(this.pitch * (0.87 + climb * 0.14) + this.tilt - 0.227, -1.42, 1.28);
       direction(ahead, angle, pitch);
       const split = dive?.away ?? 0;
       target.copy(dragon).addScaledVector(ahead, 5.65 * narrow);
-      target.y += 4.9 + split * 1.85;
+      target.y += 4.9 - 0.76 * climb + split * 1.85;
       const lateral = prefs.shoulder * (0.82 + split * 5.68 * motion);
       target.x += Math.cos(angle) * lateral;
       target.z += Math.sin(angle) * lateral;

@@ -50,13 +50,13 @@ export class RaceTerrain {
     this.foundations = towers.map(tower => foundation(tower, this));
   }
 
-  private ridge(x: number, z: number, r: number) {
+  private ridge(x: number, z: number, r: number, low = false) {
     const sector = ((Math.atan2(x, -z) + PI / 9 + TAU) % TAU) * 3 / PI;
     const part = Math.min(5, Math.floor(sector));
     const u = (sector - part) * (cols - 1);
     const v = clamp((r - 970) / 2130) * (rows - 1);
     // Use the same two triangles and the coarser tier as a second envelope.
-    let height = -Infinity;
+    let height = low ? Infinity : -Infinity;
     for (let stride = 1; stride <= 2; stride++) {
       const i = Math.min(cols - 1 - stride, Math.floor(u / stride) * stride);
       const j = Math.min(rows - 1 - stride, Math.floor(v / stride) * stride);
@@ -65,9 +65,20 @@ export class RaceTerrain {
       const h = this.alpine;
       const a = h[k], b = h[k + stride], c = h[k + stride * cols], d = h[k + stride * (cols + 1)];
       const y = s + t <= 1 ? a + (b - a) * s + (c - a) * t : d + (c - d) * (1 - s) + (b - d) * (1 - t);
-      height = Math.max(height, y / 16);
+      height = low ? Math.min(height, y / 16) : Math.max(height, y / 16);
     }
     return height;
+  }
+
+  root(x: number, z: number) {
+    // A fir may stand on either resolution after an adaptive quality
+    // switch. Plant it in the lower of the two surfaces, on stable soil.
+    const r = Math.hypot(x, z);
+    if (r < 970 || r > 3100) return;
+    const low = this.ridge(x, z, r, true);
+    if (low < -187 || low > 255 || this.ridge(x, z, r) - low > 2.1) return;
+    if (Math.max(Math.abs(x), Math.abs(z)) < 1370 && this.valley.base(x, z) > low - 2) return;
+    return low;
   }
 
   earth(x: number, z: number, extra = 0) {
