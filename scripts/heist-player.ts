@@ -106,6 +106,8 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     yield* members();
     yield choose('select/' + name);
     yield choose(staged ? 'order/stage' : 'order/cast');
+    // If the patrol is already out of range, Imogen declines the order.
+    if (name === 'Imogen' && get().page === 'orders') yield choose('resume');
     require(get().page === '', 'Order ' + name);
   }
   function* together(...names: string[]) {
@@ -150,7 +152,8 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
         yield key('peek');
         yield delay(0.62, 'peek-' + id);
       }
-      yield key('use');
+      // The captain can unlock the door from the far side as we peek.
+      if (Math.abs(state().goal) < 0.66) yield key('use');
       yield delay(0.53, 'door-' + id);
       yield delay(0.64);
       require(Math.abs(state().open) > 0.69, 'Door did not open ' + id);
@@ -320,6 +323,9 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     if (expert) {
       yield* look(18, -101, -0.06);
       yield* order('Quinn');
+    } else if (study) {
+      yield* look(0, -84, -0.23);
+      yield* order('Imogen');
     }
     yield* door('office');
   }
@@ -389,6 +395,11 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     yield* look(-4, -68, -0.1);
     yield* order('Heaton');
     for (let i = 0; i < 32 && get().mates.some(c => c.name === 'Heaton' && c.order === 'cast'); i++) yield delay(0.12);
+    if (study && route === 'east') {
+      yield* go(3.4, -66, true);
+      yield* look(-14, -60, 0.07);
+      yield key('throw', 'stone');
+    }
     yield* door('guard', -1, true);
     yield* go(0, -5, true);
     yield* go(4.46, 18, true);

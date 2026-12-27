@@ -94,7 +94,8 @@ for (const [route, stairs, entrance] of wings) {
   for (const [exit, escape, door] of wings) {
     if (route === exit) continue;
     test('Enter via the ' + route + ' wing and extract the chart via the ' + exit + ' wing', () => {
-      const { s } = journey(story, { route, exit, style: 'quiet' });
+      const read = exit === 'centre' || route === 'centre' && exit === 'west';
+      const { s } = journey(story, { route, exit, style: 'quiet', read });
       assert.equal(s.won, true);
       assert.equal(s.verdict, 60);
       assert.equal(s.crossed, stairs);
