@@ -1,5 +1,6 @@
 import * as T from 'three';
 
+import { HEAD_SHADOW_LAYER } from '../eyes';
 import { loadKit, V } from './kit';
 import { createWorld } from '../world';
 import { CourseArt } from './works';
@@ -144,6 +145,7 @@ export async function createStage(renderer: T.WebGLRenderer, q: number, progress
   scene.environment = hdr ? skyProbe() : compactSky();
   scene.environmentIntensity = hdr ? 0.52 : (0.52 * 255) / 112;
   sun.castShadow = true;
+  sun.shadow.camera.layers.enable(HEAD_SHADOW_LAYER);
   sun.shadow.camera.near = 0.5;
   sun.shadow.camera.far = 115;
   sun.shadow.bias = -0.00021;

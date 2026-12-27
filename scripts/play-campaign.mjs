@@ -82,7 +82,7 @@ try {
     await page.waitForSelector('#hud.stage-' + stage + ':not([hidden])');
     const result = await page.evaluate(async params => {
       const { stage, view, take, route, read, line, recon, frames, touch, readingWpm } = params;
-      const [{ game }, { raceControls }, { matControls }, { heistPlayer }, { chamber, props }, { profile, actionChecks }] = await Promise.all([
+      const [{ game }, { raceControls }, { matControls }, { heistPlayer }, { chamber, props }, { profile, actionChecks, observeHead }] = await Promise.all([
         import('/src/main.ts'), import('/scripts/race-player.mjs'), import('/scripts/mats-player.mjs'),
         import('/scripts/heist-player.ts'), import('/src/heist/plan.ts'), import('/scripts/play-profile.mjs')
       ]);
@@ -115,6 +115,8 @@ try {
         lastShot = ticks;
       }
       const perf = profile(game, frames, draw);
+      const shadows = !frames && view !== 'third' ?
+        observeHead(game.engine.renderer, (await import('/src/eyes.ts')).HEAD_SHADOW_LAYER) : null;
       const checked = new Set();
       const pilot = operation ? heistPlayer(() => operation, { recon, lamps: params.lamps, readingWpm, route, style: 'quiet', exit: params.exit, read, watchValve: params.watchValve,
         diversion: route === 'east' }) : null;
@@ -214,7 +216,9 @@ try {
       const performance = perf.result();
       if (performance) console.log('QA ' + stage + ' ' + performance.fps + ' fps / ' + performance.frames + ' frames');
       if (view === 'switch') console.log('QA swaps ' + [...checked].join(' '));
-      return { outcome, swaps, renderings, selections, ticks, captures: captured.size, checked: [...checked], performance };
+      const head = shadows?.();
+      if (head) check(head.Face && head.Hair, 'Missing first-person head shadow');
+      return { outcome, swaps, renderings, selections, ticks, captures: captured.size, checked: [...checked], performance, head };
     }, { stage, view, take: !!out, route: env.ENTRY ?? 'east', read: !!env.READ, touch, frames,
       exit: env.EXIT ?? 'same', watchValve: env.WATCH_VALVE === '1',
       recon, lamps: env.LAMPS === '1', line: report.line, readingWpm: Number(env.WPM ?? 180) });

@@ -196,13 +196,13 @@ try {
         check(race.camera === lens.camera && race.camera !== camera, 'Cinematic camera still in use');
         check(race.audio().first === first && state === JSON.stringify(race.save()), 'Race handoff failed');
         const face = flock.hero.rider.group.getObjectByName('Face');
-        check(face.material.colorWrite !== first, 'Incorrect head mask');
+        check(face.layers.test(race.camera.layers) !== first, 'Incorrect head mask');
         await window.saveFrame(first ? 'race-first' : 'race-third');
       }
       race.dispose();
       await cinema.inspect(0, 'portrait', true);
       await draw('after-race');
-      check(flock.hero.rider.group.getObjectByName('Face').material.colorWrite, 'Head hidden after race');
+      check(flock.hero.rider.group.getObjectByName('Face').layers.test(camera.layers), 'Head hidden after race');
       cinema.leave();
       restored();
       return { setupMs, summitMs, titleFps, departureFps, clearanceM: clearance() };

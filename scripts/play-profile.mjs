@@ -79,6 +79,26 @@ export function profile(game, mode, draw) {
   };
 }
 
+// Check actual renderer submissions. A face on the shadow layer must
+// reach a light's depth map without drawing over the player's view.
+export function observeHead(renderer, layer) {
+  const original = renderer.renderBufferDirect;
+  const draws = { Face: 0, Hair: 0 };
+  renderer.renderBufferDirect = function (camera, scene, geometry, material, object, group) {
+    if (object.layers.isEnabled(layer)) {
+      if (!material.isMeshDepthMaterial && !material.isMeshDistanceMaterial) {
+        throw Error(object.name + ' reached the main camera on the shadow layer');
+      }
+      if (Object.hasOwn(draws, object.name)) draws[object.name]++;
+    }
+    return original.call(this, camera, scene, geometry, material, object, group);
+  };
+  return () => {
+    renderer.renderBufferDirect = original;
+    return draws;
+  };
+}
+
 export function actionChecks(state, s, room, props) {
   if (state?.f) return { flight: state.gate > 0, turn: Math.abs(state.f.roll) > 0.51 };
   if (state) return { exchange: state.phase === 'fight' && state.players[0].move === 'heavy',

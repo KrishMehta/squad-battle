@@ -1,6 +1,7 @@
 import * as T from 'three';
 
 import type { Engine } from '../contracts';
+import { HEAD_SHADOW_LAYER } from '../eyes';
 import { buildGym } from '../mats/gym';
 import { Batch, random, type XYZ } from '../scene/kit';
 import type { Point } from '../sim/course';
@@ -199,12 +200,14 @@ export class Interior {
     });
     poolShadow.castShadow = prefs.quality > 0;
     poolShadow.shadow.mapSize.setScalar([512, 512, 1024, 1536][prefs.quality]);
+    poolShadow.shadow.camera.layers.enable(HEAD_SHADOW_LAYER);
     poolShadow.shadow.camera.near = 0.21;
     poolShadow.shadow.bias = -0.00025;
     poolShadow.shadow.normalBias = 0.015;
     poolShadow.shadow.radius = 2.1;
     scene.add(poolShadow, poolShadow.target);
     moon.castShadow = true;
+    moon.shadow.camera.layers.enable(HEAD_SHADOW_LAYER);
     moon.shadow.mapSize.setScalar([768, 1024, 2048, 3072][prefs.quality]);
     Object.assign(moon.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 0.5, far: 90 });
     moon.shadow.camera.updateProjectionMatrix();

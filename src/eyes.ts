@@ -1,11 +1,11 @@
-import { Mesh, MeshBasicMaterial, type Material } from 'three';
+import { Mesh } from 'three';
 
 import type { Rider } from './rider';
 
-// Keep the same animated meshes in the shadow pass. Layers alone would
-// remove the silhouette when Three builds the shadow list from this view.
-const invisible = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-const faces = new WeakMap<Rider, { mesh: Mesh; original: Material | Material[] }[]>();
+// Shadow cameras see both the world and this layer. The player's camera
+// sees only the world, so no head shaders or colour draws are needed at eye level.
+export const HEAD_SHADOW_LAYER = 1;
+const faces = new WeakMap<Rider, { mesh: Mesh; original: number }[]>();
 
 export function maskHead(rider: Rider, first: boolean) {
   let parts = faces.get(rider);
@@ -13,9 +13,12 @@ export function maskHead(rider: Rider, first: boolean) {
     parts = [];
     for (const name of ['Face', 'Eyes', 'Brow', 'Lashes', 'Hair']) {
       const mesh = rider.group.getObjectByName(name);
-      if (mesh instanceof Mesh) parts.push({ mesh, original: mesh.material });
+      if (mesh instanceof Mesh) parts.push({ mesh, original: mesh.layers.mask });
     }
     faces.set(rider, parts);
   }
-  for (const { mesh, original } of parts) mesh.material = first ? invisible : original;
+  for (const { mesh, original } of parts) {
+    if (first) mesh.layers.set(HEAD_SHADOW_LAYER);
+    else mesh.layers.mask = original;
+  }
 }

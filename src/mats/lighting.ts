@@ -1,5 +1,6 @@
 import * as T from 'three';
 
+import { HEAD_SHADOW_LAYER } from '../eyes';
 import { random } from '../scene/kit';
 import type { Engine } from '../contracts';
 
@@ -15,6 +16,7 @@ export function lightGym(scene: T.Scene, engine: Engine) {
   bounce.position.set(0.71, 0.31, 0.5);
   sun.position.set(-34, 12.67, -7.98);
   sun.castShadow = true;
+  sun.shadow.camera.layers.enable(HEAD_SHADOW_LAYER);
   Object.assign(sun.shadow.camera, { left: -8.6, right: 8.6, top: 6.1, bottom: -5.3, near: 9, far: 60 });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.normalBias = 0.012;

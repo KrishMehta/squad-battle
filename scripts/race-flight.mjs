@@ -55,7 +55,10 @@ try {
       if (!state.time) return;
       check(activity.hud().marker.id === state.gate, 'Lost active gate');
       check(face.castShadow && hair.castShadow, 'Missing head shadow');
-      check(face.material.colorWrite !== first && hair.material.colorWrite !== first, 'Head in view');
+      for (const part of [face, hair]) {
+        check(part.layers.test(camera.layers) !== first, 'Incorrect head visibility');
+        check(part.layers.test(engine.stage.sun.shadow.camera.layers), 'Head excluded from the shadow pass');
+      }
       if (first) {
         const distance = head.getWorldPosition(at).distanceTo(camera.position);
         check(distance < 0.15, 'View left the head by ' + distance);
@@ -141,7 +144,7 @@ try {
       check(engine.renderer.getContext().getError() === 0, 'WebGL error');
       if (mode === 'switch') check(resumed && banks && catches, 'Failed to switch during a bank and recovery');
       activity.dispose();
-      check(face.material.colorWrite && hair.material.colorWrite, 'Portrait left masked');
+      check([face, hair].every(part => part.layers.test(engine.lens.camera.layers)), 'Portrait left masked');
       check(scene.children.length === count && ridge.material === stone, 'Flight scenery leaked between races');
       return { result, cues, saves, views, switches, banks, catches, resumed, chase };
     }

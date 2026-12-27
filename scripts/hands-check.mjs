@@ -314,7 +314,13 @@ try {
             checkPickup(pickup[1], i + 1);
           }
         }
-        check(hero.getObjectByName('Face').material.colorWrite !== (game.camera.near < 0.05), name + ' incorrect mask');
+        const face = hero.getObjectByName('Face');
+        check(face.layers.test(game.camera.layers) !== (game.camera.near < 0.05), name + ' incorrect mask');
+        for (const light of scene.children) {
+          if (light.isLight && light.castShadow) {
+            check(face.layers.test(light.shadow.camera.layers), name + ' missing head shadow');
+          }
+        }
         const screen = v => v.clone().project(game.camera).toArray().slice(0, 2).map(round);
         const info = { left: screen(at('FingersL')), right: screen(at('FingersR')) };
         for (const side of ['L', 'R']) {
