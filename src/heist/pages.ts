@@ -150,7 +150,7 @@ export function pageFor(s: Operation, first = true, read = false): Prompt | unde
     }
     case 'judgement':
       return { tag: 'Commandant Panchek', heading: s.verdict ? 'Sixty points' : 'The judgement',
-        body: s.reason, choices: [action('conclude', 'See standings', undefined, true)] };
+        body: s.reason, choices: [action('conclude', 'Continue', undefined, true)] };
     default: return fieldPrompt(s, read);
   }
 }

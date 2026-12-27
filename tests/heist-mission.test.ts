@@ -287,8 +287,12 @@ for (const [submission, answers, win] of [
   s.time = s.limit - 1;
   tap('use');
   assert.equal(s.page, 'lectern');
-  choose('submit/' + submission);
   const stoppedAt = s.time;
+  tick(12 * 120);
+  assert.equal(s.time, stoppedAt);
+  assert.equal(s.won, undefined);
+  choose('submit/' + submission);
+  assert.equal(s.returned, stoppedAt);
   for (let i = 0; i < 4; i++) {
     tick(220);
     assert.equal(s.part, i);
@@ -301,6 +305,27 @@ for (const [submission, answers, win] of [
   choose('conclude');
   assert.equal(s.won, win);
   assert.equal(s.verdict, win ? 60 : 0);
+});
+
+test('Reporting requires a prize, persists across a reload and resumes the clock if you withdraw', () => {
+  const { game, s, tap, tick } = play();
+  game.begin();
+  s.player = entrant(34, 76);
+  tap('use');
+  assert.equal(s.page, '');
+  s.prizes = ['steel'];
+  s.time = s.limit - 0.09;
+  tap('use');
+  const before = remaining(s);
+  const resumed = new Mission({ ...setup, restored: game.save() });
+  for (let j = 0; j < 240; j++) resumed.step(1 / 120, idleInput());
+  assert.equal(remaining(resumed.s), before);
+  assert.ok(resumed.s.elapsed > s.elapsed + 1.9);
+  assert.equal(resumed.s.page, 'lectern');
+  tap('back');
+  tick(24);
+  assert.equal(s.won, false);
+  assert.equal(s.end, 'The third bell');
 });
 
 test('The lamp key, officer’s pass and cooling valve give independent routes through the watch', () => {

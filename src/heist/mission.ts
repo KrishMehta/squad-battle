@@ -226,6 +226,13 @@ export class Mission {
       if (s.page === 'judgement' && s.show > 13) conclude(s);
       return;
     }
+    // Reporting a prize beats the bell. Choosing what to present still
+    // counts toward elapsed play time. Walking away restarts the deadline.
+    if (s.page === 'lectern') {
+      s.player.breath += raw * 1.91;
+      this.interact(input);
+      return;
+    }
     const slow = s.page === 'members' || s.page === 'orders' ? 0.21 : 1;
     const dt = raw * slow;
     s.time += dt;

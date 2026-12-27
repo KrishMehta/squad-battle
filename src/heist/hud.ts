@@ -15,6 +15,7 @@ export function heistHud(s: Operation, prefs: Preferences): Hud {
   const room = chamber(p.x, p.z)!;
   const [objective, goal] = destination(s);
   const presenting = s.stage === 'present', dangerous = unauthorised(p);
+  const reported = presenting || s.page === 'lectern';
   const alert = suspicion(s);
   const chased = s.guards.some(g => g.pursuing);
   const action = s.page ? undefined : target(s);
@@ -49,13 +50,13 @@ export function heistHud(s: Operation, prefs: Preferences): Hud {
   return {
     title: room.name, objective: presenting || s.page ? '' : objective,
     stat: presenting ? '' : remaining(s),
-    detail: s.page === 'orders' ? selected.name + ' · ' + Math.round(selected.reserve * 100) + '%' : presenting ? '' : status,
+    detail: s.page === 'lectern' ? 'Reported in time' : s.page === 'orders' ? selected.name + ' · ' + Math.round(selected.reserve * 100) + '%' : presenting ? '' : status,
     speech: known ? s.line.line : undefined, speaker: known ? s.line.by : undefined,
     prompt: s.page ? undefined : s.folding > 0 ? 'Rolling the map' : waitingOnDoor ? action?.hint :
       action ? '{use}  ' + action.label :
       chased ? 'Out of sight  ·  {run}  Run' : !s.plan.set ? '{plan}  Open the plan' : undefined,
     hint: s.page || s.folding > 0 || waitingOnDoor ? undefined : hint,
-    reticle: prefs.first && !s.page, danger: Math.max(chased ? 0.94 : alert * 0.53, s.limit - s.time < 105 ? 0.38 : 0),
+    reticle: prefs.first && !s.page, danger: reported ? 0 : Math.max(chased ? 0.94 : alert * 0.53, s.limit - s.time < 105 ? 0.38 : 0),
     marker: showGoal && distance(p, goal) > 2 ? { ...goal, label: Math.round(distance(p, goal)) + ' m' } : undefined,
     meters: presenting || s.page ? [] : [
       ...(p.stamina < 0.96 ? [{ label: 'Stamina', value: p.stamina, tone: 'gold' as const }] : []),
