@@ -1,4 +1,4 @@
-import { Scene } from 'three';
+import { PerspectiveCamera, Scene, WebGLRenderTarget } from 'three';
 
 import type { Activity, Engine, Setup } from '../contracts';
 import { animate } from './animation';
@@ -42,6 +42,26 @@ export async function createMats(engine: Engine, setup: Setup): Promise<Activity
   if (rejected) {
     dispose();
     throw rejected.reason;
+  }
+
+  // Upload each pair's skin, uniform and geometry before the clock starts.
+  // A small offscreen pass also prepares the riders standing by the chalk.
+  const cast = [...heroes.values(), ...guests];
+  const target = new WebGLRenderTarget(8, 8);
+  const previous = renderer.getRenderTarget();
+  try {
+    for (const actor of cast) actor.enter();
+    const camera = new PerspectiveCamera(70, 1, 0.1, 24);
+    camera.position.set(0, 1.1, 8);
+    renderer.setRenderTarget(target);
+    renderer.render(scene, camera);
+    for (const actor of cast) actor.exit();
+  } catch (err) {
+    dispose();
+    throw err;
+  } finally {
+    renderer.setRenderTarget(previous);
+    target.dispose();
   }
 
   let last = -1;
