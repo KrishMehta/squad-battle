@@ -6,12 +6,19 @@ import { join } from 'node:path';
 
 import { chromium, firefox, webkit } from 'playwright';
 
+import { touchPoint } from './input-devices.mjs';
+
 const url = process.argv[2] ?? 'http://127.0.0.1:5173/';
 const view = process.argv[3] ?? 'switch';
 const env = process.env;
 const name = env.BROWSER ?? 'chrome';
 const out = env.CAPTURES;
 const touch = env.PHONE === '1';
+const recon = env.RECON === 'private' ? 'private' : env.RECON === '1';
+const lose = env.ENTRY === 'steel' && !recon;
+const frames = env.PROFILE ?? '';
+assert(!frames || ['sample', 'all'].includes(frames));
+assert(!out || !frames, 'Measure frames in a separate run without screenshots');
 const viewport = touch ? { width: 844, height: 390 } : { width: 1440, height: 900 };
 const kernel = name === 'webkit' ? webkit : name === 'firefox' ? firefox : chromium;
 const browser = await kernel.launch(kernel === chromium ? {
@@ -34,6 +41,10 @@ try {
     if (out) await page.screenshot({ path: join(out, id + '.jpg'), type: 'jpeg', quality: 95, scale: 'css' });
   };
   await page.exposeFunction('saveImage', capture);
+  await page.exposeFunction('tapCamera', async () => {
+    const { x, y } = await touchPoint(page, 'view');
+    await page.touchscreen.tap(x, y);
+  });
   const choose = async key => {
     const button = page.locator('#menu [data-key="' + key + '"]');
     await (touch ? button.tap() : button.click());
@@ -57,14 +68,14 @@ try {
     await choose('back');
   }
   await choose('begin');
-  const report = { browser: name, view, viewport };
+  const report = { browser: name, view, viewport, recon, frames, line: env.LINE ?? 'red' };
   for (const stage of ['race', 'mats', 'heist']) {
     await page.waitForSelector('#hud.stage-' + stage + ':not([hidden])');
     const result = await page.evaluate(async params => {
-      const { stage, view, take, route, read } = params;
-      const [{ game }, { raceControls }, { matControls }, { heistPlayer }, { chamber }] = await Promise.all([
+      const { stage, view, take, route, read, line, recon, frames, touch, readingWpm } = params;
+      const [{ game }, { raceControls }, { matControls }, { heistPlayer }, { chamber, props }, { profile, actionChecks }] = await Promise.all([
         import('/src/main.ts'), import('/scripts/race-player.mjs'), import('/scripts/mats-player.mjs'),
-        import('/scripts/heist-player.ts'), import('/src/heist/plan.ts')
+        import('/scripts/heist-player.ts'), import('/src/heist/plan.ts'), import('/scripts/play-profile.mjs')
       ]);
       const activity = game.activity, operation = game.heist?.mission.s;
       const isRace = stage === 'race', isMats = stage === 'mats';
@@ -94,25 +105,43 @@ try {
         await window.saveImage(stage + '-' + label + '-' + pov());
         lastShot = ticks;
       }
-      const pilot = operation ? heistPlayer(() => operation, { route, style: 'quiet', exit: 'same', read,
+      const perf = profile(game, frames, draw);
+      const checked = new Set();
+      const pilot = operation ? heistPlayer(() => operation, { recon, readingWpm, route, style: 'quiet', exit: 'same', read,
         diversion: route === 'east' }) : null;
-      const swap = () => {
+      const swap = async () => {
         const state = JSON.stringify(activity.save());
         const before = pov();
-        document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV', bubbles: true }));
-        document.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyV', bubbles: true }));
+        if (touch) {
+          game.drawGame();
+          await window.tapCamera();
+          check(game.prefs.device === 'touch', 'touch controls changed');
+        } else {
+          document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV', bubbles: true }));
+          document.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyV', bubbles: true }));
+        }
         check(before !== pov(), 'no switch at ' + ticks);
         check(state === JSON.stringify(activity.save()), 'swap changed simulation');
         swaps++;
         nextSwitch = ticks + 9 * 120;
       };
       while (!activity.result && ticks < 120 * 3600) {
-        if (view === 'switch' && ticks >= nextSwitch) swap();
         const snapBefore = operation ? null : activity.save();
-        const cmd = pilot ? pilot.next().value : { ticks: 20, ...(isRace ? raceControls(snapBefore, 'red') : matControls(snapBefore)) };
+        const here = operation && chamber(operation.player.x, operation.player.z);
+        if (view === 'switch') {
+          const flags = actionChecks(snapBefore, operation, here, props);
+          const action = Object.keys(flags).find(k => flags[k] && !checked.has(k));
+          if (action || ticks >= nextSwitch) {
+            if (action) checked.add(action);
+            await swap();
+          }
+        }
+        if (frames) perf.see(ticks, snapBefore, operation, here);
+        const cmd = pilot ? pilot.next().value : { ticks: 20, ...(isRace ? raceControls(snapBefore, line) : matControls(snapBefore)) };
         check(cmd, 'pilot ended early');
         if (cmd.choose) {
           game.drawGame();
+          if (take && !['inspect', 'compare'].includes(operation.page)) await snap('page-' + operation.page);
           const button = document.querySelector('#dialog:not([hidden]) [data-key="' + cmd.choose + '"]');
           check(button && !button.disabled && button.offsetHeight, 'missing choice ' + cmd.choose + ' in ' + operation.page);
           button.scrollIntoView({ block: 'nearest' });
@@ -121,11 +150,22 @@ try {
         }
         const input = { x: cmd.x ?? 0, y: cmd.y ?? 0, held: new Set(cmd.held), pressed: new Set(cmd.pressed),
           lookX: cmd.dx ?? 0, lookY: cmd.dy ?? 0 };
+        const lean = view === 'switch' && cmd.frame === 'in-office';
         for (let i = 0; i < cmd.ticks && !activity.result; i++) {
+          if (lean) {
+            if (i < 60) input.held.add('left');
+            else input.held.delete('left');
+            if (i === 38 && Math.abs(operation.player.lean) > 0.65 && !checked.has('lean')) {
+              await swap();
+              checked.add('lean');
+            }
+          }
           game.step(input);
           ticks++;
           input.pressed.clear();
-          if (!activity.result && ticks - last >= (operation ? 112 : 184)) {
+          if (!activity.result && perf.active) {
+            if (perf.due(ticks)) await perf.render(ticks);
+          } else if (!activity.result && ticks - last >= (operation ? 112 : 184)) {
             draw((ticks - last) / 120);
             if (renderings % 28 === 0) await frame();
           }
@@ -157,8 +197,12 @@ try {
       const outcome = activity.result;
       draw(1 / 60);
       console.log('QA ' + stage + ' ' + JSON.stringify(outcome));
-      return { outcome, swaps, renderings, selections, ticks, captures: captured.size };
-    }, { stage, view, take: !!out, route: env.ENTRY ?? 'east', read: !!env.READ });
+      const performance = perf.result();
+      if (performance) console.log('QA ' + stage + ' ' + performance.fps + ' fps / ' + performance.frames + ' frames');
+      if (view === 'switch') console.log('QA swaps ' + [...checked].join(' '));
+      return { outcome, swaps, renderings, selections, ticks, captures: captured.size, checked: [...checked], performance };
+    }, { stage, view, take: !!out, route: env.ENTRY ?? 'east', read: !!env.READ, touch, frames,
+      recon, line: report.line, readingWpm: Number(env.WPM ?? 180) });
     report[stage] = result;
     if (stage === 'race') {
       await page.waitForSelector('#menu.result');
@@ -166,23 +210,25 @@ try {
       await choose('advance');
     }
   }
-  assert.ok(report.heist.outcome.won);
-  await page.waitForSelector('#menu.departure');
-  await page.evaluate(async () => {
-    const { game } = await import('/src/main.ts');
-    for (let i = 0; i < 109; i++) {
-      game.draw(0.1);
-      if (i === 16 || i === 84) await window.saveImage('departure-' + i);
-    }
-  });
+  assert.equal(report.heist.outcome.won, !lose);
+  if (!lose) {
+    await page.waitForSelector('#menu.departure');
+    await page.evaluate(async () => {
+      const { game } = await import('/src/main.ts');
+      for (let i = 0; i < 109; i++) {
+        game.draw(0.1);
+        if (i === 16 || i === 84) await window.saveImage('departure-' + i);
+      }
+    });
+  }
   await page.waitForSelector('#menu.result');
   await page.waitForTimeout(500);
-  await capture('victory');
+  await capture(lose ? 'loss' : 'victory');
   await choose('board');
   await page.waitForTimeout(500);
   await capture('standings');
   const book = await page.evaluate(() => JSON.parse(localStorage.getItem('squad-battle.v1')));
-  assert.equal(book.slots.story.standings[0].id, 19);
+  assert.equal(book.slots.story.standings[0].id, lose ? 12 : 19);
   assert.ok(book.slots.story.finished);
   assert.equal(book.history.length, 3);
   assert.deepEqual(errors, []);

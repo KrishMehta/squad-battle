@@ -77,7 +77,7 @@ function markup(page: Prompt, prefs: Preferences) {
       const f = dossier[id];
       return '<h3>' + escape(f.name) + '</h3><p>' + escape(f.text) + '</p>';
     }).join('');
-    return '<div class="illustration"><div class="source-text scroll" tabindex="0">' +
+    return '<div class="illustration"><div class="source-text" tabindex="0">' +
       (text || '<p>Select a report to read it here.</p>') + '</div></div>' + prompt;
   }
   const [w, h] = page.art === 'ward' ? [720, 720] : page.art === 'floor' ? [1400, 920] : [2048, 1280];
