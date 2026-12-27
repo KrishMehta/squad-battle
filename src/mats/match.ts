@@ -32,7 +32,7 @@ export function contender(side: Side, round = 0) {
     side, x: -Math.sin(yaw) * 1.64, z: Math.cos(yaw) * 1.64, vx: 0, vz: 0, yaw, gait: 0,
     stamina: 100, balance: 100, guard: 0, guarding: 0, rest: 10, steady: 10,
     counter: 0, stunned: 0, recoil: 0, impact: 0, stagger: 0, opened: 0,
-    move: null as Move | null, age: 0, wind: 0, duration: 0, contact: false, riposte: false,
+    move: null as Move | null, age: 0, wind: 0, duration: 0, contact: false, blocked: false, riposte: false,
     aim: yaw, lateral: 0, advance: 0, hand: -1, serial: 0,
     falls: 0, touches: 0, counters: 0, throws: 0, parries: 0, dodges: 0
   };

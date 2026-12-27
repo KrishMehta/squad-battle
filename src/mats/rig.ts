@@ -117,7 +117,11 @@ export class Rig {
   }
 
   contact(other: Rig, key: string, offset: Vector3) {
-    const point = other.world(offset.add(other.joints[key].p));
+    return this.relative(other, offset.add(other.joints[key].p));
+  }
+
+  relative(other: Rig, position: Vector3) {
+    const point = other.world(position);
     return point.sub(this.rider.group.position).applyQuaternion(this.rider.group.quaternion.clone().invert());
   }
 

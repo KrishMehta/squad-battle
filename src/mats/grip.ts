@@ -69,7 +69,7 @@ function release(s: Match, cue: CueListener) {
     f.vz = Math.cos(f.yaw) * 1.45;
   }
   if (d.side === 0) s.record.escapes++;
-  call(s, d.side === 0 ? 'Grip broken. Counter now.' : 'Grip broken. Draw down their balance.', 1.47);
+  call(s, d.side === 0 ? 'Grip broken' : 'Grip broken. Draw down their balance.', 1.47);
   cue('escape', d.side);
   burst(s, cue, 0.69);
   change(s, 'fight');

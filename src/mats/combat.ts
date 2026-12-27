@@ -8,7 +8,7 @@ import {
 } from './match';
 import { opponent } from './opponent';
 
-const moves = {
+export const moves = {
   strike: { cost: 11, reach: 1.005, wind: 0.195, tell: 0.34, recover: 0.399, drive: 0.23, force: 6.6 },
   heavy: { cost: 21, reach: 1.063, wind: 0.463, tell: 0.57, recover: 0.64, drive: 0.39, force: 12.9 },
   grapple: { cost: 17, reach: 0.966, wind: 0.34, tell: 0.51, recover: 0.58, drive: 0.364, force: 0 },
@@ -46,6 +46,7 @@ function commit(s: Match, f: Fighter, c: Controls, move: Move, cue: CueListener)
   f.riposte = f.counter > 0;
   f.counter = 0;
   f.contact = false;
+  f.blocked = false;
   f.age = 0;
   f.guard = 0;
   f.guarding = 0;
@@ -155,7 +156,7 @@ function miss(s: Match, f: Fighter, foe: Fighter) {
   foe.counter = 0.64;
   if (foe.move === 'evade') {
     foe.dodges++;
-    if (foe.side === 0) call(s, 'Slip. Counter now.');
+    if (foe.side === 0) call(s, 'Dodged');
     s.crowd = Math.max(s.crowd, 0.57);
   } else if (f.side === 0) call(s, 'Out of reach. Step in first.', 0.94);
 }
@@ -176,13 +177,14 @@ function impact(s: Match, f: Fighter, foe: Fighter, cue: CueListener) {
     if (foe.guard > 0.67 && backing > 0.41 && foe.balance > 25 && foe.stamina > 16) {
       miss(s, f, foe);
       cue('block', foe.side);
-      call(s, foe.side === 0 ? 'Sprawl. Their back is exposed.' : 'Sprawled clear. Watch the return.');
+      call(s, foe.side === 0 ? 'Sprawled clear' : 'Sprawled clear. Watch the return.');
     } else startHold(s, f, cue);
     return;
   }
 
   const heavy = f.move === 'heavy';
   const guarded = foe.guard > 0.66 && foe.stunned <= 0 && !foe.move;
+  f.blocked = guarded;
   const parry = guarded && foe.guarding > 0 && foe.guarding < 0.221 && foe.stamina > 12;
   if (parry) {
     foe.parries++;
@@ -194,7 +196,7 @@ function impact(s: Match, f: Fighter, foe: Fighter, cue: CueListener) {
     f.recoil = 0.96;
     foe.impact = 0.19;
     cue('block', foe.side, 0.94);
-    if (foe.side === 0) call(s, 'Parried. Strike back.', 0.75);
+    if (foe.side === 0) call(s, 'Parried', 0.75);
     return;
   }
   const vulnerable = foe.opened > 0 || foe.stamina < 20;
@@ -211,7 +213,7 @@ function impact(s: Match, f: Fighter, foe: Fighter, cue: CueListener) {
   if (guarded) {
     cue('block', foe.side, heavy ? 0.95 : 0.64);
     if (!heavy) foe.counter = 0.35;
-    if (foe.side === 0) call(s, heavy ? 'Heavy block. Make space.' : 'Guard held. Counter.', 0.7);
+    if (foe.side === 0) call(s, heavy ? 'Heavy block. Make space.' : 'Guard held', 0.7);
     if (foe.stamina < 2) {
       foe.stunned = 0.61;
       foe.opened = 0.65;

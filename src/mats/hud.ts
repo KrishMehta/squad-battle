@@ -1,5 +1,6 @@
 import type { Hud, Meter, Outcome, Preferences } from '../contracts';
 import { presets } from '../rider/pose';
+import { moves } from './combat';
 import { bouts, clamp, radius, range, riderFor, type Match } from './match';
 
 function clock(time: number) {
@@ -27,16 +28,18 @@ function advice(s: Match, help: boolean) {
   const [p, a] = s.players;
   if (s.phase === 'tie' || s.phase === 'throw' || s.phase === 'pin') return grip(s);
   if (s.phase === 'rise') return (s.leader === 0 ? firstName(s) : bouts[s.bout].wing) + '  ·  ' + s.finish;
+  if (help && p.counter > 0 && !p.move && p.stunned <= 0 && p.stamina >= moves.strike.cost) {
+    return p.stamina >= moves.heavy.cost ? 'Counter  ·  {strike} Quick  ·  {heavy} Heavy' : 'Counter  ·  {strike} Quick';
+  }
   if (s.duration > 0) return s.message;
   if (!help) return '';
   if (p.stamina < 21) return 'Release guard and breathe';
   if (a.move === 'grapple' && !a.contact) return 'Step back and hold {guard}';
-  if (p.counter > 0 || a.opened > 0) return 'Counter  ·  {strike} Quick  ·  {heavy} Heavy';
   if (radius(p) > 3.63) return 'Near the chalk  ·  Circle inward';
   if (a.stamina < 24 || a.balance < 38) return 'Close in  ·  Hold {grapple} to throw';
   if (s.mind.repeats >= 2) return 'Change your rhythm. They know that move.';
   if (s.clock < 5) return range(p, a) > 1.6 ? '{move} Close the gap' : '{strike} Quick  ·  {heavy} Heavy';
-  if (s.clock < 11) return '{guard} Guard at impact to counter';
+  if (s.clock < 11) return p.move ? '' : 'Tap {guard} just before impact';
   if (s.clock < 19) return '{evade} Slip sideways, then strike';
   if (s.clock < 27) return 'Drop their balance before you grapple';
   if (s.level === 0 && !a.contact) {

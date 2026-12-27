@@ -1,22 +1,25 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { MeshBasicMaterial, Vector3, type Bone, type SkinnedMesh } from 'three';
+import { Box3, MeshBasicMaterial, SkinnedMesh, Vector3, type Bone } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
+import { animate } from '../src/mats/animation';
 import { fitFists } from '../src/mats/fists';
+import { match } from '../src/mats/match';
+import { Rig } from '../src/mats/rig';
 import { presets } from '../src/rider/pose';
 import { createTailoring } from '../src/rider/proportions';
 
 // Keep the actual compressed geometry and byte weights. Skip only the
 // browser image decoder, which has no bearing on the contact points.
-async function garment(body: string) {
-  const file = await readFile('public/rider/uniform-' + body + '.glb');
+async function asset(name: string) {
+  const file = await readFile('public/rider/' + name + '.glb');
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   loader.register(() => ({ name: 'TestMaterial', loadMaterial: async () => new MeshBasicMaterial() }));
-  const asset = await loader.parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.length), '');
-  return asset.scene;
+  const loaded = await loader.parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.length), '');
+  return loaded.scene;
 }
 
 function rim(mesh: SkinnedMesh, points: Map<string, Vector3>, collect: boolean) {
@@ -46,7 +49,7 @@ for (const model of [6, 7, 8, 9, 10]) {
   const { body } = presets[model];
   const kit = 'Kit' + model;
   test(kit + ' folds both hands, keeps its wrist seam closed and preserves world position', async () => {
-    const group = await garment(body);
+    const group = await asset('uniform-' + body);
     const mesh = group.getObjectByName('Uniform') as SkinnedMesh;
     const forearm = group.getObjectByName(kit) as SkinnedMesh;
     const tailoring = createTailoring(model);
@@ -99,3 +102,91 @@ for (const model of [6, 7, 8, 9, 10]) {
     tailoring.dispose();
   });
 }
+
+async function guardRig(model: number) {
+  const { body } = presets[model];
+  const group = await asset('uniform-' + body);
+  const head = await asset('head-' + model);
+  const mesh = group.getObjectByName('Uniform') as SkinnedMesh;
+  const kit = group.getObjectByName('Kit' + model) as SkinnedMesh;
+  const tailoring = createTailoring(model);
+  mesh.geometry = tailoring.fit(mesh);
+  kit.geometry = tailoring.fit(kit);
+  head.traverse(part => {
+    if (!(part instanceof SkinnedMesh)) return;
+    const face = part.clone();
+    face.bind(mesh.skeleton, part.bindMatrix);
+    group.add(face);
+  });
+  const rig = new Rig({
+    group, stridePhase: 0, update() {}, async setLowCostume() {}, setGhost() {}, dispose: tailoring.dispose
+  });
+  rig.closeFist = fitFists(mesh, model >= 6 ? kit : undefined, body === 'f');
+
+  // Measure the surfaces of the posed hands, including the folded fingers.
+  const { skinIndex, skinWeight } = mesh.geometry.attributes;
+  const hands = { L: [] as number[], R: [] as number[] };
+  for (let i = 0; i < skinIndex.count; i++) {
+    for (let j = 0; j < 4; j++) {
+      if (!skinWeight.getComponent(i, j)) continue;
+      const name = mesh.skeleton.bones[skinIndex.getComponent(i, j)].name;
+      if (!/^(Grip|Palm)/.test(name)) continue;
+      hands[name.endsWith('L') ? 'L' : 'R'].push(i);
+      break;
+    }
+  }
+  function bounds(side: 'L' | 'R') {
+    group.updateMatrixWorld(true);
+    const box = new Box3(), point = new Vector3();
+    for (const i of hands[side]) box.expandByPoint(mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld));
+    assert.ok(!box.isEmpty());
+    return box;
+  }
+  return { rig, bounds };
+}
+
+test('Close guards stay separate and an incoming punch stops at the raised glove', async () => {
+  for (const [player, opponent] of [[1, 6], [10, 9]]) {
+    const hero = await guardRig(player), rival = await guardRig(opponent);
+    const s = match({ mode: 'story', difficulty: 'standard', seed: 8, rider: player });
+    s.phase = 'fight';
+    const [p, a] = s.players;
+    Object.assign(p, { x: 0, z: 0.3785, aim: 0 });
+    Object.assign(a, { x: 0, z: -0.3785, aim: Math.PI });
+    for (const guard of [0, 1]) {
+      p.guard = a.guard = guard;
+      for (const yaw of [-0.23, 0.23, 0]) {
+        p.yaw = yaw;
+        a.yaw = Math.PI - yaw;
+        animate(s, [hero.rig, rival.rig], 0);
+        assert.ok(hero.bounds('L').min.z > rival.bounds('R').max.z);
+        assert.ok(hero.bounds('R').min.z > rival.bounds('L').max.z);
+      }
+    }
+    p.guard = 0;
+    for (const move of ['strike', 'heavy']) {
+      const jab = move === 'strike';
+      a.guard = 1;
+      Object.assign(p, { move, hand: jab ? -1 : 1, wind: 0.5, age: 0.5, duration: 1.2, contact: true, blocked: true });
+      animate(s, [hero.rig, rival.rig], 0);
+      const fist = hero.bounds(jab ? 'L' : 'R'), cover = rival.bounds(jab ? 'R' : 'L');
+      const gap = fist.min.z - cover.max.z;
+      assert.ok(gap > -0.003 && gap < 0.025, move + ' gap ' + gap);
+      assert.ok(fist.max.x > cover.min.x && fist.min.x < cover.max.x);
+      assert.ok(fist.max.y > cover.min.y && fist.min.y < cover.max.y);
+
+      a.guard = 0;
+      p.age += 0.12;
+      animate(s, [hero.rig, rival.rig], 0);
+      assert.ok(hero.bounds(jab ? 'L' : 'R').min.z > fist.min.z, 'The glove recoils after a block');
+
+      // An earlier save can resume at impact without the block flag.
+      p.age = p.wind;
+      Reflect.deleteProperty(p, 'blocked');
+      animate(s, [hero.rig, rival.rig], 0);
+      assert.ok(hero.bounds(jab ? 'L' : 'R').min.z < fist.min.z, 'An unblocked punch reaches beyond the guard');
+    }
+    hero.rig.rider.dispose();
+    rival.rig.rider.dispose();
+  }
+});

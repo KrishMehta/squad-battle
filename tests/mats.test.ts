@@ -165,6 +165,11 @@ test('Sprawling can break a clinch, and releasing a pin preserves only the taked
   steps(s, 264, input);
   assert.equal(s.phase, 'fight');
   assert.equal(s.record.escapes, 1);
+  const settings = { tutorials: true, immersive: false };
+  assert.match(matHud(s, settings).prompt!, /Counter/);
+  steps(s, Math.ceil(s.players[0].counter / dt) + 1, input);
+  assert.equal(s.players[0].counter, 0);
+  assert.doesNotMatch(matHud(s, settings).prompt!, /Counter/);
   const pin = opening();
   pin.bout = 3;
   startHold(pin, pin.players[0], quiet);
@@ -236,4 +241,40 @@ test('The clinch explains which way to drive and announces the last challenge af
   assert.equal(matHud(s, settings).speech, undefined);
   s.age = 1.4;
   assert.equal(matHud(s, settings).speaker, 'Commandant Panchek');
+});
+
+test('Counter instructions follow the earned window, stamina and the next committed move', () => {
+  const settings = { tutorials: true, immersive: false };
+  const prompt = (s: Match) => matHud(s, settings).prompt;
+  const guard = idleInput();
+  guard.held.add('guard');
+  for (const parry of [false, true]) {
+    const s = opening();
+    s.clock = 32;
+    const [p, a] = s.players;
+    Object.assign(p, { guard: 1, guarding: parry ? 0.09 : 0.4 });
+    Object.assign(a, { stunned: 0, move: 'strike', age: 0.335, wind: 0.34, duration: 0.739, aim: Math.PI });
+    steps(s, 1, guard);
+    assert.ok(a.blocked);
+    assert.equal(p.counter, parry ? 0.72 : 0.35);
+    assert.match(prompt(s)!, /Counter.*{strike}.*{heavy}/);
+    const spent = structuredClone(s);
+    const jab = idleInput();
+    jab.pressed.add('strike');
+    steps(spent, 1, jab);
+    assert.ok(spent.players[0].riposte);
+    assert.doesNotMatch(prompt(spent)!, /Counter|Strike back/);
+    spent.duration = 0;
+    assert.doesNotMatch(prompt(spent)!, /Counter/);
+
+    p.stamina = 15;
+    assert.match(prompt(s)!, /Counter.*{strike}/);
+    assert.doesNotMatch(prompt(s)!, /{heavy}/);
+    p.stamina = 9;
+    assert.doesNotMatch(prompt(s)!, /Counter/);
+    p.stamina = 95;
+    steps(s, Math.ceil(p.counter / dt) + 1, guard);
+    assert.equal(p.counter, 0);
+    assert.doesNotMatch(prompt(s)!, /Counter|Strike back/);
+  }
 });

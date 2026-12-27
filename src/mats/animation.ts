@@ -18,7 +18,8 @@ export function grappling(s: Match) {
 function motion(s: Match, side: Side) {
   const f = s.players[side];
   const { tie, down } = grappling(s);
-  const close = 1 - smooth((range(...s.players) - 0.76) / 0.396);
+  const gap = range(...s.players);
+  const close = 1 - smooth((gap - 0.76) / 0.396);
   const attack = s.hold.attacker === side;
   const clinch = tie + down;
   const release = s.phase === 'rise' ? riseProgress(s) : 0;
@@ -33,7 +34,9 @@ function motion(s: Match, side: Side) {
   const t = f.move ? f.age / f.wind : 0;
   const extension = f.move ? smooth((t - 0.35) / 0.65) *
     (1 - smooth((f.age - f.wind - 0.045) / (f.duration - f.wind - 0.05))) : 0;
-  const hitWeight = hit ? extension : 0;
+  // Once stopped, the glove recoils even if the defender drops their hands.
+  const recoil = f.blocked ? smooth((f.age - f.wind) / 0.18) : 0;
+  const hitWeight = hit ? extension * (1 - recoil) : 0;
   const load = hit ? smooth(t / 0.39) * (1 - smooth((t - 0.4) / 0.38)) : 0;
   const evade = f.move === 'evade' ? sin(Math.PI * f.age / f.duration) : 0;
   const seize = f.move === 'grapple' ? extension : s.phase === 'tie' && attack ? 1 - tie : 0;
@@ -48,7 +51,7 @@ function motion(s: Match, side: Side) {
   const breath = (0.008 + 0.01 * tired) * sin(time * (3.96 + tired * 0.66));
   return {
     f, side, time, yaw, forward, lateral, speed, move, breath, tie, down, attack, clinch,
-    close, win, loss, slack, heavy, hitWeight, load, evade, seize, impact, tired,
+    gap, close, win, loss, slack, heavy, hitWeight, load, evade, seize, impact, tired,
     knee: s.leader !== side ? knockdown(s) : 0, turn: s.hold.turn, strain: s.hold.strain
   };
 }
@@ -150,17 +153,30 @@ function body(rig: Rig, m: Motion, dt: number, lookDown: number) {
   }
 }
 
-function hand(rig: Rig, opponent: Rig, m: Motion, side: number) {
-  const { f, heavy, tie, down, knee, attack, turn, strain, impact, slack, win, tired, breath, time, seize } = m;
+function guardPalm(m: Motion, side: number, guard = m.f.guard) {
+  const { close, gap, breath, impact, tired, evade } = m;
+  const rear = side > 0;
+  const up = (rear ? 1.439 : 1.423) + breath - tired * 0.047;
+  // Leave room for both sets of knuckles when standing toe to toe.
+  const depth = (rear ? 0.396 : 0.479) + 0.005 * guard - 0.049 * close;
+  const reach = Math.min(depth, gap * 0.5 - (rear ? 0.084 : 0.055));
+  return v(side * (0.181 - 0.051 * guard + 0.029 * impact - 0.016 * close),
+    up + guard * 0.083 + impact * 0.035 - evade * 0.123, -reach);
+}
+
+function hand(rig: Rig, opponent: Rig, m: Motion, rival: Motion, side: number) {
+  const { f, heavy, tie, down, knee, attack, turn, strain, slack, win, time, seize } = m;
   const active = side === f.hand;
   const weight = active ? m.hitWeight : 0;
   const load = active ? m.load : 0;
-  const guard = f.guard;
-  const duck = m.evade * 0.123;
   const resting = side > 0;
-  const up = (resting ? 1.439 : 1.423) + breath - tired * 0.047;
-  const palm = v(side * (0.181 - 0.051 * guard + 0.029 * impact - 0.016 * m.close),
-    up + guard * 0.083 + impact * 0.035 - duck, (resting ? -0.396 : -0.479) - 0.005 * guard + 0.049 * m.close);
+  const palm = guardPalm(m, side);
+  if (side === -rival.f.hand) {
+    // An open guard yields below a hook or outside a straight jab.
+    const yieldToPunch = (1 - f.guard) * smooth(rival.hitWeight / 0.43) * (1 - smooth((m.gap - 1.02) / 0.31));
+    palm.y -= (rival.heavy ? 0.129 : 0.026) * yieldToPunch;
+    palm.x += side * (rival.heavy ? 0.026 : 0.076) * yieldToPunch;
+  }
   const fingers = v(-side * 0.11, 0.84, resting ? -0.52 : -0.71);
   const pressure = v(-side * 0.91, -0.32, 0.532);
   const pole = v(side * 0.091, -0.969, 0.14);
@@ -172,8 +188,16 @@ function hand(rig: Rig, opponent: Rig, m: Motion, side: number) {
   if (weight) {
     const target = rig.contact(opponent, heavy ? 'Head' : 'Chest', v(-side * 0.04, heavy ? -0.053 : 0.131, heavy ? -0.128 : -0.166));
     target.z = Math.min(-0.34, Math.max(-0.884, target.z));
-    target.x += (heavy ? 0.233 : 0.074) * side * sin(Math.PI * weight);
+    // A block catches the blow at the outside of the opposing fist.
+    const guard = f.contact ? Number(f.blocked ?? false) : rival.f.guard;
+    const block = smooth((guard - 0.15) / 0.51);
+    if (block) {
+      const cover = guardPalm(rival, -side, guard);
+      cover.z -= 0.055;
+      target.lerp(rig.relative(opponent, cover), block);
+    }
     palm.lerp(target, weight);
+    palm.x += (heavy ? 0.113 : -0.047 * (1 - block)) * side * sin(Math.PI * weight);
     fingers.lerp(v(-side * (heavy ? 0.3 : 0.096), 0.123, -1), weight);
     pressure.lerp(v(-side * 0.11, -1, 0.01), weight);
     pole.lerp(v(side * (heavy ? 1 : 0.49), heavy ? -0.27 : -0.78, 0.36), weight);
@@ -241,7 +265,8 @@ export function animate(s: Match, rigs: [Rig, Rig], dt: number, lookDown = 0) {
   body(rigs[0], frames[0], dt, lookDown);
   body(rigs[1], frames[1], dt, 0);
   for (const m of frames) {
-    for (const side of sides) hand(rigs[m.side], rigs[other(m.side)], m, side);
+    const rival = other(m.side);
+    for (const side of sides) hand(rigs[m.side], rigs[rival], m, frames[rival], side);
   }
   for (const rig of rigs) rig.settle(dt);
 }
