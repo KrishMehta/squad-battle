@@ -35,7 +35,7 @@ try {
     path: join(shots, name + '.jpg'), type: 'jpeg', quality: 96, scale: 'css'
   }).then(() => undefined));
   await page.goto(url.href);
-  const results = await page.evaluate(async ({ shots, bench }) => {
+  const results = await page.evaluate(async ({ shots, bench, recon }) => {
     const [{ createEngine, preferences }, { idleInput }, { createHeist }, { heistPlayer }, { openFloor }] =
       await Promise.all([import('/src/engine.ts'), import('/src/contracts.ts'), import('/src/heist/index.ts'),
         import('/scripts/heist-player.ts'), import('/src/heist/space.ts')]);
@@ -133,7 +133,8 @@ try {
 
     // Use the actual controller and mission clocks. Between captures the
     // simulation may run ahead, including while passing the two brass pins.
-    const pilot = heistPlayer(() => s, { route: 'east', style: 'quiet', exit: 'same', diversion: true });
+    const pilot = heistPlayer(() => s, recon ? { recon, lamps: true, readingWpm: 150 } :
+      { route: 'east', style: 'quiet', exit: 'same', diversion: true });
     const select = ['table', 'roster', 'speaker-0', 'speaker-1', 'speaker-2', 'speaker-3', 'reveal', 'decision'];
     let roll = 0;
     for (const cmd of pilot) {
@@ -147,16 +148,17 @@ try {
       for (let i = 0; i < cmd.ticks && s.won == null; i++) {
         game.step(1 / 120, keys);
         keys.pressed.clear();
-        if (s.folding && s.folding < [1.89, 1.19, 0.49][roll]) await inspect('grip-' + roll++);
+        if (s.folding && s.folding < [1.89, 1.19, 0.49, 0.21, 0.055][roll]) await inspect('grip-' + roll++);
+        if (s.carrying && roll === 5) { await inspect('rolled'); roll++; }
       }
       if (select.includes(cmd.frame)) await inspect(cmd.frame);
       if (s.won != null) break;
     }
-    check(s.won && roll === 3, 'Expected a completed map submission with a helper');
+    check(s.won && roll === 6, 'Expected a completed map submission with a helper');
     game.dispose();
     check(!root.parent && !root.children.length && !scene.getObjectByName('Watch and squad'), 'Cast retained');
     return stats;
-  }, { shots: !!shots, bench: !!process.env.CAST_BENCH });
+  }, { shots: !!shots, bench: !!process.env.CAST_BENCH, recon: !!process.env.CAST_RECON });
   console.log(results);
   assert.deepEqual([...errors], []);
 } finally {

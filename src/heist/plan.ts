@@ -262,6 +262,8 @@ furnish('cabinet', -6.8, -113, 3.2, 1.1, 1.12);
 furnish('bookcase', -8.07, -124, 0.96, 5.3, 3.8, 1);
 furnish('bookcase', -8.07, -109.6, 0.96, 5.1, 3.8, 1);
 furnish('bookcase', 8.07, -124, 0.96, 5.3, 3.8, -1);
+// The timber behind the map protrudes beyond the stone wall.
+blocks.push({ x: 8.65, y: 12.39, z: -116.81, w: 0.25, d: 5.02, h: 3.32 });
 furnish('rack', -4.7, -106.8, 4.5, 0.67, 2.2, 2);
 furnish('table', 4.8, -111, 3.1, 1.9, 0.9);
 for (const side of [-1, 1]) {

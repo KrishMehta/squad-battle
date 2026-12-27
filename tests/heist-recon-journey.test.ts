@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import { journey } from '../scripts/heist-journey';
 import type { Setup } from '../src/contracts';
+import { warMap } from '../src/heist/intelligence';
 import { team } from '../src/heist/squad';
 
 const story: Setup = { mode: 'story', difficulty: 'standard', seed: 8, rider: 0 };
@@ -20,6 +21,12 @@ test('Scout all three floors, stage the watch relief, switch the maps and defend
     if (command.frame === 'replacement') {
       assert.ok(state.recon.fitted && !state.recon.swapped);
       assert.deepEqual(state.engaged, []);
+    }
+    if (state.folding || command.frame === 'roll') {
+      for (const mate of state.mates) {
+        if (mate.name === state.support || Math.abs(mate.z - warMap.z) >= 2.5) continue;
+        assert.ok(mate.x < warMap.x - 1.52 || mate.x > 9, mate.name + ' blocks the chart');
+      }
     }
     if (command.frame === 'roll') {
       assert.ok(state.carrying && state.recon.swapped);

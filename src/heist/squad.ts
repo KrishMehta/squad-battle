@@ -404,15 +404,27 @@ function position(s: Squad, c: Cadet, i: number, dt: number, field: Field) {
   const gap = distance(player, c);
   const low = player.crouching && gap < 9;
   c.crouch = low && c.speed < 2.52;
-  if (c.order === 'wait') {
-    if (gap < 5 && !s.plan.set) face(c, player, dt, 1.34);
-    return;
-  }
   const near = i % 2 === 0 ? -1 : 1;
   let target = c.aim.point;
-  if (follow) {
+  // Cadets put their backs to the room while working on the pins. A
+  // follower who stays there would be caught between the rolling staves.
+  const atChart = player.x > 3.25 && player.x < 8.8 && Math.abs(player.z - warMap.z) < 4.65;
+  const standClear = atChart && !s.carrying && c.order !== 'brace' && (follow || s.support) &&
+    c.x > warMap.x - 2.24 && c.x < 8.8 && Math.abs(c.z - warMap.z) < 2.88;
+  if (c.order === 'wait' && !standClear) {
+    if (c.speed) stop(c);
+    return;
+  }
+  if (standClear) {
+    // Pass around the nearer end if the player is between us and the desk.
+    const side = Math.sign(c.z - player.z) || near;
+    const alongside = c.x > player.x - 0.21 && Math.abs(c.z - player.z) < 1.32;
+    target = alongside ? spot(c.x - 0.45, player.z + side * 2.13) :
+      spot(warMap.x - 3.31, warMap.z + side * 1.89);
+  } else if (follow) {
     const row = Math.floor(i / 2);
     const offset = relative(player, player.yaw, -1.58 - row * 0.92, (1.17 + 0.16 * row) * near);
+    if (atChart && !s.carrying) offset.x = Math.min(offset.x, warMap.x - 2.51);
     const usable = openFloor(offset.x, offset.z, s.leaves, 0.39) &&
       trace(head(player), relative(offset, 0, 0, 0, 1.22), s.leaves) > 0.98;
     target = usable ? spot(offset.x, offset.z) : coords(player);
