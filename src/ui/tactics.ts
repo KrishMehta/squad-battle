@@ -171,8 +171,10 @@ export class TacticalUI {
     }
     this.game = activity;
     const physical = page.art === 'floor' && prefs.first && !readable && innerWidth >= 980 && innerWidth / innerHeight > 1.16;
-    const layout = s.page + '/' + (page.art ?? '') + '/' + physical;
-    const stamp = JSON.stringify([page, prefs.device]);
+    // Swapping the held plan for the flat map keeps the same choices.
+    // Let setContents retain focus and scroll across that camera change.
+    const layout = s.page + '/' + (page.art ?? '');
+    const stamp = JSON.stringify([page, prefs.device, physical]);
     const changed = layout !== this.key;
     if (changed || stamp !== this.previous) {
       this.root.hidden = false;

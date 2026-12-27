@@ -41,17 +41,27 @@ try {
       stage: saved.stage, plan: saved.plan };
   }, namespace);
   const results = [];
-  for (const key of ['e', 'Enter', 'Space', 'controller']) {
+  for (const key of ['e', 'Enter', 'Space', 'controller', 'held controller']) {
+    const usePad = key.endsWith('controller');
     await page.goto(url);
     for (const id of ['slots', 'load/story']) {
-      if (key === 'controller') await pad.select(id);
+      if (usePad) await pad.select(id);
       else await page.locator('#menu [data-key="' + id + '"]').click();
     }
     await page.locator('#dialog.pg-plan:visible [data-key="deploy"].lit').waitFor();
     await frames(page, 3);
     const before = await state();
     assert.match(before.target, /Classified military map/);
-    if (key === 'controller') await pad.tap(0);
+    if (key === 'held controller') {
+      await pad.tap(1);
+      await page.locator('#dialog').waitFor({ state: 'hidden' });
+      await pad.hold([13]);
+      await page.locator('#dialog.pg-plan:visible').waitFor();
+      await frames(page, 5);
+      assert.equal((await state()).active, 'deploy', 'Holding Plan moved off the highlighted action');
+      await pad.hold();
+    }
+    if (usePad) await pad.tap(0);
     else await page.keyboard.press(key);
     await frames(page, 6);
     const after = await state();
@@ -64,6 +74,39 @@ try {
     assert.equal(row.target, 'map');
     assert.equal(row.stage, 'scout');
   }
+  await pad.hold([3], [0, -1, 0, 0]);
+  await page.locator('#dialog:not([hidden]) .default-action').waitFor();
+  await frames(page, 5);
+  assert.ok(await page.locator('#dialog .default-action:focus').count(), 'Opening orders while moving changed the target');
+  await pad.hold();
+  await pad.tap(1);
+  if ((await state()).open) await pad.tap(1);
+  await page.locator('#dialog').waitFor({ state: 'hidden' });
+
+  // A deliberate second press should navigate. Keep the same choice
+  // while switching to and from the held map, then confirm it.
+  await pad.tap(13);
+  await page.locator('#dialog.held-map').waitFor();
+  assert.equal((await state()).active, 'back');
+  await pad.tap(13);
+  await pad.tap(13);
+  assert.equal((await state()).active, 'notes');
+  await pad.tap(12);
+  await page.locator('#dialog.pg-map:not(.held-map)').waitFor();
+  assert.equal((await state()).active, 'notes');
+  await pad.tap(12);
+  await page.locator('#dialog.held-map').waitFor();
+  assert.equal((await state()).active, 'notes');
+  await pad.tap(0);
+  await page.locator('#dialog.pg-notes:visible').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('#dialog.held-map').waitFor();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
+  assert.equal((await state()).active, 'notes');
+  await page.keyboard.press('v');
+  await page.locator('#dialog.pg-map:not(.held-map)').waitFor();
+  assert.equal((await state()).active, 'notes');
+  console.log(name, 'controller held input, keyboard navigation and map focus in both views passed');
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

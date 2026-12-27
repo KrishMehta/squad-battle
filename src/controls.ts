@@ -80,6 +80,8 @@ export class Controls {
   private readonly buttons = new Map<string, Action>();
   private readonly pressed = new Set<Action>();
   private readonly previous = new Set<number>();
+  private readonly gameDpad = new Set<number>();
+  private movingStick = false;
   private stick = { id: -1, x: 0, y: 0, size: 1, dx: 0, dy: 0 };
   private drag = { id: -1, x: 0, y: 0, moved: false };
   private zoom = { id: -1, x: 0, y: 0 };
@@ -282,11 +284,12 @@ export class Controls {
     const h = this.hooks, layer = h.mode();
     const p = Array.from(navigator.getGamepads?.() ?? []).find(p => p?.connected && (p.mapping === 'standard' || p.buttons.length >= 14));
     if (!p) {
-      if (this.previous.size || this.device === 'pad') {
-        this.previous.clear();
-        for (let i = 0; i < 18; i++) this.buttons.delete('pad' + i);
-        this.analog.fill(0);
-      }
+      for (const i of this.previous) this.buttons.delete('pad' + i);
+      this.previous.clear();
+      this.gameDpad.clear();
+      this.movingStick = false;
+      this.lastNav = '';
+      this.analog.fill(0);
       return;
     }
     for (let i = 0; i < 4; i++) this.analog[i] = dead(p.axes[i] ?? 0);
@@ -297,9 +300,18 @@ export class Controls {
       h.inspect(rx * dt * 3, ry * dt * 2, ((p.buttons[6]?.value ?? 0) - (p.buttons[7]?.value ?? 0)) * dt);
     }
     const held = (i: number) => !!(p.buttons[i]?.pressed || p.buttons[i]?.value > 0.44);
+    // Opening a plan with D-pad down or signalling while running must
+    // leave the highlighted choice alone. Re-arm each control on release.
+    const centred = Math.max(Math.abs(x), Math.abs(y)) < 0.15;
+    if (!menu) {
+      this.movingStick = !centred;
+      this.lastNav = '';
+    } else if (centred) this.movingStick = false;
     if (menu && layer !== 'wait') {
-      const nav = held(13) || y > 0.64 ? 'down' : held(12) && layer !== 'panel' || y < -0.64 ? 'up' :
-        held(14) || x < -0.64 ? 'left' : held(15) && layer !== 'panel' || x > 0.64 ? 'right' : '';
+      const direction = (i: number) => !this.gameDpad.has(i) && held(i);
+      const horizontal = this.movingStick ? 0 : x, vertical = this.movingStick ? 0 : y;
+      const nav = direction(13) || vertical > 0.64 ? 'down' : direction(12) && layer !== 'panel' || vertical < -0.64 ? 'up' :
+        direction(14) || horizontal < -0.64 ? 'left' : direction(15) && layer !== 'panel' || horizontal > 0.64 ? 'right' : '';
       if (nav && (now > this.menuUntil || this.lastNav !== nav)) {
         this.setDevice('pad');
         this.menuUntil = now + (this.lastNav ? 175 : 360);
@@ -312,9 +324,11 @@ export class Controls {
     for (let i = 0; i < p.buttons.length; i++) {
       if (!held(i)) {
         this.previous.delete(i);
+        this.gameDpad.delete(i);
         this.buttons.delete('pad' + i);
         continue;
       }
+      if (!menu && i >= 12 && i <= 15) this.gameDpad.add(i);
       if (this.previous.has(i)) continue;
       this.previous.add(i);
       if (layer === 'wait') continue;
