@@ -49,13 +49,18 @@ export async function createRace(engine: Engine, setup: Setup): Promise<Activity
     const { dragon, dive } = diving(s);
     if (run.launching) {
       const m = clamp((t - 0.38) / 3.8);
-      if (t < 5.6) lens.mount(f, t, flock.hero.scale, prefs.reduced);
-      else lens.flyby(f, t, prefs.reduced);
+      const flying = t - 5.6;
+      const airborne = flying >= 0;
+      if (airborne) lens.flyby(f, t, prefs.reduced);
+      else lens.mount(f, t, flock.hero.scale, prefs.reduced);
       flock.start(dt, f, t, {
         mount: m, fly: ease((t - 4.27) / 1.33),
         impact: 0.88 * ease(m / 0.12) * (1 - ease((m - 0.55) / 0.38)),
         reach: 1 - ease((t - 5.14) / 0.88)
-      });
+      }, airborne);
+      // Settle onto the racing grips during the wide flyby. Only the
+      // camera changes when the player takes control at the horn.
+      if (airborne) rider.place(s, dive, dt, false, flying / 1.16);
     } else {
       flock.start(dt, dragon, t, dive ? {
         mount: 1, fly: 1, impact: dive.impact * 0.34, jaw: dive.away * 0.45

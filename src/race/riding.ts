@@ -3,6 +3,7 @@ import { Group, Mesh, Quaternion, SkinnedMesh, Vector3, type Object3D } from 'th
 import type { Beast } from '../drake/anatomy';
 import { maskHead } from '../eyes';
 import { presets, type RidingPose } from '../rider/pose';
+import { saddleGrip, seatedTuck } from '../saddle';
 import type { Mount } from '../scene/flock';
 import { Batch, V, type Kit } from '../scene/kit';
 import { clamp, ease, mix, PI } from '../sim/course';
@@ -13,6 +14,7 @@ import type { RaceState } from './race';
 type Dive = ReturnType<typeof motion>;
 
 const sides = [-1, 1];
+const lowGrips = sides.map(saddleGrip);
 const gripY = 0.58, gripZ = 0.645, gripX = 0.219;
 
 // Narrow leather loops rise from the saddle's existing pair of handles.
@@ -45,12 +47,13 @@ function eyeOffset(eyes: SkinnedMesh) {
   return middle.applyMatrix4(eyes.bindMatrix).applyMatrix4(eyes.skeleton.boneInverses[head]);
 }
 
-export function racingPose(beast: Beast, f: Pick<Flight, 'pitch' | 'power'>, away: number) {
+export function racingPose(beast: Beast, f: Pick<Flight, 'pitch' | 'power'>, away: number, settled = 1) {
   // The nearest spines move with the chest. Settle it into the airstream
   // and absorb part of the upstroke before reaching with the neck.
   const { bones, core, neck, throat, atlas, head, tail } = beast;
-  const bow = (0.15 - 0.6 * bones[core].rotation.x) * (1 - away);
-  const reach = (0.25 + 0.057 * f.power + Math.max(0, -f.pitch) * 0.064) * (1 - away);
+  const weight = settled * (1 - away);
+  const bow = (0.15 - 0.6 * bones[core].rotation.x) * weight;
+  const reach = (0.25 + 0.057 * f.power + Math.max(0, -f.pitch) * 0.064) * weight;
   bones[core].rotation.x += bow;
   bones[neck].rotation.x += reach;
   bones[throat].rotation.x += reach * 0.21;
@@ -105,7 +108,7 @@ export class Riding {
     return this.head.localToWorld(out.copy(this.eyes));
   }
 
-  place(s: RaceState, dive: Dive | undefined, dt: number, first: boolean) {
+  place(s: RaceState, dive: Dive | undefined, dt: number, first: boolean, transfer = 1) {
     const { body, pose, mount, seat } = this;
     const { f, grip, brace, time } = s;
     if (body.parent !== this.holder) this.holder.add(body);
@@ -116,12 +119,17 @@ export class Riding {
       (1 - ease(((s.fall?.time ?? 0) - landingTime) / (recoveryTime - landingTime)));
     const lean = Math.tanh(turn * 5);
     const side = s.fall ? mix(lean, s.fall.side, ease(s.fall.time / 0.28)) : lean;
-    racingPose(mount.beast, f, away);
+    const settled = ease(transfer);
+    racingPose(mount.beast, f, away, settled);
     const shudder = stress * Math.sin(time * 12.2);
     const slip = 0.119 * side * stress;
     pose.tuck = (presets[f.index].body === 'm' ? 0.326 : 0.29) +
       0.112 * f.power + 0.142 * Math.max(0, -f.pitch) + 0.061 * brace + 0.26 * hit - 0.27 * away;
     pose.bank = clamp(turn * 0.89 - 0.81 * slip + 0.08 * shudder, -1.16, 1.16);
+    if (settled < 1) {
+      pose.tuck = mix(seatedTuck(f.index, f.power, f.pitch), pose.tuck, settled);
+      pose.bank = mix(f.roll, pose.bank, settled);
+    }
     pose.grip = 1;
     body.position.set(-slip, 0.137 - 0.934 + 0.009 * shudder - 0.061 * hit, -stress * 0.036);
     body.rotation.set(0, PI, 0);
@@ -144,6 +152,14 @@ export class Riding {
       this.fingers[i].loosen = mix(0.33 * tremble - 0.083 * brace, 0.55, ease(away * 15));
       const hand = pose.palms[i], boot = pose.boots[i];
       hand.set(-sign * (gripX + 0.066 * tremble), gripY + 0.075 * tremble, gripZ - 0.052 * tremble);
+      if (transfer < 1) {
+        // Plant one hand on a high loop before releasing the other.
+        const reach = ease(2.2 * transfer - 1.2 * i);
+        const lift = Math.sin(PI * reach);
+        hand.lerp(lowGrips[i], 1 - reach);
+        hand.y += 0.078 * lift;
+        this.fingers[i].loosen += 0.46 * lift;
+      }
       boot.set(-sign * 0.45, -0.411, -0.034);
       hand.sub(body.position).applyQuaternion(this.inverse);
       boot.sub(body.position).applyQuaternion(this.inverse);

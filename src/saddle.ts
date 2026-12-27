@@ -57,7 +57,9 @@ function leather(skin: Shell, light: boolean, atlas?: T.MeshStandardMaterial) {
   return mesh;
 }
 
-const grip = (side: number) => V(-side * 0.19, 0.29, 0.43);
+export const saddleGrip = (side: number) => V(-side * 0.19, 0.29, 0.43);
+export const seatedTuck = (index: number, load: number, pitch: number) =>
+  (presets[index].body === 'm' ? 0.347 : 0.31) + 0.17 * load + 0.18 * Math.max(0, -pitch);
 const boot = (side: number) => V(-side * 0.45, -0.411, -0.034);
 
 // Build the tree as a bridge over the dragon's dorsal spines. The human
@@ -379,7 +381,7 @@ function steps(scale: number, seatY: number, atlas?: T.MeshStandardMaterial) {
       const h = at(hand.a).lerp(at(hand.b), hand.k);
       h.z -= side * 0.17;
       h.x += 0.073 * hand.bow;
-      h.lerp(grip(side), lift(m, i ? 0.724 : 0.648, i ? 0.838 : 0.764));
+      h.lerp(saddleGrip(side), lift(m, i ? 0.724 : 0.648, i ? 0.838 : 0.764));
       pose.boots[i] = p;
       pose.palms[i] = h;
     }
@@ -407,8 +409,7 @@ export function saddle(beast: Beast, rider: Rider, index: number, light = false)
 
   let rope: ReturnType<typeof steps> | undefined;
   const near = beast.wings.find(wing => wing.u === 1)!;
-  const seatedTuck = presets[index].body === 'm' ? 0.347 : 0.31;
-  const palms: [T.Vector3, T.Vector3] = [grip(-1), grip(1)];
+  const palms: [T.Vector3, T.Vector3] = [saddleGrip(-1), saddleGrip(1)];
   const boots: [T.Vector3, T.Vector3] = [boot(-1), boot(1)];
   const pose: RidingPose = {
     bank: 0,
@@ -443,7 +444,7 @@ export function saddle(beast: Beast, rider: Rider, index: number, light = false)
       body.position.set(0, 0.137 - 0.934, 0);
       body.rotation.set(0, PI, 0);
       pose.bank = clamp(bank, -1.2, 1.2);
-      pose.tuck = seatedTuck + 0.17 * load + 0.18 * Math.max(0, -pitch);
+      pose.tuck = seatedTuck(index, load, pitch);
       pose.stand = pose.swing = pose.climb = 0;
       pose.grip = 1;
       for (let i = 0; i < 2; i++) {
