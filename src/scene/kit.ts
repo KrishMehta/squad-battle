@@ -341,6 +341,7 @@ export class Batch {
   }
 
   rod(name: Swatch, a: XYZ, b: XYZ, r: number, n = 12, tint = 0xffffff, ratio = 1) {
+    if (!Number.isInteger(n) || n < 3 || n > 1024) throw Error('Invalid cylinder segment count ' + n);
     if (!cylinders.has(n)) cylinders.set(n, new T.CylinderGeometry(1, 1, 1, n));
     const geom = ratio === 1 ? cylinders.get(n)! : new T.CylinderGeometry(ratio, 1, 1, n);
     const l = vec(a).distanceTo(vec(b));
