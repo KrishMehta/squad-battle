@@ -163,9 +163,71 @@ function spiral(b: Batch) {
   b.box('granite', [-35.75, 13.5, -83], [8.68, 15, 8.7], 0, stone, [0, 0, 0], [3, 5]);
 }
 
-function stair(b: Batch, room: Chamber) {
+function crossedSwords(f: Frame) {
+  // Crossed blades behind a bronze boss. Keep the hilts outside
+  // the shield so that the silhouette reads from the lower landing.
+  for (const k of [-1, 1]) {
+    const z = 0.069 + k * 0.033;
+    const angle = k * 0.682;
+    f.box('stone', -0.03 * k, 0.038, z, 0.151, 2.45, 0.036, 0xf1fbff, 0, angle);
+    f.box('brass', -0.03 * k, 0.038, z + 0.02, 0.026, 2.42, 0.011, gold, 0, angle);
+    f.rod('stone', [-0.794 * k, 0.976, z], [-1.026 * k, 1.263, z], 0.079, pale, 4, 0.04);
+    f.rod('brass', [0.504 * k, -1.105, z], [0.981 * k, -0.71, z], 0.042, gold, 7);
+    f.rod('timber', [0.737 * k, -0.909, z], [0.979 * k, -1.207, z], 0.048, oak, 8);
+    f.rod('brass', [0.979 * k, -1.207, z], [1.037 * k, -1.276, z], 0.075, gold, 8);
+  }
+  f.rod('iron', [0, 0, 0.092], [0, 0, 0.135], 0.686, 0xe7deca, 20);
+  f.ring('brass', 0, 0, 0.145, 0.642, 0.048, gold);
+  f.rod('brass', [0, 0, 0.131], [0, 0, 0.235], 0.208, gold, 10, 0.56);
+  for (let i = 0; i < 8; i++) {
+    const x = Math.sin(i * Math.PI / 4), y = Math.cos(i * Math.PI / 4);
+    f.rod('brass', [x * 0.243, y * 0.243, 0.146], [x * 0.563, y * 0.563, 0.146], 0.079, gold, 4, 0.06);
+  }
+}
+
+function grandStair(b: Batch, room: Chamber, root: T.Group, art: Atelier) {
+  const rise = ceiling(room) - room.base;
+  const spacing = (room.z1 - room.z0) / 5;
+  const x = (room.x1 - room.x0) / 2 - 0.246;
+  for (const k of [-1, 1]) {
+    // Carry each ceiling truss onto a pier behind the handrail. The
+    // arches climb with the stair, one bay for each Wing.
+    for (let i = 0; i < 5; i++) {
+      const d = spacing * (i + 0.5), low = Math.max(0, (d - 2) / 3);
+      const pier = new Frame(b, k * x, room.base, room.z1 - d, -k * half);
+      pier.box('stone', 0, (rise + low) / 2, 0, 0.414, rise - low + 0.26, 0.129, stone);
+      pier.rod('stone', [0, low + 2.1, 0.049], [0, rise - 2.37, 0.049], 0.129, pale, 10);
+      for (const y of [low + 2.094, low + 2.268, rise - 2.29, rise - 2.087]) {
+        pier.box('stone', 0, y, 0.034, 0.589, 0.131, 0.313, pale);
+      }
+      if (i === 4) continue;
+      const ground = low + spacing / 6;
+      const bay = new Frame(b, k * x, room.base + ground, room.z1 - d - spacing / 2, -k * half);
+      archStone(bay, 0, 3.73, spacing / 2, 0.267, 0.237);
+      for (const side of [-1, 1]) {
+        bay.box('stone', spacing / 2 * side, 3.712, 0.081, 0.513, 0.183, 0.328, pale);
+        bay.box('brass', spacing / 2 * side, 3.589, 0.113, 0.479, 0.043, 0.308, gold);
+      }
+      if (k === (i % 2 ? 1 : -1)) {
+        drape(art, root, b, bay.at(0, 5.4, 0.143), bay.yaw, 3.165, i).castShadow = false;
+      } else crossedSwords(new Frame(b, ...bay.at(0, 3.71, 0.048), bay.yaw));
+    }
+    drape(art, root, b, [k * 4.46, 8.08, room.z1 - 0.483], Math.PI, 5.452, 3).castShadow = false;
+    drape(art, root, b, [k * 4.52, 11.742, room.z0 + 0.437], 0, 3.646, 3).castShadow = false;
+  }
+  for (const y of [8.22, 8.55, 11.807]) {
+    b.box('stone', [0, y, room.z1 - 0.297], [11.73, 0.164, 0.22], 0, pale);
+  }
+  crossedSwords(new Frame(b, 0, 10.17, room.z1 - 0.266, Math.PI));
+}
+
+function stair(b: Batch, room: Chamber, root: T.Group, art: Atelier) {
   if (room.id === 'spiral') return spiral(b);
+  const grand = room.id === 'grand';
+  const tile = grand ? new T.PlaneGeometry() : undefined;
+  if (grand) grandStair(b, room, root, art);
   const w = room.x1 - room.x0;
+  const rail = w / 2 - (grand ? 0.267 : 0.39);
   const f = new Frame(b, (room.x1 + room.x0) / 2, room.base, room.z1);
   const kind = room.surface === 'wood' ? 'timber' : 'stone';
   for (let i = 0; i < 36; i++) {
@@ -173,15 +235,26 @@ function stair(b: Batch, room: Chamber) {
     f.box(kind, 0, h - 0.19, z, w, 0.38, 0.52, i % 2 ? pale : stone, 0, 0, 2.6);
     f.box('stone', 0, h - 0.049, z + 0.25, w, 0.085, 0.062, pale);
     for (const side of [-1, 1]) {
-      const x = (w / 2 - 0.39) * side;
-      if (i % 2 === 0) f.rod('iron', [x, h - 0.04, z], [x, h + 0.98, z], 0.057);
-      f.box('brass', side * (w / 2 - 0.82), h + 0.005, z, 0.105, 0.015, 0.49, gold);
+      const x = rail * side;
+      if (i % 2 === 0) f.rod('iron', [x, h - 0.04, z], [x, h + 0.98, z], grand ? 0.025 : 0.057);
+      const outer = side * (w / 2 - 0.82);
+      if (tile) {
+        // Inlay only the top faces, preserving the stone surface used by footsteps.
+        const edge = 2.26 * side;
+        b.put(tile, 'brass', f.at(outer, h + 0.0045, z), [0.105, 0.49, 1], [-half, 0, 0], gold);
+        b.put(tile, 'stone', f.at(edge, h + 0.0025, z), [0.453, 0.502, 1], [-half, 0, 0], 0x475561);
+        for (const dx of [-0.204, 0.204]) {
+          b.put(tile, 'brass', f.at(edge + dx, h + 0.0045, z), [0.031, 0.499, 1], [-half, 0, 0], gold);
+        }
+        b.put(tile, 'stone', f.at(edge, h + 0.0045, z), [0.153, 0.153, 1], [-half, 0, Math.PI / 4], pale);
+      } else f.box('brass', outer, h + 0.005, z, 0.105, 0.015, 0.49, gold);
     }
   }
+  tile?.dispose();
   for (const k of [0, 1]) {
     f.box(kind, 0, 6 * k - 0.16, -1 - 20 * k, w, 0.32, 2.04, stone, 0, 0, 2.5);
-    const x = (w / 2 - 0.39) * (2 * k - 1);
-    f.rod('brass', [x, 0.96, -2], [x, 6.96, -20], 0.08, gold, 12);
+    const x = rail * (2 * k - 1);
+    f.rod('brass', [x, 0.96, -2], [x, 6.96, -20], grand ? 0.035 : 0.08, gold, 12);
   }
 }
 
@@ -190,7 +263,7 @@ export function shell(b: Batch, room: Chamber, root: T.Group, art: Atelier) {
   const x = (room.x0 + room.x1) / 2, z = (room.z0 + room.z1) / 2;
   const f = new Frame(b, x, room.base, z);
   const outside = room.id === 'court';
-  if (room.room === 'stairs') stair(b, room);
+  if (room.room === 'stairs') stair(b, room, root, art);
   else {
     const material = room.surface === 'wood' ? 'timber' : outside ? 'grit' : 'cobble';
     f.box(material, 0, -0.19, 0, w, 0.38, d, outside ? 0xa59885 : room.surface === 'wood' ? 0xb58663 : 0xc2bcb2, 0, 0,
@@ -245,4 +318,5 @@ export function drape(art: Atelier, root: T.Group, b: Batch, p: XYZ, angle: numb
   mesh.rotation.y = angle;
   mesh.castShadow = mesh.receiveShadow = true;
   root.add(mesh);
+  return mesh;
 }

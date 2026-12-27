@@ -60,7 +60,7 @@ try {
     const check = (ok, message) => { if (!ok) throw Error(message); };
     // Send rays into the taller hall's side at and above the gym windows.
     // The two rooms must keep independent backing even after crossing x=36.
-    const { rooms, openings, chamber } = await import('/src/heist/plan.ts');
+    const { rooms, openings, chamber, floorY } = await import('/src/heist/plan.ts');
     const { Box3, Raycaster, Vector3 } = await import('/node_modules/three/build/three.module.js');
     const { spaces } = game.env;
     const leaves = structuredClone(s.leaves);
@@ -71,6 +71,25 @@ try {
       for (const y of [1, 4.8, 8.8, hall.height - 0.35]) for (let z = 68.8; z < 91.8; z += 1.5) {
         ray.ray.origin.set(17 * sign, y, z);
         check(ray.intersectObject(shell).length > 0, 'Gap at ' + [hall.id, y, z]);
+      }
+    }
+    // Measure the top of the stone and inlay against the navigation
+    // height, and check standing clearance at both handrails.
+    const stairs = spaces.get(rooms.grand).walls;
+    stairs.updateMatrixWorld(true);
+    const down = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0.01, 2.04);
+    for (let i = 0; i < 36; i++) for (const x of [-5.4, -5.18, -2.26, 0, 2.26, 5.18, 5.4]) {
+      const z = rooms.grand.z1 - 2.25 - i * 0.5;
+      const height = floorY(x, z);
+      check(openFloor(x, z, leaves), 'Grand stair blocked at ' + [x, z]);
+      down.ray.origin.set(x, height + 2, z);
+      const tread = down.intersectObject(stairs)[0];
+      check(tread && Math.abs(tread.point.y - height) < 0.008, 'Obstructed stair tread at ' + [x, z]);
+      if (Math.abs(x) === 5.4) {
+        // Leave room for the outside arm at the edge of the walking path.
+        down.ray.origin.set(x + Math.sign(x) * 0.28, height + 1.57, z);
+        const rail = down.intersectObject(stairs)[0];
+        check(rail && rail.point.y < height + 0.5, 'Rail intersects rider at ' + [x, z, rail?.object.name, rail?.point.y]);
       }
     }
     for (const first of [true, false]) {
@@ -113,6 +132,9 @@ try {
       well: [-1.87, 31.1, 0.157, 0.043], bell: [0.132, 26.32, -0.068, -0.221],
       basin: [-0.686, 25.928, 0.184, -0.05, true], edge: [7.1, 18.97, -1.943, 0.127],
       hearth: [-4.61, -5.45, 0.111, 0.14], night: [-2.122, -6.651, Math.PI, 0.144], stairgate: [1.4, 3.474, -0.093, 0.1],
+      lower: [0, -15.841, 0, 0.28], turn: [0.695, -21.414, -1.626, 0.28],
+      upper: [-0.512, -25.764, 0.109, 0.266], descent: [1.717, -28.94, 3.03, -0.128],
+      sidewall: [-5.401, -15.45, 0.045, 0.16], tread: [0, -14.666, 0, -0.476, true],
       court: [3, 49, -0.07, 0.04], stairs: [0, -11, 0, 0.3], tower: [-38, -73, -1.46, 0.21],
       stacks: [-43.26, 33.12, 1.02, 0.063], aisle: [-44.08, 42.61, -0.71, 0],
       library: [-44, 47, -0.16, 0], scribe: [-36, -50, 0.04, -0.08], walk: [4, -37, -1.58, 0.03],
