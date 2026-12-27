@@ -73,7 +73,9 @@ test('Recover a real heist checkpoint when the latest save is truncated', () => 
   const mission = new Mission(run);
   mission.step(1 / 120, idleInput());
   const checkpoint = mission.save();
-  for (const damage of [{ leaves: {} }, { player: null }, { mates: [null] }, { guards: [] }, { recon: {} }]) {
+  for (const damage of [{ leaves: {} }, { player: null }, { mates: [null] }, { guards: [] }, { recon: {} },
+    { shutters: {} }, { shutters: { ...checkpoint.shutters, rows: [-1, 1, 3] } },
+    { shutters: { ...checkpoint.shutters, shaded: [8] } }]) {
     const { book } = read({ slots: { story: { ...run, checkpoint, resume: { ...checkpoint, ...damage } } } });
     const slot = book.slots.story!;
     assert.deepEqual(slot.resume, checkpoint);
@@ -85,12 +87,14 @@ test('Recover a real heist checkpoint when the latest save is truncated', () => 
 
 test('Keep pre-reconnaissance saves and discard only a broken retry checkpoint', () => {
   const run = newRun('story', 'heist', 0, 'standard', 8);
-  const resume = { ...new Mission(run).save(), recon: undefined };
+  const resume = { ...new Mission(run).save(), recon: undefined, shutters: undefined };
   const { book } = read({ last: 'story', slots: { story: { ...run, resume, checkpoint: { schema: 1, mode: 'story' } } } });
   assert.equal(book.last, 'story');
   assert.deepEqual(book.slots.story!.resume, JSON.parse(JSON.stringify(resume)));
   assert.equal(book.slots.story!.checkpoint, undefined);
-  assert.ok(new Mission({ ...run, restored: book.slots.story!.resume }).s.recon);
+  const continued = new Mission({ ...run, restored: book.slots.story!.resume });
+  assert.ok(continued.s.recon);
+  assert.deepEqual(continued.s.shutters.rows, [-1, -1, -1]);
 });
 
 test('Recover a practice match without carrying over the wrong rider or malformed bout list', () => {

@@ -38,7 +38,8 @@ export function heistHud(s: Operation, prefs: Preferences): Hud {
     else if (dangerous) hint = '{crouch}  Sneak    {throw}  Toss stone    {signal}  Squad';
     else if (s.prizes.length) hint = 'In hand · ' + prizes[s.prizes[0]].title;
   }
-  const carrying = s.carrying ? ' · Map secured' : '';
+  const carrying = s.shutters.phase === 'dark' ? ' · Lamps ' + Math.ceil(s.shutters.until - s.time) + ' s' :
+    s.carrying ? ' · Map secured' : '';
   const risk = chased ? 'Break sight' : alert > 0.2 ? 'Suspicion' : 'Light';
   const status = s.stage === 'planning' ? 'Three hours · 60 points' : orderCount ? orderCount + ' on signal' :
     readyCount + '/9 ready' + carrying;

@@ -12,6 +12,7 @@ import { Navigator } from './navigation';
 import { byDoor, chamber, spot } from './plan';
 import { adviser, consult, research, studyWatch } from './recon';
 import { argue, conclude, present, reveal, witness } from './presentation';
+import { restoreLight, setShutters, shutters } from './shutters';
 import { angle, distance, latch, limit, obstruction, openFloor, trace } from './space';
 import { burden, contingencies, coordinate, deploy, instruct, join, mate, release, roles, routes, team,
   type Name, type Order } from './squad';
@@ -28,6 +29,7 @@ export class Mission {
     const old = setup.restored as Operation;
     const s = this.s = old?.schema === 1 && old.mode === setup.mode ? structuredClone(old) : start(setup);
     s.recon ??= preparations(s.seed);
+    s.shutters ??= shutters();
     this.field = {
       nav: new Navigator(s.leaves, s.navVersion), say: (by, line, duration) => caption(s, by, line, duration),
       noise: (at, n, why) => disturb(s, at, n, why),
@@ -80,7 +82,7 @@ export class Mission {
     if (key === 'back') return close(s);
     if (key === 'resume' && s.stage !== 'present') return ask(s, '');
     if (s.page === 'witness' && key.startsWith('witness/')) return witness(s, key === 'witness/call', field);
-    if (research(s, key, field)) return;
+    if (setShutters(s, key, field) || research(s, key, field)) return;
     if (key === 'map') return ask(s, 'map', s.page === 'plan' ? 'plan' : '');
     if (key === 'notes') return ask(s, 'notes', 'map');
     if (key === 'signal') return this.signal();
@@ -223,6 +225,7 @@ export class Mission {
     const slow = s.page === 'members' || s.page === 'orders' ? 0.21 : 1;
     const dt = raw * slow;
     s.time += dt;
+    restoreLight(s, field);
     if (s.time >= s.limit) {
       s.won = false;
       s.end = 'The third bell';

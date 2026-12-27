@@ -3,19 +3,21 @@ import type { Point } from '../sim/course';
 import { hasAll, preparations, reliefFiles, type Recon } from './brief';
 import { table, type Submission } from './intelligence';
 import { entrant } from './motion';
+import { shutters, type Shutters } from './shutters';
 import { cadets, initialPlan, type Aim, type Name, type Squad } from './squad';
 import { shutDoors } from './space';
 import { watch } from './watch';
 
 export type Page = 'plan' | 'assign' | 'map' | 'notes' | 'members' | 'orders' | 'ward' | 'chart' | 'inspect'
   | 'lectern' | 'show' | 'case' | 'proof' | 'offer' | 'answer' | 'judgement' | 'evidence'
-  | 'council' | 'leads' | 'relief' | 'mount' | 'compare' | 'deduce' | 'witness' | '';
+  | 'shutters' | 'council' | 'leads' | 'relief' | 'mount' | 'compare' | 'deduce' | 'witness' | '';
 export interface Ward { ticks: number[]; targets: number[]; ring: number; errors: number; help: number }
 export interface Message { by: string; line: string; age: number; hold: number }
 export interface Operation extends Squad {
   schema: 1;
   navVersion?: number;
   recon: Recon;
+  shutters: Shutters;
   mode: Mode;
   seed: number;
   elapsed: number;
@@ -93,7 +95,7 @@ export function start(setup: Setup): Operation {
   const seed = setup.mode === 'story' ? 8 : setup.seed;
   const player = entrant();
   return {
-    schema: 1, recon: preparations(seed, setup.mode === 'story'), difficulty, seed, mode: setup.mode,
+    schema: 1, shutters: shutters(), recon: preparations(seed, setup.mode === 'story'), difficulty, seed, mode: setup.mode,
     player, guards: watch(seed, difficulty === 'expert'), leaves: shutDoors(), extinguished: [], mates: cadets(),
     intro: setup.mode === 'story' || challenge ? 0 : 30, stage: 'planning', page: '', elapsed: 0, time: 0,
     limit: difficulty === 'guided' ? 2160 : difficulty === 'expert' ? 1620 : 1980,

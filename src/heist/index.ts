@@ -79,6 +79,7 @@ function props(s: Operation): Hold {
   const file = s.page === 'inspect' ? s.file : showing && !present ?
     Object.keys(dossier).find(key => dossier[key].submit === s.selection) : undefined;
   return {
+    shutters: { rows: s.shutters.rows, active: s.shutters.phase === 'dark' },
     door: s.lastDoor || undefined, rolling: s.folding > 0, offering: showing,
     carry: s.carrying && s.stage !== 'present', atlas: s.page === 'map', present, file,
     unfold: s.page === 'offer' ? limit(s.show / 1.34) : 1, reach: s.reach, extend: Math.min(1, s.lift * 3.68),

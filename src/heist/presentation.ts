@@ -138,6 +138,8 @@ export function outcome(s: Operation): Outcome {
       ['Conclusions proved', s.recon.proven.length + ' / 3'],
       ['Relief order', s.recon.relief === 'sent' ? s.recon.taken.length + ' moved' :
         s.recon.relief === 'failed' ? 'Challenged' : 'Unused'],
+      ['Patrol lamps', s.shutters.phase === 'dark' || s.shutters.phase === 'spent' ?
+        s.shutters.rows.filter(i => i >= 0).length + ' / 3 levels' : 'Unused'],
       ['Teaching copy', s.recon.swapped ? 'In the frame' : 'Unused'],
       ['Route', (s.crossed || 'Lower floor') + (s.routeBack ? ' / ' + s.routeBack : '')],
       ['Distance', Math.round(s.pathLength) + ' m']

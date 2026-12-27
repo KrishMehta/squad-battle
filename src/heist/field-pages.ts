@@ -12,20 +12,22 @@ export function fieldPrompt(s: Operation, read = false): Prompt | undefined {
   switch (s.page) {
     case 'leads': {
       const clue = nextClue(s);
-      const jobs: [Lead, string][] = [['all', 'All three leads'], ['relief', 'Move two sentries'],
+      const current = q.suggested && s.plan.target !== 'map' ? 'direct' : q.lead;
+      const jobs: [Lead, string][] = [['all', 'Every lead'], ['relief', 'Move two sentries'],
         ['copy', 'Avoid an alarm'], ['reports', 'Call witnesses'], ['direct', 'Clear markers']];
       const ready = hasAll(s, reliefFiles);
       const detail = q.relief === 'open' ? ready ? 'Ready' : reliefFiles.filter(f => s.items.includes(f)).length + ' / 4' :
         q.relief === 'sent' ? 'Delivered' : q.relief === 'failed' ? 'Refused' : 'Sealed';
       return {
         tag: 'Second Squad  /  Optional', heading: 'Reconnaissance',
-        body: purpose[q.lead],
+        body: purpose[current],
         choices: [
           ...(s.plan.set ? [action('relief', 'Relief order', detail, ready && q.relief === 'open'),
             action('evidence', 'Compare the reports', q.proven.length + ' / 3')] :
             [action('council/Imogen', 'Consult the squad', q.consulted.length + ' / 9')]),
-          ...jobs.map(([lead, label]) => action('lead/' + lead, leads[lead], q.lead === lead ? 'Tracking' : label,
-            q.lead === lead, s.carrying && lead !== 'direct')),
+          action('lead/lamps', leads.lamps, current === 'lamps' ? 'Tracking' : 'Hide a route', current === 'lamps', s.carrying),
+          ...jobs.map(([lead, label]) => action('lead/' + lead, leads[lead], current === lead ? 'Tracking' : label,
+            current === lead, s.carrying && lead !== 'direct')),
           back
         ], hint: clue ? 'Next · ' + clue.title + '. Change leads at any time on the plan.' :
           'Choose a lead to mark places on your plan. Any find will count, even without a marker.'

@@ -160,6 +160,7 @@ export function controls(c: Selection, d: Device) {
       ['Move quietly', '{move} walks. {run} sprints. Toggle {crouch} to sneak. Look with {look} and lean with {left} or {right}. Listen at corners. Carpets are quieter than stone.'],
       ['Investigate', '{use} opens a door or examines an object. {peek} eases a latch open. Toggle {light} for a blue flame. Cast a pebble with {throw}. Watch the light and break sight if spotted.'],
       ['Lead the squad', 'Look at a door, object, patrol or cadet and use {signal}. You can stage several abilities before giving the signal. {plan} shows the floor plan and your evidence.'],
+      ['Reconnaissance', 'Use {plan} to follow a lead or head straight for the prize. The lamplighter’s board can darken an escape route. A sealed relief order moves two guards. Compare reports to find witnesses for the judges.'],
       ['The chart', 'Trace the critical road, then free both brass pins. Regroup at the wall to roll the map. Keep a companion close to lighten the load. Be ready to explain your find.']
     ]
   };

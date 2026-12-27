@@ -116,6 +116,12 @@ function usableSnapshot(value: unknown, run: Run) {
   if (!Array.isArray(s.mates) || s.mates.length !== 9 || !s.mates.every(c => actor(c) && object(c.aim))) return false;
   if (!Array.isArray(s.guards) || !s.guards.length || !s.guards.every(g => actor(g) && Array.isArray(g.patrol) &&
       Number.isInteger(g.waypoint) && object(g.patrol[g.waypoint]) && Array.isArray(g.memory))) return false;
+  const lamp = s.shutters;
+  if (lamp != null && (!object(lamp) || !['chart', 'signal', 'now'].includes(lamp.trigger) ||
+      !['idle', 'armed', 'dark', 'spent'].includes(lamp.phase) || !elapsed(lamp.until) ||
+      !Array.isArray(lamp.rows) || lamp.rows.length !== 3 ||
+      !lamp.rows.every(i => Number.isInteger(i) && i >= -1 && i <= 2) ||
+      !Array.isArray(lamp.shaded) || !lamp.shaded.every(i => Number.isInteger(i) && s.extinguished.includes(i)))) return false;
   const q = s.recon;
   return q == null || object(q) &&
     [q.consulted, q.watched, q.taken, q.offset, q.documents, q.proven, q.witnesses].every(Array.isArray);

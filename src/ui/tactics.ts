@@ -8,6 +8,7 @@ import { ask, type Operation } from '../heist/state';
 import type { Preferences } from '../contracts';
 import { button, el, escape, kbd, register, setContents } from './dom';
 import { documents, frameSheet } from './investigation';
+import { patrolBoard, shutterHit } from './patrol-board';
 
 type Ink = CanvasRenderingContext2D;
 const gold = '#ddbc81', ivory = '#fff2c8';
@@ -81,7 +82,8 @@ function markup(page: Prompt, prefs: Preferences) {
       (text || '<p>Select a report to read it here.</p>') + '</div></div>' + prompt;
   }
   const [w, h] = page.art === 'ward' ? [720, 720] : page.art === 'floor' ? [1400, 920] : [2048, 1280];
-  const label = page.art === 'floor' ? 'Point to an open area to direct a squad member' :
+  const label = page.art === 'shutters' ? 'Select one lamp on each level to cast its wing into shadow' :
+    page.art === 'floor' ? 'Point to an open area to direct a squad member' :
     page.art === 'ward' ? 'Turn each ring until the marks align' :
       page.art === 'pair' ? 'The two accounts you have chosen' :
         page.art === 'mount' ? 'Tap to turn the sheet or drag it into the mounts' : 'Select a military outpost';
@@ -123,7 +125,10 @@ export class TacticalUI {
       if (!point) return;
       const [x, y] = point;
       const { s } = this.game.mission;
-      if (s.page === 'compare') {
+      if (s.page === 'shutters') {
+        const key = shutterHit(x, y);
+        if (key) onSelect(key);
+      } else if (s.page === 'compare') {
         const id = s.recon.documents[x < 0.5 ? 0 : 1];
         if (id) onSelect('source/' + id);
       } else if (s.page === 'chart') {
@@ -193,7 +198,8 @@ export class TacticalUI {
     if (page.art && !page.sources && !physical && (this.redraw < 0 || page.art === 'floor' && s.elapsed - this.redraw > 0.21)) {
       this.redraw = s.elapsed;
       const ctx = el<HTMLCanvasElement>('vellum').getContext('2d')!;
-      if (page.art === 'ward') rings(ctx, s);
+      if (page.art === 'shutters') patrolBoard(ctx, s);
+      else if (page.art === 'ward') rings(ctx, s);
       else if (page.art === 'pair') documents(ctx, activity);
       else if (page.art === 'mount') frameSheet(ctx, activity);
       else {

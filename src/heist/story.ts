@@ -25,7 +25,7 @@ export function introduce(s: Operation, dt: number) {
 const details: Record<string, [string, string]> = {
   academic: ['Imogen', 'Stacks to the west. Stores to the east. We must be back in this hall before the third bell.'],
   library: ['Violet', 'The keepers record keys as carefully as books. I’ll check their desk.'],
-  lamps: ['Rhiannon', 'Look by the lamps. If you can see a loose key, I can get it.'],
+  lamps: ['Rhiannon', 'I can draw the key from the desk. It fits the brass board in the far corner. We could put out the patrol lamps.'],
   armoury: ['Sawyer', 'The stores will have something we can use. I’d check the cabinet and the table.'],
   watch: ['Ridoc', 'The latch is too hot to touch. Point it out to me or find the valve at the west table.'],
   court: ['Liam', 'The stairs to the north lead up to the watch. I can scout from the landing.'],

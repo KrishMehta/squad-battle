@@ -34,13 +34,16 @@ add('teaching', 'Classroom chart', 'Instructor’s copy',
   -34, 74.32, 1.158, 'paper', 'This could cover an empty frame if we can fit the corners.');
 add('register', 'Doors of command', 'Keeper of the stacks',
   'Three stairs join the covered walk. The lamp key opens the west stair. In the centre, an officer’s seal. To the east, cool the latch or bleed its steam.',
-  -33, 50.42, 1.005, 'paper', 'The key hangs beside the lamp book in the passage beyond the shelves.');
+  -33, 50.42, 1.005, 'paper', 'Look by the keeper’s desk for the lamp key. It fits the stair gate and the patrol lamp board.');
 add('watchlist', 'Watch changes', 'Duty sergeant',
   'At the double bell, the west sentry joins the lower watch. The officer with the scarlet crest checks all three doors when the General is away.',
   42, 1.23, 1.353, 'paper', 'Watch routes are marked while you study the plan.');
 add('key', 'Lamplighter’s key', 'West passage',
   'A key to the stairs and the waiting room. Its square teeth fit three locks. The cord keeps it from rattling against a belt.',
   -50.15, 1.51, 0.968, 'object', 'Use the key on the west gate, bell stair or waiting room.');
+add('shutters', 'Patrol lamps', 'Lamplighter’s board',
+  'The lamplighter uses the same key for the gate and the brass keeper. The spring holds three shutters. Cover fewer wings to keep them dark for longer.',
+  -56, -3.58, 1.165, 'mechanism');
 add('clasp', 'A flight clasp', 'Quartermaster',
   'An alloy clasp of the new pattern. Notice the release on the inside. A sharp blow against it could undo the harness in flight.',
   35.3, 50.3, 1.183, 'object', 'You may submit this to leadership or keep searching.', 'steel');

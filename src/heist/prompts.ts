@@ -13,7 +13,7 @@ export interface Prompt {
   choices: Choice[];
   sources?: string[];
   hint?: string;
-  art?: 'ward' | 'floor' | 'field' | 'mount' | 'pair';
+  art?: 'shutters' | 'ward' | 'floor' | 'field' | 'mount' | 'pair';
 }
 
 export const action = (key: string, label: string, detail?: string, featured = false, disabled = false): Choice =>

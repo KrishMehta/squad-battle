@@ -4,6 +4,7 @@ import { turnDoor } from './locks';
 import { coords, type Field } from './movement';
 import { spot } from './plan';
 import { dispatchRelief } from './recon';
+import { darken, openBox } from './shutters';
 import { bearer, instruct } from './squad';
 import { distance } from './space';
 import { ask, caption, close, record, tip, type Operation } from './state';
@@ -52,6 +53,7 @@ function handle(s: Operation, f: File, field: Field) {
       break;
     }
     case 'mechanism': {
+      if (f.id === 'shutters') return openBox(s, field);
       if (f.id === 'drawer') {
         s.drawerOpen = !s.drawerOpen;
         field.cue('drawer', f);
@@ -131,6 +133,7 @@ export function extract(s: Operation, field: Field) {
   field.noise(warMap, s.recon.swapped ? 4.6 : 11.6, 'paper');
   caption(s, 'Imogen', s.recon.swapped ? 'The copy is in place. Leave before anyone takes a closer look.' :
     'Down to Battle Brief. Watch the main door. The captain may have a key.');
+  if (s.shutters.trigger === 'chart') darken(s, field);
   dispatchRelief(s, field);
   tip(s, '{signal}  Use wind or retrieval to help bear the weight', 7);
 }

@@ -8,6 +8,7 @@ import { matched, ward } from './locks';
 import { byDoor, chamber } from './plan';
 import { offers, questions } from './presentation';
 import { action, back, resume, type Prompt } from './prompts';
+import { shutterPrompt } from './shutters';
 import { distance } from './space';
 import { info, intel, mate, ready, waiting } from './squad';
 import type { Operation } from './state';
@@ -31,6 +32,7 @@ export function pageFor(s: Operation, first = true, read = false): Prompt | unde
   const fit = sheetReady(s) && !s.recon.fitted ? [action('mount', 'Fit the teaching copy', 'Avoid the alarm', true)] : [];
   const room = chamber(s.player.x, s.player.z)!;
   switch (s.page) {
+    case 'shutters': return shutterPrompt(s);
     case 'plan':
       return {
         tag: 'Flame Section  /  Imogen in command', heading: 'The last challenge',
@@ -74,6 +76,7 @@ export function pageFor(s: Operation, first = true, read = false): Prompt | unde
         choices: [...s.mates.map(m => action('select/' + m.name, m.name,
           info(s, m.name) + ' · ' + Math.round(distance(s.player, m)) + ' m', s.selected === m.name)),
           ...(queue.length ? [action('release', 'Give the signal', String(queue.length) + ' ready', true)] : []),
+          ...(s.shutters.phase === 'armed' ? [action('douse', 'Douse the lamps', 'Release', true)] : []),
           action('regroup', 'Regroup'), resume], hint: 'Time slows while you signal.'
       };
     }

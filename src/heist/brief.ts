@@ -4,6 +4,7 @@ import type { Operation } from './state';
 
 export const leads = {
   all: 'Full reconnaissance',
+  lamps: 'Darken the stairs',
   relief: 'Change the watch',
   copy: 'Leave a copy',
   reports: 'The missing patrol',
@@ -11,7 +12,8 @@ export const leads = {
 };
 export type Lead = keyof typeof leads;
 export const purpose: Record<Lead, string> = {
-  all: 'Scout all three floors. Prepare a relief for the watch, leave a teaching copy in the frame and build the case for the judges.',
+  all: 'Scout three floors, shutter the lamps, arrange a relief, leave a teaching copy in the frame and build the case for the judges.',
+  lamps: 'Read the register in the stacks. Look for the keeper’s key in the western passage. His board can darken a route past the watch.',
   relief: 'Heaton can move two sentries off their posts with a sealed relief order. Learn the watch routine before you give the order.',
   copy: 'A classroom chart in the same frame could fool a passing officer. Find a spare fitting and the instructions for mounting it.',
   reports: 'Compare reports from different offices. A witness can defend one disputed answer for each conclusion you prove.',
@@ -97,9 +99,12 @@ export function preparations(seed: number, suggested = false): Recon {
 export const reliefFiles = ['decree', 'watchlist', 'rumour', 'wax'];
 export const copyFiles = ['teaching', 'clasp', 'familypost'];
 const written = ['bulletin', 'convoy', 'stamp', 'chimes', 'sealed', 'field'];
-const together = ['bulletin', 'teaching', 'clasp', 'decree', 'watchlist', 'rumour', 'wax', 'convoy',
+const lampFiles = ['register', 'key', 'shutters'];
+const together = ['bulletin', 'teaching', ...lampFiles, 'clasp', 'decree', 'watchlist', 'rumour', 'wax', 'convoy',
   'stamp', 'chimes', 'familypost', 'sealed', 'field'];
 const clues: Record<string, string> = {
+  register: 'Find the keeper’s register in the stacks', key: 'Take the lamp key from the western desk',
+  shutters: 'Set the patrol lamps at the brass board',
   bulletin: 'Read the public brief in Tactics', teaching: 'Take the folded chart from the lectern',
   clasp: 'Find a spare clasp in the stores', decree: 'Inspect the pass on the stores table',
   watchlist: 'Check the cabinet in the watch mess', rumour: 'Listen at the eastern table in the mess',
@@ -111,13 +116,15 @@ const clues: Record<string, string> = {
 
 export function nextFile(s: Operation, lead = s.recon.lead) {
   if (lead === 'direct' || s.carrying) return;
-  const list = lead === 'relief' ? reliefFiles : lead === 'copy' ? copyFiles : lead === 'reports' ? written : together;
+  const list = lead === 'lamps' ? lampFiles : lead === 'relief' ? reliefFiles : lead === 'copy' ? copyFiles : lead === 'reports' ? written : together;
   // First-time guidance follows the squad upstairs instead of insisting on a
   // return for missed clues. A lead pinned by the player stays on the plan.
   const suggested = s.recon.suggested && lead === s.recon.lead;
   if (suggested && s.plan.target !== 'map') return;
   const floor = !suggested ? 0 : s.insights.includes('gallery') ? 12 : s.insights.includes('walk') ? 6 : 0;
-  const missing = list.filter(id => dossier[id].y >= floor && !s.items.includes(id) && !(id === 'bulletin' && s.items.includes('official')));
+  const skipLamps = s.items.includes('shutters') || suggested && s.insights.includes('armoury');
+  const missing = list.filter(id => dossier[id].y >= floor && !s.items.includes(id) &&
+    !(skipLamps && lampFiles.includes(id)) && !(id === 'bulletin' && s.items.includes('official')));
   if (suggested && s.insights.includes('office')) {
     return missing.find(id => ['familypost', 'sealed', 'field'].includes(id));
   }
