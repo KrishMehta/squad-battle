@@ -107,7 +107,7 @@ try {
       }
       const perf = profile(game, frames, draw);
       const checked = new Set();
-      const pilot = operation ? heistPlayer(() => operation, { recon, lamps: params.lamps, readingWpm, route, style: 'quiet', exit: 'same', read,
+      const pilot = operation ? heistPlayer(() => operation, { recon, lamps: params.lamps, readingWpm, route, style: 'quiet', exit: params.exit, read, watchValve: params.watchValve,
         diversion: route === 'east' }) : null;
       const swap = async () => {
         const state = JSON.stringify(activity.save());
@@ -207,6 +207,7 @@ try {
       if (view === 'switch') console.log('QA swaps ' + [...checked].join(' '));
       return { outcome, swaps, renderings, selections, ticks, captures: captured.size, checked: [...checked], performance };
     }, { stage, view, take: !!out, route: env.ENTRY ?? 'east', read: !!env.READ, touch, frames,
+      exit: env.EXIT ?? 'same', watchValve: env.WATCH_VALVE === '1',
       recon, lamps: env.LAMPS === '1', line: report.line, readingWpm: Number(env.WPM ?? 180) });
     report[stage] = result;
     if (stage === 'race') {

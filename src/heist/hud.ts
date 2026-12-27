@@ -1,8 +1,8 @@
 import type { Hud, Preferences } from '../contracts';
 import { destination } from './directions';
-import { target, waitingForThread } from './focus';
+import { blockingDoor, stepBack, target, waitingForThread } from './focus';
 import { prizes } from './intelligence';
-import { chamber } from './plan';
+import { chamber, doors } from './plan';
 import { adviser } from './recon';
 import { distance } from './space';
 import { ready, waiting } from './squad';
@@ -27,6 +27,7 @@ export function heistHud(s: Operation, prefs: Preferences): Hud {
   const selected = s.mates.find(c => c.name === s.selected)!;
   const speaker = !s.plan.set && !s.page ? adviser(s) : undefined;
   let hint = action?.hint;
+  if (!action && view && !s.page && doors.some(o => blockingDoor(s, o))) hint = stepBack;
   if (!hint && s.tipTime > 0) hint = s.tip;
   if (!hint && view) {
     if (speaker) hint = '{signal}  Consult ' + speaker + '    {view}  Camera';

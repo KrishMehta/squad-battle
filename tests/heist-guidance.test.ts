@@ -123,6 +123,27 @@ test('Using the officers’ gate early after a peek waits for slack, while direc
   assert.ok(direct.s.leaves.guard.alarmed);
 });
 
+test('A door opened by the watch prompts both views to step clear without pushing the player', () => {
+  for (const side of [-1, 1]) {
+    const z = -106 + side * 1.6;
+    const { s, m, tick, hud } = scene(0, z, side === 1 ? 0 : Math.PI);
+    const door = s.leaves.office;
+    door.released = door.muted = true;
+    door.goal = -side;
+    tick(116);
+    assert.ok(Math.abs(door.open) > 0.3 && Math.abs(door.open) < 0.6);
+    assert.equal(s.player.z, z);
+    for (const first of [true, false]) assert.match(hud(first).hint!, /Step back/);
+    const input = idleInput();
+    input.y = -1;
+    for (let i = 0; i < 66; i++) m.step(1 / 120, input);
+    tick(85);
+    assert.equal(door.open, -side);
+    assert.doesNotMatch(hud().hint ?? '', /Step back/);
+    assert.ok(openFloor(s.player.x, s.player.z, s.leaves));
+  }
+});
+
 test('Relying on the chart guides both cameras to the pins even without the reports', () => {
   const { s, m, tick, hud } = scene(5.22, warMap.z, Math.PI / 2);
   s.stage = 'study';

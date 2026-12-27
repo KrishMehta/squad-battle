@@ -1,14 +1,14 @@
 // A controller for tests. It can read the run, push sticks, tap a control or
 // choose a visible command. It never writes to the simulation or moves a body.
 import type { Action } from '../src/contracts';
-import { target } from '../src/heist/focus';
+import { blockingDoor, target } from '../src/heist/focus';
 import { dossier, pins, podium, warMap, type Submission } from '../src/heist/intelligence';
 import { head, visibleToPlayer } from '../src/heist/motion';
 import { Navigator } from '../src/heist/navigation';
 import { pageFor } from '../src/heist/pages';
 import { byDoor, chamber, spot } from '../src/heist/plan';
 import { angle, distance, heading, limit } from '../src/heist/space';
-import { team } from '../src/heist/squad';
+import { mate, ready, team } from '../src/heist/squad';
 import type { Operation } from '../src/heist/state';
 
 export type Pilot = {
@@ -22,6 +22,7 @@ export interface Journey {
   read?: boolean;
   recon?: boolean | 'private'; // Cross the gallery, or take the private rooms on the top floor.
   lamps?: boolean;
+  watchValve?: boolean;
   readingWpm?: number;
   diversion?: boolean;
   exit?: 'centre' | 'same' | 'east' | 'west';
@@ -128,6 +129,10 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     yield* members();
     yield choose('select/' + name);
     if (recon) yield delay(0.8);
+    if (name === 'Imogen' && !ready(mate(get(), 'Imogen'))) {
+      yield choose('resume');
+      return;
+    }
     yield choose(staged ? 'order/stage' : 'order/cast');
     // If the patrol is already out of range, Imogen declines the order.
     if (name === 'Imogen' && get().page === 'orders') yield choose('resume');
@@ -178,6 +183,10 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
       // The captain can unlock the door from the far side as we peek.
       if (Math.abs(state().goal) < 0.66) yield key('use');
       yield delay(0.53, 'door-' + id);
+      if (blockingDoor(get(), o)) {
+        // Back out of the arc when the guard pushes from the other side.
+        yield { ticks: 120, y: -1, frame: 'clear-' + id };
+      }
       yield delay(0.64);
       require(Math.abs(state().open) > 0.69, 'Door did not open ' + id);
     }
@@ -516,6 +525,12 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
       yield* look(32, -3.28, -0.5);
       if (freeze) yield* order('Ridoc');
       else yield key('use');
+      if (options.watchValve) {
+        for (let i = 0; i < 200 && !get().valve; i++) yield delay(0.05);
+        require(get().valve?.frozen === freeze, 'Valve still hot');
+        yield delay(0.38, freeze ? 'rime' : 'wheel');
+        yield delay(0.62, freeze ? 'ice' : 'steam');
+      }
     }
     yield* door('east');
     if (recon) {

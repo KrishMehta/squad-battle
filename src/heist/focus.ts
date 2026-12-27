@@ -3,7 +3,7 @@ import { dossier, files, pins, podium, table, warMap } from './intelligence';
 import { head, pointAlong, visibleToPlayer } from './motion';
 import { coords } from './movement';
 import { byDoor, chamber, doors, floorY, spot, type Opening, type PlanPoint } from './plan';
-import { angle, distance, heading, latch, limit, openFloor, relative, trace, type Leaf } from './space';
+import { againstDoor, angle, distance, heading, latch, limit, nextSwing, openFloor, relative, trace, type Leaf } from './space';
 import { bearer, intel, type Aim } from './squad';
 import type { Operation } from './state';
 
@@ -31,9 +31,18 @@ export const threadSlack = (d: Leaf) => Math.abs(d.open) > 0.115 && Math.abs(d.o
 export const waitingForThread = (d: Leaf) =>
   d.frozen <= 0 && !d.muted && !d.alarmed && Math.abs(d.goal) === 0.16 && !threadSlack(d);
 
+export const stepBack = 'Step back to let the door swing';
+
+// The captain can start a swing from the other side while we reach for the latch.
+export function blockingDoor(s: Operation, o: Opening) {
+  const d = s.leaves[o.id], p = s.player;
+  return d.frozen <= 0 && d.goal !== d.open && againstDoor(p.x, p.z, o, nextSwing(d, 1 / 120), 0.31);
+}
+
 export function solution(s: Operation, o: Opening) {
   const d = s.leaves[o.id];
   if (d.frozen > 0) return 'Ice in the latch · ' + Math.ceil(d.frozen) + ' s';
+  if (blockingDoor(s, o)) return stepBack;
   const armed = !d.muted && !d.alarmed;
   if (waitingForThread(d)) return 'Wait for the thread to slacken';
   if (d.released && armed && threadSlack(d)) return 'The warning thread is slack';

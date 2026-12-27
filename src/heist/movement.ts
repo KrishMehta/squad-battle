@@ -3,7 +3,7 @@ import type { Point } from '../sim/course';
 import type { Message } from './state';
 import { Navigator, straight } from './navigation';
 import { doors, spot, surfaceAt, type Opening, type PlanPoint } from './plan';
-import { againstDoor, angle, distance, heading, hinge, limit, openFloor, pushSide, slide, swing, type Leaves } from './space';
+import { againstDoor, angle, distance, heading, hinge, limit, nextSwing, openFloor, pushSide, slide, swing, type Leaves } from './space';
 
 export function mobile(x: number, z: number, yaw = 0) {
   return { ...spot(x, z), yaw, gait: 0, speed: 0, pace: 0, step: 0, retry: 0, stalled: 0, version: -1,
@@ -70,8 +70,7 @@ export function swingDoors(dt: number, leaves: Leaves, people: Point[]) {
     const d = leaves[o.id];
     if (d.frozen > 0) d.frozen = Math.max(0, d.frozen - dt);
     if (d.goal === d.open) continue;
-    const step = dt * (Math.abs(d.goal) === 0.16 ? 0.33 : d.goal ? 1.15 : 0.92);
-    const next = d.open + limit(d.goal - d.open, -step, step);
+    const next = nextSwing(d, dt);
     const blocked = people.some(person => obstructed(person, o, next, leaves));
     if (blocked) continue;
     if (Math.round(d.open * 12) !== Math.round(next * 12)) dirty = true;

@@ -4,6 +4,8 @@ import test from 'node:test';
 import { journey } from '../scripts/heist-journey';
 import type { Journey } from '../scripts/heist-player';
 import type { Setup } from '../src/contracts';
+import { blockingDoor } from '../src/heist/focus';
+import { byDoor } from '../src/heist/plan';
 import { team } from '../src/heist/squad';
 
 const story: Setup = { mode: 'story', difficulty: 'standard', seed: 8, rider: 0 };
@@ -29,6 +31,33 @@ test('Retrieve the chart without triggering a single alarm, alert or pursuit', (
   assert.ok(s.returned < s.limit && s.pathLength > 500);
   assert.ok(Math.abs(s.elapsed - ticks / 120) < 1e-6);
   assert.deepEqual(checkpoints, ['scout', 'infiltration', 'study', 'escape']);
+});
+
+test('Step out of the captain’s swing when the two sides reach the office door together', () => {
+  const route: Journey = { ...east, exit: 'centre', diversion: true, watchValve: true };
+  const { s, restarts } = journey(story, route, ['rime', 'door-office'], (s, command) => {
+    if (command.frame === 'door-office') {
+      assert.ok(blockingDoor(s, byDoor.office));
+      assert.ok(s.leaves.office.open > 0 && s.leaves.office.open < 0.6);
+    }
+    if (command.frame === 'clear-office') {
+      assert.ok(!blockingDoor(s, byDoor.office));
+      assert.equal(s.leaves.office.open, 1);
+      assert.ok(s.player.z < -109);
+    }
+  });
+  assert.deepEqual(restarts, ['rime', 'door-office']);
+  assert.ok(s.valve?.frozen && s.actions.includes('Imogen'));
+  assert.equal(s.routeBack, 'Grand staircase');
+  assert.ok(s.carrying && s.won);
+});
+
+test('Take the noisy route, keep the pass and recover after the sentry investigates', () => {
+  const { s, restarts } = journey(story, { ...east, read: true, diversion: true, watchValve: true }, ['wheel', 'steam']);
+  assert.deepEqual(restarts, ['wheel', 'steam']);
+  assert.equal(s.valve?.frozen, false);
+  assert.ok(s.read.includes('decree') && s.detections > 0);
+  assert.ok(s.won && s.carrying);
 });
 
 test('Break pursuit with a reserve and still present the evidence', () => {

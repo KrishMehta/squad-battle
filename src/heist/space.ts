@@ -21,6 +21,11 @@ export function shutDoors(): Leaves {
   }]));
 }
 
+export function nextSwing(d: Leaf, dt: number) {
+  const step = dt * (Math.abs(d.goal) === 0.16 ? 0.33 : d.goal ? 1.15 : 0.92);
+  return d.open + limit(d.goal - d.open, -step, step);
+}
+
 export const hinge = (o: Opening) => ({
   x: o.x - (o.side ? 0 : o.width / 2),
   y: o.y,
