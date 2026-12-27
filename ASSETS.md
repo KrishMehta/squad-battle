@@ -10,7 +10,7 @@ The project contains local copies of the source and art it uses from The Gauntle
 - The [twelve dragons](src/drake/bonds.ts) use the supplied designs, anatomical models, materials, rigs, gait and flight motion. The gallery preserves the original pairings, including both of Violet's bonds. The supplied game artwork is separate from the source illustrations.
 - Alpine terrain adapted from swissALTI3D, ©swisstopo. Keep that credit with published images of the terrain. The landscape combines and reshapes the elevation data for an imaginary academy. See [swisstopo](https://www.swisstopo.admin.ch/en/height-model-swissalti3d) and the [source terms](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices).
 - Rock, stone, timber, iron, bark and vegetation use processed Poly Haven materials (CC0). The [asset credits](notices/Gauntlet-credits.txt) list individual titles, contributors and source URLs.
-- [Sound](SOUND.md) records how the original orchestral tracks and effects were made with OpenAI Sound and identifies the supplied sound effects and their contributors. These include Kenney and VSCO 2 Community Edition sources (CC0) and public domain Yellowstone material from the National Park Service.
+- [Sound](SOUND.md) records how the original orchestral tracks, effects and scripted watch dialogue were made with OpenAI Sound and identifies the supplied sound effects and their contributors. These include Kenney and VSCO 2 Community Edition sources (CC0) and public domain Yellowstone material from the National Park Service.
 
 ## Interior And Animation
 
