@@ -1,7 +1,7 @@
 import { clamp, ease, mix, wrap, type Point } from '../sim/course';
 import { bearing, distance } from '../sim/land';
 import { finish, legs, length, type Mark } from './route';
-import type { RaceTerrain } from './terrain';
+import { soffit, span, type RaceTerrain } from './terrain';
 
 export const order = [11, 4, 14, 9, 13, 7, 12, 8];
 const heats = [1, 3, 6, 9, 12, 15, 18, 21];
@@ -13,6 +13,8 @@ export interface PilotPosition extends Point {
   pitch: number;
   roll: number;
   phase: number;
+  rate: number;
+  power: number;
   active: boolean;
 }
 
@@ -62,7 +64,7 @@ function entrant(id: number, seed: number, difficulty: number) {
     const slip = b.inside && noise(n * 3 + j * 1.21) < 0.22 ? 4.9 : 0;
     splits[j] = splits[j - 1] + d / speed + slip;
   }
-  const at: PilotPosition = { model: -1, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, phase: 0, active: false };
+  const at: PilotPosition = { model: -1, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, phase: 0, rate: 0, power: 0, active: false };
   return { id, route, splits, leg: 1, at };
 }
 
@@ -114,7 +116,9 @@ export class Field {
       coursePoint(p.route, p.leg, u, at);
       const side = i % 2 ? -1 : 1;
       const opening = 1 - ease(seconds / 18);
-      const lane = side * (12.8 + 8.1 * Math.sin(t * 0.61 + i) + opening * (10 + (i >> 1) * 18));
+      const arch = p.route[36].inside ? ease((87 - Math.hypot(at.x - span.x, at.z - span.z)) / 54) : 0;
+      const wide = 16.4 + 5.2 * Math.sin(t * 0.48 + i) + opening * (6 + (i >> 1) * 18);
+      const lane = side * mix(wide, 7.4, arch);
       const drift = 0.63 * Math.sin(t * 2.5 + i * 0.67);
       at.x += lane * Math.cos(at.yaw);
       at.z += lane * Math.sin(at.yaw);
@@ -122,15 +126,35 @@ export class Field {
       const dx = at.x - f.x, dz = at.z - f.z;
       const along = dx * Math.sin(f.yaw) - dz * Math.cos(f.yaw);
       const lateral = dx * Math.cos(f.yaw) + dz * Math.sin(f.yaw);
-      const crossing = ease((26 - Math.abs(along)) / 15) * ease((33 - Math.abs(lateral)) / 24);
-      // Lateral separation when a faster mount passes through a wingtip.
-      at.y += 17 * crossing;
+      // Cross above the occupied lane instead of adding a constant rise.
+      // A lower pilot needs more lift to clear the faster mount's back.
+      const crossing = ease((61 - Math.hypot(dx, dz)) / 37);
+      const separation = Math.max(0, f.y + 14.8 - at.y) * ease((at.y - f.y + 132) / 75);
+      at.y += separation * crossing;
+      // Under the hanging road, the trailing pair passes under the
+      // leaders instead of being crowded against the masonry.
+      const under = p.route[36].inside ? ease((12 - Math.abs(t - splits[36])) / 8) : 0;
+      for (let j = 0; j < i; j++) {
+        const leader = this.positions[j];
+        if (!leader.active) continue;
+        const d = Math.hypot(at.x - leader.x, at.z - leader.z);
+        if (d > 83) continue;
+        const delta = leader.y - at.y;
+        const pass = mix(Math.max(0, delta + 10.5), Math.min(0, delta - 10.5), under);
+        const reach = 56 + 27 * ease((Math.abs(pass) - 16) / 34);
+        at.y += pass * ease((reach - d) / (reach - 20)) * ease((120 - Math.abs(pass)) / 65);
+      }
+      if (arch > 0 && at.y > soffit(at.x) - 9) {
+        at.y = mix(at.y, soffit(at.x) - 9, arch);
+      }
       at.y = Math.max(at.y, land.top(at.x, at.z) + 17);
-      at.phase = t * 3.3 + i * 5.76;
+      at.rate = 3.25 + 0.57 * noise(p.id * 9 + at.model);
+      at.phase = seconds * at.rate + i * 5.76;
+      at.power = clamp(0.48 + at.pitch * 0.73 + 0.35 * Math.sin(0.91 * seconds + i * 2.52), 0.09, 1);
       const dy = at.y - f.y;
       if (along > 9 && along < 82 && Math.abs(wrap(at.yaw - f.yaw)) < 0.62) {
         const reach = ease((82 - along) / 29) * ease((along - 9) / 22);
-        wake = Math.max(wake, reach * ease(1 - Math.hypot(lateral / 34, dy / 24)));
+        wake = Math.max(wake, reach * ease(1 - Math.hypot(lateral / 43, dy / 31)));
       }
     }
     return wake;

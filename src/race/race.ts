@@ -1,3 +1,4 @@
+import { downstroke } from '../audio/acoustics';
 import type { PlayCue } from '../audio/types';
 import type { Input, Outcome, Setup } from '../contracts';
 import { bondFor } from '../drake/bonds';
@@ -102,7 +103,6 @@ export class Race {
   readonly difficulty: number;
   result?: Outcome;
   private seed: number;
-  private lastWing = -1;
 
   constructor(readonly land: RaceTerrain, setup: Setup, private cue: PlayCue = () => {},
     private checkpoint: () => void = () => {}) {
@@ -306,7 +306,11 @@ export class Race {
     s.start = s.time;
     s.previousCut = !!passed?.inside;
     s.cut = false;
-    if (legs[s.gate].sector !== leg.sector) this.cue('horn', undefined, 0.46);
+    if (legs[s.gate].sector !== leg.sector) {
+      this.cue('horn', undefined, 0.46);
+      const nearby = this.heat.positions.find(p => p.active && distance(p, f) < 75);
+      if (nearby && s.gate % 2) this.cue('call', nearby, 0.68);
+    }
     if (!s.fall && !s.warning && f.clearance > 16) this.checkpoint();
   }
 
@@ -333,11 +337,10 @@ export class Race {
     }
     if (s.stroke++ % 5 === 0) {
       s.wake = this.heat.locate(s.time, s.f, this.land);
-      const beat = Math.floor(s.time * 0.55);
-      if (beat !== this.lastWing) {
-        this.lastWing = beat;
-        const near = this.heat.positions.find(p => p.active && distance(p, s.f) < 42);
-        if (near) this.cue('wing', near, 0.8);
+      for (const p of this.heat.positions) {
+        if (p.active && distance(p, s.f) < 74 && downstroke(p.phase - 5 * dt * p.rate, p.phase)) {
+          this.cue('wing', p, 0.24 + 0.67 * p.power);
+        }
       }
     }
     this.flying(dt, input, inverted);

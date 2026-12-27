@@ -53,7 +53,9 @@ export async function createRace(engine: Engine, setup: Setup): Promise<Activity
     heat.locate(t - takeoff, f, land);
     for (const p of heat.positions) {
       if (!p.active || distance(f, p) > (prefs.quality === 0 ? 365 : 610)) continue;
-      flock.wingman(p.model, dt, p, t, camera);
+      const mount = flock.mount(p.model)!;
+      mount.root.visible = true;
+      mount.fly(dt, p, t, camera, p.phase, p.power);
     }
     stage.portrait(-1, run.launching);
     stage.course.root.visible = Math.hypot(f.x, f.z + 28) < 420;

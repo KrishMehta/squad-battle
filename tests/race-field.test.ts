@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import { Field } from '../src/race/field';
 import { crossing, finish, legs, length, progress } from '../src/race/route';
-import { RaceTerrain } from '../src/race/terrain';
+import { bridgeHit, RaceTerrain } from '../src/race/terrain';
 import { mix } from '../src/sim/course';
 import { distance, Ground, translate } from '../src/sim/land';
 
@@ -67,5 +67,29 @@ test('Every selectable rider is unique within the visible heat', () => {
   for (let i = 0; i <= 10; i++) {
     const { positions } = new Field(1, i, 0);
     assert.equal(new Set([i, ...positions.map(p => p.model)]).size, positions.length + 1);
+  }
+});
+
+test('Passing rivals keep room for the saddle and avoid the underside of the arch', () => {
+  for (const seed of [1, 145, 903]) {
+    const field = new Field(seed, 0, 0);
+    const at = { ...legs[1].outside };
+    for (let t = 0; t <= 750; t += 0.2) {
+      const u = Math.min(t * finish / 680, finish);
+      const a = legs[Math.floor(u)].outside, b = legs[Math.ceil(u)].outside;
+      at.x = mix(a.x, b.x, u % 1);
+      at.y = mix(a.y, b.y, u % 1);
+      at.z = mix(a.z, b.z, u % 1);
+      field.locate(t, at, land);
+      for (const [j, rival] of field.positions.entries()) {
+        if (!rival.active) continue;
+        assert.ok(distance(at, rival) > 8, 'Saddle blocked at ' + t);
+        assert.ok(!bridgeHit(rival.x, rival.y, rival.z, 3.6), 'Rival hit the arch at ' + t);
+        for (let k = 0; k < j; k++) {
+          const lead = field.positions[k];
+          if (lead.active) assert.ok(distance(rival, lead) > 7, 'Rivals overlap at ' + t);
+        }
+      }
+    }
   }
 });

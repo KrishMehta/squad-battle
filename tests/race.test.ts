@@ -7,8 +7,9 @@ import { Race, takeoff } from '../src/race/race';
 import { landingTime, motion, recoveryTime } from '../src/race/recovery';
 import { finish, legs } from '../src/race/route';
 import { bridgeHit, RaceTerrain, span, towers } from '../src/race/terrain';
+import { wrap } from '../src/sim/course';
 import { STEP } from '../src/sim/flight';
-import { Ground } from '../src/sim/land';
+import { bearing, Ground } from '../src/sim/land';
 
 const samples = (name: string) => new Int16Array(new Uint8Array(readFileSync('public/world/' + name + '.bin')).buffer);
 const land = new RaceTerrain(new Ground(samples('valley')), samples('relief'));
@@ -146,4 +147,33 @@ test('Manual roll and inverted lift still override guidance', () => {
   }
   assert.deepEqual(race.s.f, inverted.s.f);
   assert.ok(race.s.f.roll < -0.8 && race.s.f.pitch < -0.45);
+});
+
+test('A keyboard pilot can clear the entire outside course without flight guidance', () => {
+  const race = new Race(land, setup), input = idleInput();
+  input.pressed.add('skip');
+  race.step(input);
+  input.pressed.clear();
+  // Sample the same manoeuvres available on the keys every 260 ms. Do
+  // not feed analogue corrections to either control between decisions.
+  const direction = (n: number, tolerance: number) => Math.abs(n) > tolerance ? Math.sign(n) : 0;
+  for (let i = 0; i < 120 * 900 && !race.result; i++) {
+    if (!(i % 31)) {
+      const { f, grip } = race.s, gate = race.next;
+      const turn = wrap(bearing(f, gate) - f.yaw);
+      input.x = direction(turn - f.roll * 0.1, 0.07);
+      input.y = -direction(gate.y - (f.y + f.climb * 0.4), 10);
+      input.held.clear();
+      if (grip < 0.3) input.held.add('brace');
+      if (Math.abs(turn) > 1.24) input.held.add('brake');
+      if (f.effort > 0.3 && grip > 0.43 && Math.abs(turn) < 0.68 && gate.y > f.y - 24) {
+        input.held.add('surge');
+      }
+    }
+    race.step(input);
+  }
+  assert.ok(race.result?.won);
+  assert.equal(race.s.assisted, false);
+  assert.equal(race.s.gate, finish);
+  assert.ok(race.s.time < 12 * 60);
 });
