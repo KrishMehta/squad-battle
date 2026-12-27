@@ -40,7 +40,7 @@ export class Navigator {
   private fingerprint = '';
   version = 0;
 
-  constructor(readonly leaves: Leaves) {
+  constructor(readonly leaves: Leaves, version = 1) {
     if (!base) {
       base = new Uint8Array(length);
       for (let i = 0; i < length; i++) base[i] = Number(openFloor(px(i), pz(i), undefined, 0.36));
@@ -48,6 +48,8 @@ export class Navigator {
     this.grid = base.slice();
     this.passable = base.slice();
     this.refresh();
+    // Cadet and patrol routes refer to the door version they were planned against.
+    this.version = version;
   }
 
   refresh() {

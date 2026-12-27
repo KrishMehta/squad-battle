@@ -73,6 +73,19 @@ test('Every door latch can be targeted from both sides and the camera never subs
   assert.notEqual(target(s, true)?.file, 'official');
 });
 
+test('A reload preserves which patrol routes were planned before the door moved', () => {
+  const { s, game } = play();
+  s.leaves.armoury.open = 0.57;
+  game.field.nav.refresh();
+  s.guards[0].version = game.field.nav.version;
+  s.guards[1].version = game.field.nav.version - 1;
+  const restored = new Mission({ ...setup, restored: JSON.parse(JSON.stringify(game.save())) });
+  assert.ok(game.field.nav.version > 1);
+  assert.equal(restored.field.nav.version, game.field.nav.version);
+  assert.equal(restored.s.guards[0].version, restored.field.nav.version);
+  assert.notEqual(restored.s.guards[1].version, restored.field.nav.version);
+});
+
 test('Planning affects assignments and slow orders, inspection and the deadline use the same clock', () => {
   const { s, tick, tap, choose } = play();
   assert.equal(remaining(s), '03:00:00');

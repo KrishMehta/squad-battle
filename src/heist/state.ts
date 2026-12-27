@@ -14,6 +14,7 @@ export interface Ward { ticks: number[]; targets: number[]; ring: number; errors
 export interface Message { by: string; line: string; age: number; hold: number }
 export interface Operation extends Squad {
   schema: 1;
+  navVersion?: number;
   recon: Recon;
   mode: Mode;
   seed: number;

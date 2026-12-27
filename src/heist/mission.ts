@@ -29,7 +29,7 @@ export class Mission {
     const s = this.s = old?.schema === 1 && old.mode === setup.mode ? structuredClone(old) : start(setup);
     s.recon ??= preparations(s.seed);
     this.field = {
-      nav: new Navigator(s.leaves), say: (by, line, duration) => caption(s, by, line, duration),
+      nav: new Navigator(s.leaves, s.navVersion), say: (by, line, duration) => caption(s, by, line, duration),
       noise: (at, n, why) => disturb(s, at, n, why),
       cue: (name, point, strength) => {
         if (!point) return cue(name, point, strength);
@@ -43,7 +43,7 @@ export class Mission {
   }
 
   save() {
-    return structuredClone(this.s);
+    return structuredClone({ ...this.s, navVersion: this.field.nav.version });
   }
 
   signal() {
