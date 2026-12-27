@@ -215,7 +215,7 @@ try {
     };
     return {
       states: [...states.keys()],
-      render(name, first, fov) {
+      render(name, first, fov, shoulder) {
         const pickup = /^pick-([a-z]+)-(\d+)(-close)?$/.exec(name);
         if (pickup) {
           restore(pickup[1], pickups);
@@ -229,6 +229,7 @@ try {
           }
         } else restore(name);
         prefs.first = first;
+        prefs.shoulder = shoulder;
         prefs.fov = fov;
         const snapshot = JSON.stringify(game.save());
         // Let posture and grip settle without moving the interaction socket.
@@ -272,6 +273,17 @@ try {
           }
           if (first && (name === 'reveal' || name.startsWith('offer-'))) {
             check(info.paper[2] < -0.28, 'Evidence covers officers');
+          }
+          if (!first && name === 'reveal') {
+            const head = screen(at('Head'));
+            const margin = shoulder > 0 ? info.paper[0] - head[0] : head[0] - info.paper[2];
+            check(margin > 0.07, 'The braid covers the chart at ' + fov + ' degrees');
+            for (const officer of ['War College officer', 'Commandant', 'Wing instructor']) {
+              const face = scene.getObjectByName(officer).getObjectByName('Head');
+              const [x, y] = screen(face.getWorldPosition(hero.position.clone()));
+              check(Math.abs(x) < 0.99 && Math.abs(y) < 0.99, officer + ' outside hearing');
+              check(x < info.paper[0] || x > info.paper[2] || y > info.paper[3], 'Chart obscures ' + officer);
+            }
           }
           if (first && s.page === 'map') {
             check(info.paper[2] < 0.085 && info.paper[0] < -0.83, 'Move map clear of orders');
@@ -332,6 +344,7 @@ try {
       'gallery-signal', 'gallery-carry', 'carry-near', 'side', 'side-back', 'edge-left', 'zoom-back', 'key', 'wax',
       'file-clasp', 'file-sealed', 'zoom', 'tilt', 'turned', 'atlas', 'atlas-lean', 'atlas-near', 'reveal',
       'offer-garrison', 'offer-convoy', 'offer-seal', 'offer-steel'];
+    cases.push('reveal_52_t', 'reveal_88_t', 'reveal_52_left', 'reveal_69_left', 'reveal_88_left');
     cases.push('pick-sealed-11', 'pick-sealed-23', 'pick-clasp-11', 'pick-clasp-23',
       'pick-sealed-34_52', 'pick-sealed-34_88', 'pick-sealed-34_69_t', 'pick-clasp-34_69_t',
       'pick-sealed-34-close_52', 'pick-sealed-34-close_88', 'pick-sealed-34-close_69_t');
@@ -342,8 +355,8 @@ try {
   }
   for (const key of cases) {
     const [name, fov, view] = key.split('_');
-    const result = await study.evaluate((s, [label, first, fov]) => s.render(label, first, fov),
-      [name, view !== 't', +(fov || 69)]);
+    const result = await study.evaluate((s, args) => s.render(...args),
+      [name, view !== 't' && view !== 'left', +(fov || 69), view === 'left' ? -1 : 1]);
     console.log(key, JSON.stringify(result));
     if (shots) await page.screenshot({ path: join(shots, key + '.jpg'), type: 'jpeg', quality: 95, scale: 'css' });
   }

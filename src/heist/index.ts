@@ -146,9 +146,9 @@ export async function createHeist(engine: Engine, setup: Setup, progress: (p: nu
       age += dt;
       const close = !!s.page || !!s.reach || (planning && p.speed < 0.6);
       const bodies = presenting ? [] : [...s.mates, ...s.guards];
-      eyes.place(p, prefs, dt, s.leaves, bodies, close, hero);
-      env.update(s.elapsed, p, s.leaves, s.extinguished, planning, presenting);
       const held = props(s);
+      eyes.place(p, prefs, dt, s.leaves, bodies, close, hero, held.offering);
+      env.update(s.elapsed, p, s.leaves, s.extinguished, planning, presenting);
       updateOffice(s, held);
       hands.pose(p, s.leaves, held, age <= 0.12 ? 0.125 : dt, s.elapsed, camera);
       atlas.update(s);

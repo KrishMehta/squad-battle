@@ -10,12 +10,13 @@ import { limit, relative, trace, type Leaves } from './space';
 export class Eyes {
   readonly camera = new PerspectiveCamera(69, 1, 0.035, 4000);
   private distance = 0;
+  private offering = 0;
   private first?: boolean;
   private readonly pos = new Vector3();
   private readonly end = new Vector3();
   private readonly direction = new Vector3();
 
-  place(p: Player, prefs: Preferences, dt: number, leaves: Leaves, others: Point[], close = false, rider?: Rider) {
+  place(p: Player, prefs: Preferences, dt: number, leaves: Leaves, others: Point[], close = false, rider?: Rider, offering = false) {
     const { camera, pos, end, direction } = this;
     const eye = head(p);
     const stress = prefs.reduced ? 0 : prefs.shake * p.flash;
@@ -26,15 +27,16 @@ export class Eyes {
     const target = relative(pos, p.yaw, Math.cos(p.pitch), 0, Math.sin(p.pitch));
     direction.copy(target).sub(pos);
     let hide = prefs.first;
+    this.offering += (Number(offering) - this.offering) * (prefs.reduced ? 1 : 1 - Math.exp(-dt * 6.8));
     if (prefs.first) {
       const front = relative(pos, p.yaw, 0.092 + 0.103 * p.low + 0.177 * limit((-p.pitch - 0.72) / 0.72), 0.012 * movement * Math.sin(p.gait));
       camera.position.copy(pos).lerp(front, trace(pos, front, leaves, 0.074));
     } else {
       // Clip the entire shoulder offset against the same physical volumes
       // used by guards. Shrink immediately, ease back after clearing a jamb.
-      const d = prefs.distance * (close ? 1.69 : p.crouching ? 2.35 : 2.92);
-      const shoulder = prefs.shoulder * (close ? 0.46 : 0.58);
-      const offset = relative(pos, p.yaw, 0, shoulder, 0.16);
+      const d = prefs.distance * (close ? 1.69 - 0.63 * this.offering : p.crouching ? 2.35 : 2.92);
+      const shoulder = prefs.shoulder * (close ? 0.46 + 0.49 * this.offering : 0.58);
+      const offset = relative(pos, p.yaw, 0, shoulder, 0.16 + 0.27 * this.offering);
       end.copy(offset).addScaledVector(direction, -d);
       end.y = Math.max(p.y + 0.35, end.y);
       const len = end.distanceTo(pos);

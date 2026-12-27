@@ -206,6 +206,7 @@ try {
     report[stage] = result;
     if (stage === 'race') {
       await page.waitForSelector('#menu.result');
+      if (out) await page.waitForTimeout(500);
       await capture('race-results');
       await choose('advance');
     }

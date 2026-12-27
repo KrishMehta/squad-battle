@@ -286,7 +286,12 @@ export class Hands {
         dx = -0.654;
         dy = -0.031;
       }
+      const display = !eyes && hold.offering;
       const front = inView(depth, eyes ? dx : 0, dy, 0.043);
+      if (display) {
+        // Turn the submission out to the officers past the selected shoulder.
+        front.copy(relative(p, p.yaw, 0.572, 0.123 * env.engine.prefs.shoulder, height + 0.073));
+      }
       front.y += breathe * 0.51;
       let available = Math.min(depth, front.distanceTo(eye));
       if (atlas) {
@@ -303,6 +308,7 @@ export class Hands {
       const span = Math.abs(Math.sin(turn)) * 0.774 + Math.abs(Math.sin(tilt) * Math.cos(turn));
       const fit = Math.min(1, 1.021 / (1 + lens * portion * span));
       let sheetHeight = atlas ? 2 * lens * available * portion : limit(2 * lens * available * portion * fit, 0.12, 0.396);
+      if (display) sheetHeight = presentation ? 0.253 : 0.306;
       const pitch = tilt - 0.063 - (take ? 0 : (1 - t) * 1.2);
       if (file && eyes && camera) {
         paper.quaternion.copy(camera.quaternion);
