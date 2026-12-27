@@ -38,6 +38,20 @@ ENTRY=east READ=1 WATCH_VALVE=1 node scripts/play-campaign.mjs "$url" first
 ENTRY=east EXIT=centre WATCH_VALVE=1 node scripts/play-campaign.mjs "$url" third
 ```
 
+## Patrols And Wards
+
+Replay the night assignment across the full cycle of seeded patrol starts and puzzles.
+
+```bash
+node --import tsx scripts/patrol-check.mjs trial
+node --import tsx scripts/patrol-check.mjs challenge
+node --import tsx scripts/patrol-check.mjs challenge 8 27 114
+```
+
+The last command selects three seeds for a short run. The first two commands each play 420 missions. The guards' positions and directions repeat every 210 seeds on Standard and every 420 on Expert. Combining those periods with the ward rings and the classroom chart gives 420 scenarios per mode.
+
+The controller takes the service stair in Time Trial and the grand stair in Squad Challenge. It uses recorded times to leave cover and skips powers that are still recovering. Each replay has to pass four checkpoints, survive six save and reload cycles, return the classified map on time and win all 60 points. These runs establish a viable approach for each start. Other choices can lead to capture. The campaign timing below excludes these separate patrol tests.
+
 ## Timing
 
 The measured Standard route starts at takeoff and ends at judgement. It excludes menus, loading screens, the award flight, pauses and attempts after a loss. The pilot chooses the wider flight gates, contests all four bouts and reads at 150 words per minute. Different reading speeds, stealth routes and combat tactics give different totals. These are automated playthroughs. No first-time human timing study was conducted.
@@ -48,6 +62,8 @@ The measured Standard route starts at takeoff and ends at judgement. It excludes
 | Four mat bouts | 9:21.48 | 19.94% |
 | Night assignment | 28:09.36 | 60.01% |
 | Total | 46:55.26 | 100% |
+
+Chrome, Edge, Firefox and Playwright WebKit returned the same ticks, scores and standings in first person, third person and a landscape touch run with 271 camera switches (63 in flight, 64 on the mat and 144 during the night assignment).
 
 The flight judges start the race clock at the end of the launch. Their time was 9:13.73. The mat player won all four bouts and Liam finished by leg lock. The heist used 19 commands, all nine cadets' abilities, two coordinated releases, three patrol observations and a concealed exchange. Two detections were recoverable. The hearing awarded 60 points and put Second Squad first.
 

@@ -8,7 +8,7 @@ import { Navigator } from '../src/heist/navigation';
 import { pageFor } from '../src/heist/pages';
 import { byDoor, chamber, spot } from '../src/heist/plan';
 import { angle, distance, heading, limit } from '../src/heist/space';
-import { mate, ready, team } from '../src/heist/squad';
+import { mate, ready, team, waiting } from '../src/heist/squad';
 import type { Operation } from '../src/heist/state';
 
 export type Pilot = {
@@ -23,6 +23,8 @@ export interface Journey {
   recon?: boolean | 'private'; // Cross the gallery, or take the private rooms on the top floor.
   lamps?: boolean;
   watchValve?: boolean;
+  observeCrossing?: number;
+  observeGallery?: number;
   readingWpm?: number;
   diversion?: boolean;
   exit?: 'centre' | 'same' | 'east' | 'west';
@@ -129,7 +131,7 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     yield* members();
     yield choose('select/' + name);
     if (recon) yield delay(0.8);
-    if (name === 'Imogen' && !ready(mate(get(), 'Imogen'))) {
+    if (!ready(mate(get(), name))) {
       yield choose('resume');
       return;
     }
@@ -140,6 +142,7 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
   }
   function* together(...names: string[]) {
     for (const name of names) yield* order(name, true);
+    if (!waiting(get()).length) return;
     yield* members();
     yield choose('release', 'concert-' + names.join('-'));
   }
@@ -532,6 +535,7 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
         yield delay(0.62, freeze ? 'ice' : 'steam');
       }
     }
+    if (options.observeCrossing) yield delay(options.observeCrossing);
     yield* door('east');
     if (recon) {
       yield* go(44, -30);
@@ -565,6 +569,7 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     yield choose('regroup');
     yield* go(4.25, 20);
     yield* go(0, -12);
+    if (options.observeCrossing) yield delay(options.observeCrossing);
     if (expert) {
       yield* go(0, -29.9);
       yield* look(0, -38, 0.12);
@@ -612,6 +617,7 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
   if (recon) yield* compareReports();
   if (objective === 'map') yield* roll();
   yield key('light');
+  if (options.observeGallery) yield delay(options.observeGallery);
   if (escape === 'west') {
     yield* door('private', 1, true);
     yield* door('lobby', 1, true);
