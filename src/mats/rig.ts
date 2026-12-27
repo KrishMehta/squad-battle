@@ -1,7 +1,7 @@
 import { Bone, Euler, Matrix4, Quaternion, SkinnedMesh, Vector3 } from 'three';
 
 import type { Rider } from '../rider';
-import { clamp } from './match';
+import { clamp, damp } from './match';
 
 export const v = (x = 0, y = 0, z = 0) => new Vector3(x, y, z);
 export const angles = (x: number, y = 0, z = 0) => new Quaternion().setFromEuler(new Euler(x, y, z, 'YXZ'));
@@ -13,9 +13,33 @@ class Joint {
   readonly p = v();
   readonly q = new Quaternion();
   readonly bind: Vector3;
+  private readonly previous = v();
+  private readonly turn = new Quaternion();
+  private steady = false;
 
   constructor(readonly bone: Bone, readonly parent?: Joint) {
     this.bind = bone.position.clone();
+  }
+
+  // An interrupted strike can change the target pose in one physics tick.
+  // Limit the actual joint speed through the change. Keep the chain's
+  // local bone lengths and reconstruct the eye and contacts parent first.
+  settle(dt: number) {
+    const { position, quaternion } = this.bone;
+    if (this.steady && dt > 0) {
+      if (!this.parent && this.previous.distanceTo(position) > dt * 1.74) {
+        position.sub(this.previous).setLength(dt * 1.74).add(this.previous);
+      }
+      const speed = /^(Head|Neck)$/.test(this.bone.name) ? 5.3 :
+        /^(Spine|Chest|Pelvis)$/.test(this.bone.name) ? 7.85 : 31;
+      quaternion.copy(this.turn.rotateTowards(quaternion, speed * dt));
+    }
+    this.previous.copy(position);
+    this.turn.copy(quaternion);
+    this.steady = true;
+    this.origin(position);
+    this.q.copy(quaternion);
+    if (this.parent) this.q.premultiply(this.parent.q);
   }
 
   origin(position = this.bind) {
@@ -57,6 +81,7 @@ function hinge(start: Joint, middle: Joint, end: Joint, target: Vector3, pole: V
 export class Rig {
   readonly joints: Record<string, Joint> = {};
   private readonly eyes: Vector3;
+  private recoil = 0;
 
   constructor(readonly rider: Rider) {
     const mesh = rider.group.getObjectByName('Eyes') as SkinnedMesh;
@@ -69,6 +94,15 @@ export class Rig {
       return this.joints[bone.name] ??= new Joint(bone, parent);
     };
     for (const bone of mesh.skeleton.bones) register(bone);
+  }
+
+  absorb(value: number, dt: number) {
+    this.recoil = dt > 0 ? damp(this.recoil, value, 19, dt) : value;
+    return this.recoil;
+  }
+
+  settle(dt: number) {
+    for (const joint of Object.values(this.joints)) joint.settle(dt);
   }
 
   eye(out: Vector3) {

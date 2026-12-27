@@ -76,7 +76,7 @@ export async function createMats(engine: Engine, setup: Setup): Promise<Activity
       const { width, height } = renderer.domElement;
       gym.update(s.elapsed);
       lights.update(s.elapsed);
-      animate(s, rigs, dt);
+      animate(s, rigs, dt, prefs.first ? lens.lookDown : 0);
       for (const actor of active) actor.shadow();
       lens.frame(s, rigs, dt, prefs, width / Math.max(1, height));
       crowd.update(s, dt, prefs.quality, lens.camera);

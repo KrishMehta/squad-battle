@@ -23,6 +23,8 @@ export class MatCamera {
   private lift = 0;
   private previous = -1;
 
+  get lookDown() { return smooth((-this.pitch - 0.45) / 0.82); }
+
   step(dt: number, input: Input, prefs: Preferences) {
     if (input.lookX || input.lookY) {
       this.still = 0;
@@ -48,7 +50,7 @@ export class MatCamera {
     const heading = face(p, a);
     const motion = prefs.reduced ? 0 : 1;
     const shake = p.impact * motion * prefs.shake;
-    const compact = clamp(1.53 / aspect, 1, 1.39);
+    const compact = clamp(1.53 / aspect, 1, 1.46);
     const near = 1 - smooth((gap - 0.68) / 1.76);
     const celebrating = s.phase === 'award' ? smooth(s.age / 1.23) : 0;
     const bob = Math.sin(p.gait * Math.PI * 2) * Math.min(1, Math.hypot(p.vx, p.vz)) * prefs.bob * motion;
@@ -60,11 +62,14 @@ export class MatCamera {
     rigs[1].eye(rival);
     const away = Math.hypot(eye.x - rival.x, eye.z - rival.z);
     const eyeYaw = Math.atan2(rival.x - eye.x, eye.z - rival.z);
-    const glance = heading + clamp(wrap(eyeYaw - heading), -0.26, 0.26) * 0.62;
+    const narrow = clamp((1.26 - aspect) / 0.69);
+    const glance = heading + clamp(wrap(eyeYaw - heading), -0.47, 0.47) * (0.73 + 0.27 * narrow);
     const baseline = Math.atan2(rival.y - eye.y - 0.363 + 0.208 * near, Math.max(0.59, away));
     const resting = clamp(baseline, -0.354, 0.19) - 0.083 - 0.02 * tie;
     const tilt = mix(resting, s.hold.attacker === 0 ? -0.67 : 0.39, down);
-    this.look = snap ? glance : this.look + wrap(glance - this.look) * (1 - Math.exp(-dt * 19));
+    const turn = wrap(glance - this.look) * (1 - Math.exp(-dt * (19 + narrow * 17)));
+    const cap = dt * (prefs.reduced ? 3.55 : 4.41 + 1.08 * narrow);
+    this.look = snap ? glance : this.look + clamp(turn, -cap, cap);
     this.dip = snap ? tilt : damp(this.dip, tilt, 12.5, dt);
 
     // A close grapple is seen more from the side. The camera rises over
@@ -73,7 +78,7 @@ export class MatCamera {
     const side = prefs.shoulder * (0.793 + near * 0.17 + 0.22 * tie + 0.24 * down + 0.842 * celebrating);
     this.angle = snap ? side : damp(this.angle, side, 8.1, dt);
     const horizontal = this.heading - this.angle + this.azimuth;
-    const distance = Math.max(2.12 + 0.34 * gap, (2.51 + gap * 0.36 - down * 0.41) * prefs.distance * compact) - 0.531 * celebrating;
+    const distance = Math.max(2.33 + 0.41 * gap, (2.57 + gap * 0.38 - down * 0.41) * prefs.distance * compact) - 0.531 * celebrating;
     this.length = snap ? distance : damp(this.length, distance, 8.5, dt);
     const lift = clamp(0.227 + 0.19 * tie + 0.24 * down - 0.11 * celebrating - this.pitch, -0.106, 1.18);
     this.lift = snap ? lift : damp(this.lift, lift, 9.5, dt);

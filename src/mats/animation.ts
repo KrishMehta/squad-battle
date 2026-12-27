@@ -36,7 +36,7 @@ function motion(s: Match, side: Side) {
   const hitWeight = hit ? extension : 0;
   const load = hit ? smooth(t / 0.39) * (1 - smooth((t - 0.4) / 0.38)) : 0;
   const evade = f.move === 'evade' ? sin(Math.PI * f.age / f.duration) : 0;
-  const seize = f.move === 'grapple' ? extension : 0;
+  const seize = f.move === 'grapple' ? extension : s.phase === 'tie' && attack ? 1 - tie : 0;
   const impact = f.impact * (1 - clinch);
   const tired = clamp((55 - f.stamina) / 55);
   const yaw = f.yaw + (hit ? wrap(f.aim - f.yaw) * hitWeight * 0.8 : 0);
@@ -90,7 +90,7 @@ function step(m: Motion, side: number) {
   return { ankle, pole, q, toe };
 }
 
-function body(rig: Rig, m: Motion, dt: number) {
+function body(rig: Rig, m: Motion, dt: number, lookDown: number) {
   const { f, yaw, knee, tie, down, turn, strain, attack, move, slack, hitWeight, load, heavy, evade, seize,
     impact, time, tired, breath, win, loss } = m;
   const b = rig.joints;
@@ -122,14 +122,15 @@ function body(rig: Rig, m: Motion, dt: number) {
   const tilt = -0.129 * (1 - slack) - (0.18 * f.guard + 0.19 * hitWeight + 0.34 * seize +
     0.14 * evade + 0.081 * tired) * (1 - 0.69 * m.close) + 0.074 * load + 0.148 * impact - 0.16 * knee + breath;
   const lean = -0.16 * slip + 0.072 * f.stagger * impact - 0.12 * turn * tie;
-  const upper = mix(mix(tilt, -0.162 - 0.029 * strain, tie), attack ? -0.561 + 0.156 * strain : 1.42, down);
+  const bow = lookDown * (1 - m.close) * (1 - m.clinch) * (1 - hitWeight);
+  const upper = mix(mix(tilt, -0.162 - 0.029 * strain, tie), attack ? -0.561 + 0.156 * strain : 1.42, down) - 0.204 * bow;
   const chestYaw = (-0.296 + twist) * (1 - m.clinch) + turn * (0.081 * tie - 0.196 * down);
   b.Pelvis.absolute(hip, pelvis);
   b.Spine.absolute(angles(0.63 * upper, mix(rotate, chestYaw, 0.51), lean * 0.56));
   b.Chest.absolute(angles(upper, chestYaw, lean));
   const nod = -0.104 + 0.34 * impact - 0.097 * f.guard - 0.116 * evade - 0.18 * knee -
     0.27 * loss + 0.166 * win - 0.21 * seize + 0.027 * sin(time * 2.9);
-  const pitch = mix(nod, attack ? -0.628 : 0.358, down);
+  const pitch = mix(nod, attack ? -0.628 : 0.358, down) - 0.39 * bow;
   const look = 0.041 * cos(time * 1.34) + hitWeight * f.hand * 0.062 + 0.117 * f.stagger * impact;
   const roll = -0.12 * slip + 0.118 * f.stagger * impact + 0.121 * turn * tie;
   b.Neck.absolute(angles(mix(upper, pitch, 0.6), look, roll * 0.64));
@@ -233,11 +234,13 @@ function hand(rig: Rig, opponent: Rig, m: Motion, side: number) {
   rig.hand(side, palm, fingers, pressure, curl, pole);
 }
 
-export function animate(s: Match, rigs: [Rig, Rig], dt: number) {
+export function animate(s: Match, rigs: [Rig, Rig], dt: number, lookDown = 0) {
   const frames = [motion(s, 0), motion(s, 1)];
-  body(rigs[0], frames[0], dt);
-  body(rigs[1], frames[1], dt);
+  for (const m of frames) m.impact = rigs[m.side].absorb(m.impact, dt);
+  body(rigs[0], frames[0], dt, lookDown);
+  body(rigs[1], frames[1], dt, 0);
   for (const m of frames) {
     for (const side of sides) hand(rigs[m.side], rigs[other(m.side)], m, side);
   }
+  for (const rig of rigs) rig.settle(dt);
 }
