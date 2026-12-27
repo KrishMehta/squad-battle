@@ -119,10 +119,11 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     if (Math.abs(state().open) < 0.6) {
       require(target(get())?.door === id, 'Missed ' + id);
       if (o.lock === 'ward' && !state().released && chamber(player().x, player().z)?.id !== 'office') {
-        if (route === 'west' && id === 'private') {
+        if (id === 'private' || id === 'office') {
           yield* members();
           yield choose('regroup');
-          yield* together('Nadine');
+          if (id === 'office') yield* together('Nadine', 'Ridoc');
+          else yield* together('Nadine');
           for (let i = 0; i < 80 && !get().slack[id]; i++) yield delay(0.12);
           require(get().slack[id], 'Nadine missed the ' + id + ' ward');
         }
@@ -142,7 +143,7 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
         }
         require(state().released, 'Ward resisted at ' + id);
       }
-      if (o.alarm && !fast) {
+      if (o.alarm && !state().muted && !fast) {
         yield key('peek');
         yield delay(0.62, 'peek-' + id);
       }
@@ -175,11 +176,16 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
   yield delay(study ? 25 : 1.5, 'table');
   yield key('use');
   if (route === 'east') { yield choose('entry'); yield choose('entry'); }
-  if (route === 'centre') yield choose('entry');
+  if (route === 'centre') { yield choose('entry'); yield choose('backup'); }
   const escape = options.exit === 'same' ? route : options.exit;
   if (escape === 'east') yield choose('exit');
   if (escape === 'west') { yield choose('exit'); yield choose('exit'); }
   yield choose('roster');
+  if (route === 'centre') {
+    yield choose('role/Ridoc');
+    yield choose('role/Ridoc');
+    yield choose('role/Heaton');
+  }
   yield delay(study ? 8 : 0.41, 'roster');
   yield choose('back');
   yield choose('map');
@@ -241,13 +247,16 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
   } else {
     yield* go(3, 96);
     yield* go(0, 49);
+    yield* members();
+    yield choose('regroup');
     yield* go(4.25, 20);
     yield* go(0, -12);
     yield* go(0, -42.45);
     yield* look(0, -44, -0.17);
-    yield* order('Sawyer');
-    yield delay(4.6);
+    yield* together('Sawyer', 'Liam');
+    for (let i = 0; i < 50 && !get().leaves.guard.released; i++) yield delay(0.12);
     yield* door('guard');
+    yield* read('shift');
     yield* go(0, -96.4);
     yield* door('office');
   }
@@ -324,8 +333,17 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     yield* door('east', -1, true);
     yield* door('armoury', -1, true);
   } else {
+    yield* look(0, -106, -0.15);
+    yield* together('Rhiannon', 'Emery');
+    yield* go(1, -112, true);
+    yield* look(0, -106);
+    yield* order('Imogen');
     yield* door('office', -1, true);
-    yield* go(0, -70, true);
+    // Rally on the stair before the sprint through the officers’ gate.
+    yield* go(0, -78, true);
+    yield* look(-4, -68, -0.1);
+    yield* order('Heaton');
+    for (let i = 0; i < 32 && !get().actions.includes('Heaton'); i++) yield delay(0.12);
     yield* door('guard', -1, true);
     yield* go(0, -5, true);
     yield* go(4.46, 18, true);

@@ -4,6 +4,7 @@ import test from 'node:test';
 import { journey } from '../scripts/heist-journey';
 import type { Journey } from '../scripts/heist-player';
 import type { Setup } from '../src/contracts';
+import { team } from '../src/heist/squad';
 
 const story: Setup = { mode: 'story', difficulty: 'standard', seed: 8, rider: 0 };
 const east: Journey = { route: 'east', style: 'quiet', exit: 'same' };
@@ -48,6 +49,22 @@ test('Retrieve the warden’s notes and let Nadine unweave two rings at the priv
   assert.equal(s.wards.private.errors, 0);
   assert.deepEqual(s.wards.private.ticks, s.wards.private.targets);
   assert.ok(s.opened.includes('spiral') && s.opened.includes('lobby'));
+});
+
+test('Use all nine signets to break through the central gates and escape a pursuit', () => {
+  const { s } = journey(story, { route: 'centre', exit: 'same', style: 'quiet' });
+  assert.equal(s.won, true);
+  assert.equal(s.verdict, 60);
+  assert.equal(s.crossed, 'Grand staircase');
+  assert.equal(s.routeBack, s.crossed);
+  assert.equal(s.plan.backup, 'Scatter');
+  assert.ok(s.detections > 0 && s.graceUsed);
+  assert.deepEqual(new Set(s.actions), new Set(team));
+  assert.ok(s.coordinated >= 3);
+  assert.ok(s.leaves.guard.muted && !s.leaves.guard.alarmed);
+  assert.ok(s.leaves.office.muted && !s.leaves.office.alarmed);
+  assert.equal(s.wards.office.help, 1);
+  assert.ok(s.read.includes('shift') && s.prizes.includes('garrison'));
 });
 
 test('Cross the office and bring the chart out through a different wing', () => {
