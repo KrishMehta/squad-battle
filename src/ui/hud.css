@@ -133,6 +133,7 @@ kbd {
   grid-template-columns: repeat(2, var(--diameter));
   --diameter: var(--aux-size);
 }
+#touch:not([data-intro]) .skip { display: none; }
 #touch .skip { right: var(--right); bottom: calc(var(--lift) + 2 * (var(--diameter) + var(--gap))); }
 [data-input="touch"] #hud { font-size: clamp(14px, 1.93vw, 24px); }
 [data-input="touch"] .meters {

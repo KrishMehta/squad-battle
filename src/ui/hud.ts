@@ -42,8 +42,11 @@ export class Overlay {
     this.touch.hidden = !active;
     const menu = !!panel;
     const inspect = panel === 'inspect';
-    const stamp = [leg, active, menu, inspect, intro].join('/');
-    if (!active || stamp === this.layout) return;
+    if (!active) return;
+    // Keep pointer capture on the stick and action buttons when Skip disappears.
+    this.touch.toggleAttribute('data-intro', intro);
+    const stamp = [leg, menu, inspect].join('/');
+    if (stamp === this.layout) return;
     this.layout = stamp;
     const key = (name: string) => hold(name, buttonName(name, leg, 'touch'));
     const cast = leg === 'heist' ? '<div class="actions auxiliary">' + ['left', 'right', 'throw', 'signal'].map(key).join('') + '</div>' : '';
@@ -54,7 +57,7 @@ export class Overlay {
         (leg === 'heist' ? hold('plan', 'Plan', icons.map) : '')) +
       '</div>' + (menu ? '' : '<div class="stick" data-hold="stick"><i></i></div>' + cast +
         '<div class="actions primary">' + touchActions[leg].map(key).join('') + '</div>' +
-        (intro ? hold('skip', 'Skip', '', 'skip') : ''));
+        (leg === 'heist' ? '' : hold('skip', 'Skip', '', 'skip')));
   }
 
   // Keep the direction indicator clear of the actual text and controls.

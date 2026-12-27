@@ -50,7 +50,7 @@ export async function touchPoint(page, name) {
   });
 }
 
-export async function checkTouch(page, cdp, action) {
+export async function checkTouch(page, cdp, action, skip = false) {
   const stick = await touchPoint(page, 'stick');
   const button = await touchPoint(page, action);
   const { width, height } = page.viewportSize();
@@ -59,6 +59,10 @@ export async function checkTouch(page, cdp, action) {
     { x: button.x, y: button.y, id: 2 },
     { x: width * 0.53, y: height * 0.53, id: 3 }
   ];
+  if (skip) {
+    const { x, y } = await touchPoint(page, 'skip');
+    points.push({ x, y, id: 4 });
+  }
   const dispatch = type => cdp.send('Input.dispatchTouchEvent', {
     type, touchPoints: type === 'touchEnd' ? [] : points
   });
@@ -70,7 +74,8 @@ export async function checkTouch(page, cdp, action) {
     points[2].y -= 13;
     await dispatch('touchMove');
     await frames(page, 4);
-    assert.equal(await page.locator('#touch [data-held]').count(), 2, 'Stick and ' + action + ' must hold together');
+    if (skip) await page.locator('#touch [data-hold="skip"]').waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('#touch [data-held]:visible').count(), 2, 'Stick and ' + action + ' must hold together');
     const offset = await page.evaluate(() => document.documentElement.style.getPropertyValue('--stick'));
     assert.ok(offset && offset !== '0px,0px', 'Touch movement did not move the stick');
   } catch (err) {

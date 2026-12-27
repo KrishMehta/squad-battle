@@ -187,7 +187,12 @@ async function run(touch) {
 
   async function mobileActions(leg) {
     const action = { race: 'brace', mats: 'guard', heist: 'run' }[leg];
-    if (leg !== 'heist' && await page.locator('#touch [data-hold="skip"]').isVisible()) await hold('skip');
+    if (leg !== 'heist' && await page.locator('#touch [data-hold="skip"]').isVisible()) {
+      const release = await checkTouch(page, cdp, action, true);
+      try {
+        await verify('Held through the opening', s => s.x > 0.4 && s.held.includes(action));
+      } finally { await release(); }
+    }
     if (leg === 'heist') {
       await hold('use');
       await wait('#dialog.pg-plan');
