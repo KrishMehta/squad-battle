@@ -107,7 +107,7 @@ export function placeProp(art: Atelier, root: T.Group, b: Batch, prop: Prop) {
         }
         penStand(f, 1.85, h, 0);
       } else {
-        if (d >= 1.5) papers(f, root, art, -w * 0.37, h, -0.21, rich ? 6 : 2);
+        if (d >= 1.5 && hall.id !== 'watch') papers(f, root, art, -w * 0.37, h, -0.21, rich ? 6 : 2);
         if (rich || kind === 'desk') {
           penStand(f, 0.73, h, -d * 0.26);
           candle(art, root, f, w * 0.39, h, -d * 0.32, 0.31);

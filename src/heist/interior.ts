@@ -11,6 +11,7 @@ import { assemblyHall } from './halls';
 import { placeProp } from './joinery';
 import { lamps, type Lamp } from './lights';
 import { drape, lintel, shell, wall } from './masonry';
+import { watchMess } from './mess';
 import { ceiling, chamber, chambers, doors, openings, props, rooms, rugs, walls, type Chamber, type Opening } from './plan';
 import { limit, type Leaves } from './space';
 import { studyWall } from './study-wall';
@@ -257,6 +258,7 @@ export class Interior {
       }
     }
     if (r.id === 'court') court(art, objects, b);
+    if (r.id === 'watch') watchMess(art, objects);
     b.bake(art.kit, objects);
     for (const [i, l] of lamps.entries()) {
       if (l.room !== r.id || !['hall', 'orb'].includes(l.kind)) continue;
