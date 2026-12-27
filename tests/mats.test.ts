@@ -5,6 +5,7 @@ import { idleInput, type Input, type Setup } from '../src/contracts';
 import { advanceMatch } from '../src/mats/combat';
 import { edge, gymObstacles } from '../src/mats/floor';
 import { startHold } from '../src/mats/grip';
+import { matHud, matResult } from '../src/mats/hud';
 import { bouts, face, match, radius, riderFor, startMatch, type Match } from '../src/mats/match';
 
 const dt = 1 / 120;
@@ -39,6 +40,7 @@ test('The four riders enter in order, with Liam deciding against Second Wing', (
   assert.equal(bouts[s.bout].wing, 'Second Wing');
   assert.equal(s.results.length, 4);
   assert.equal(s.results[3].winner, 1);
+  assert.equal(matResult(s).rank, 7);
   assert.equal(s.phase, 'done');
   for (let i = 0; i <= 10; i++) {
     const practice = match({ ...options, mode: 'practice', rider: i });
@@ -207,8 +209,31 @@ test('A full keyboard replay can win each challenge and finish with Liam’s leg
   assert.equal(s.phase, 'done');
   assert.deepEqual(s.results.map(r => r.winner), [0, 0, 0, 0]);
   assert.equal(s.results[3].finish, 'Leg lock');
+  assert.equal(matResult(s).rank, 3);
   assert.ok(s.record.counters > 0 && s.record.throws > 0 && s.record.pins > 0);
   for (const phase of ['entry', 'fight', 'tie', 'throw', 'pin', 'rise', 'award']) assert.ok(phases.has(phase));
   const elapsed = s.results.reduce((t, r) => t + r.seconds, 0);
   assert.ok(Math.abs(elapsed - s.active) < 1e-6);
+});
+
+test('The clinch explains which way to drive and announces the last challenge after the score', () => {
+  const s = opening();
+  s.bout = 3;
+  const settings = { tutorials: true, immersive: false };
+  startHold(s, s.players[0], quiet);
+  s.hold.turn = 1;
+  assert.match(matHud(s, settings).prompt!, /forward right/);
+  s.hold.attacker = 1;
+  assert.match(matHud(s, settings).prompt!, /back left/);
+  s.phase = 'pin';
+  assert.match(matHud(s, settings).prompt!, /guard/);
+  const hint = matHud(s, settings);
+  assert.equal(hint.meters?.[2].value, 1 - s.hold.leverage);
+  s.phase = 'award';
+  s.finish = 'Leg lock';
+  s.leader = 0;
+  assert.equal(matHud(s, settings).stat, '3rd / 24');
+  assert.equal(matHud(s, settings).speech, undefined);
+  s.age = 1.4;
+  assert.equal(matHud(s, settings).speaker, 'Commandant Panchek');
 });

@@ -3,13 +3,13 @@ import type { Input, Setup } from '../contracts';
 
 export const bouts = [
   { rider: 1, base: 6, wing: 'First Wing', style: 'Pressure', falls: 4, time: 140,
-    title: 'Hold the circle', advice: 'She drives straight in. Circle away from the chalk, then hit as she turns.' },
+    title: 'Hold the circle', advice: 'Circle away from the chalk. Strike as she turns.' },
   { rider: 2, base: 7, wing: 'Third Wing', style: 'Counter', falls: 4, time: 160,
-    title: 'Catch the counter', advice: 'He gives ground, then strikes. Draw him out and slip past his lead hand.' },
+    title: 'Catch the counter', advice: 'Let him miss. He’s slow getting that arm back.' },
   { rider: 3, base: 5, wing: 'First Wing', style: 'Grappling', falls: 4, time: 175,
-    title: 'Break the grip', advice: 'Keep his hands off your belt. Sprawl backwards or move outside his reach.' },
+    title: 'Break the grip', advice: 'Keep his hands off your belt. Step back and brace.' },
   { rider: 10, base: 9, wing: 'Second Wing', style: 'All round', falls: 4, time: 210,
-    title: 'The deciding challenge', advice: 'Seventh of twenty-four. Take his legs, Liam. A win here puts us third.' }
+    title: 'The deciding challenge', advice: 'Seventh of twenty-four. Win this and we’re third.' }
 ] as const;
 
 export type Stage = 'entry' | 'fight' | 'tie' | 'throw' | 'pin' | 'rise' | 'award' | 'done';
