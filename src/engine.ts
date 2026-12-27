@@ -1,6 +1,7 @@
 import { Scene } from 'three';
 
 import { trackArt } from './art';
+import { Cadence } from './cadence';
 import type { Engine, Preferences } from './contracts';
 import { setRiderTextureQuality } from './rider';
 import { Air } from './scene/air';
@@ -63,7 +64,7 @@ export class Resolution {
   private count = 0;
   private last = -1;
 
-  constructor(private readonly engine: Engine) {}
+  constructor(private readonly engine: Engine, readonly cadence = new Cadence()) {}
 
   configure(quality: number, scale = 1) {
     const { stage, prefs } = this.engine;
@@ -83,11 +84,12 @@ export class Resolution {
 
   frame(dt: number) {
     if (dt > 0.3 || dt < 0.003) return;
+    const target = this.cadence.frame(dt);
     this.count++;
     this.seconds += dt;
     if (this.seconds < 2.4) return;
     const touch = this.engine.prefs.device === 'touch';
-    const ratio = (touch ? 30 : 60) * this.seconds / this.count;
+    const ratio = (touch ? 30 : target) * this.seconds / this.count;
     this.count = this.seconds = 0;
     if (performance.now() - this.last < 3000) return;
     const q = this.engine.prefs.quality;

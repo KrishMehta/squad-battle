@@ -5,6 +5,7 @@ import '@fontsource-variable/crimson-pro/wght-italic.css';
 import { Archive, type Options } from './archive';
 import { Sound } from './audio';
 import { advance, complete, continuous, events, newRun, restart, type Run } from './campaign';
+import { Cadence } from './cadence';
 import { Cinema, type Exhibit } from './cinema';
 import type { Activity, Engine, Input, Leg, Mode, Preferences, Setup } from './contracts';
 import { Controls, type Hooks } from './controls';
@@ -123,12 +124,14 @@ class Competition {
   async init() {
     try {
       this.loadingPage('Squad Battle', 'Basgiath War College');
+      const cadence = new Cadence();
+      cadence.probe();
       await Promise.all([document.fonts.load('600 24px "Cinzel Variable"'), document.fonts.load('400 22px "Crimson Pro Variable"')]);
       this.engine = await createEngine(world, this.prefs, this.progress);
       this.engine.cue = this.sound.cue;
       this.engine.checkpoint = () => { this.checkpoint = true; };
       this.cinema = new Cinema(this.engine);
-      this.resolution = new Resolution(this.engine);
+      this.resolution = new Resolution(this.engine, cadence);
       await this.cinema.title();
       this.cinema.render(1 / 60);
       this.progress(1);
