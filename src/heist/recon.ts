@@ -179,6 +179,8 @@ export function research(s: Operation, key: string, field: Field) {
     q.documents = [];
     q.comment = '';
     ask(s, 'compare', 'evidence');
+  } else if (key === 'sources' && (s.page === 'compare' || s.page === 'deduce')) {
+    s.text = !s.text;
   } else if (s.page === 'compare') {
     q.comment = '';
     if (action === 'source' && s.read.includes(v) && dossier[v]) {
@@ -190,8 +192,11 @@ export function research(s: Operation, key: string, field: Field) {
       field.cue('paper');
     }
     if (key === 'connect' && q.documents.length === 2) {
-      if (linked(s, q.finding)) ask(s, 'deduce', 'compare');
-      else {
+      if (linked(s, q.finding)) {
+        const reading = s.text;
+        ask(s, 'deduce', 'compare');
+        s.text = reading;
+      } else {
         q.comment = 'These accounts don’t establish the link. Select another pair or keep looking.';
         field.cue('back');
       }

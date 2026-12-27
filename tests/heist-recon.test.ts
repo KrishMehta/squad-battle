@@ -83,6 +83,26 @@ test('Following a lead is reversible and does not take any object or overwrite t
   assert.equal(objective(m.s)[1], dossier.official);
 });
 
+test('Reading a pair of reports preserves both sources and follows the accessible text preference', () => {
+  const m = underway(), s = m.s;
+  s.read.push('bulletin', 'field');
+  ask(s, 'evidence');
+  press(m, 'finding/0');
+  press(m, 'source/bulletin');
+  press(m, 'source/field');
+  assert.equal(pageFor(s)?.sources, undefined);
+  assert.deepEqual(pageFor(s, true, true)?.sources, ['bulletin', 'field']);
+  press(m, 'sources');
+  assert.deepEqual(pageFor(s)?.sources, ['bulletin', 'field']);
+  press(m, 'connect');
+  assert.equal(s.page, 'deduce');
+  assert.deepEqual(pageFor(s)?.sources, ['bulletin', 'field']);
+  press(m, 'sources');
+  assert.equal(pageFor(s)?.sources, undefined);
+  press(m, 'conclude/1');
+  assert.deepEqual(s.recon.proven, [0]);
+});
+
 test('Sketching a circuit needs a steady sightline from the player, not the camera', () => {
   const m = underway();
   m.s.player = entrant(-44, -33);

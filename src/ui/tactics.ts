@@ -1,5 +1,5 @@
 import type { Heist } from '../heist';
-import { posts } from '../heist/intelligence';
+import { dossier, posts } from '../heist/intelligence';
 import { matched, ward } from '../heist/locks';
 import { pageFor, type Prompt } from '../heist/pages';
 import { chamber, spot } from '../heist/plan';
@@ -72,6 +72,14 @@ function markup(page: Prompt, prefs: Preferences) {
     '<div class="choices scroll">' + choices + '</div>' +
     (page.hint ? '<footer>' + kbd(page.hint, 'heist', prefs.device) + '</footer>' : '') + '</div>';
   if (!page.art) return prompt;
+  if (page.sources) {
+    const text = page.sources.map(id => {
+      const f = dossier[id];
+      return '<h3>' + escape(f.name) + '</h3><p>' + escape(f.text) + '</p>';
+    }).join('');
+    return '<div class="illustration"><div class="source-text scroll" tabindex="0">' +
+      (text || '<p>Select a report to read it here.</p>') + '</div></div>' + prompt;
+  }
   const [w, h] = page.art === 'ward' ? [720, 720] : page.art === 'floor' ? [1400, 920] : [2048, 1280];
   const label = page.art === 'floor' ? 'Point to an open area to direct a squad member' :
     page.art === 'ward' ? 'Turn each ring until the marks align' :
@@ -182,7 +190,7 @@ export class TacticalUI {
         this.root.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true });
       }
     }
-    if (page.art && !physical && (this.redraw < 0 || page.art === 'floor' && s.elapsed - this.redraw > 0.21)) {
+    if (page.art && !page.sources && !physical && (this.redraw < 0 || page.art === 'floor' && s.elapsed - this.redraw > 0.21)) {
       this.redraw = s.elapsed;
       const ctx = el<HTMLCanvasElement>('vellum').getContext('2d')!;
       if (page.art === 'ward') rings(ctx, s);

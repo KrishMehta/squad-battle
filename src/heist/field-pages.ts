@@ -5,8 +5,10 @@ import { nearbyHeaton } from './recon';
 import { intel, mate, team } from './squad';
 import type { Operation } from './state';
 
-export function fieldPrompt(s: Operation): Prompt | undefined {
+export function fieldPrompt(s: Operation, read = false): Prompt | undefined {
   const q = s.recon;
+  const sources = s.text !== read ? q.documents : undefined;
+  const toggle = action('sources', sources ? 'Show papers' : 'Read sources');
   switch (s.page) {
     case 'leads': {
       const clue = nextClue(s);
@@ -79,8 +81,8 @@ export function fieldPrompt(s: Operation): Prompt | undefined {
       const papers = s.read.filter(id => dossier[id].kind === 'paper');
       return {
         tag: 'Violet’s notes  /  Sources', heading: item.title,
-        body: item.prompt, art: 'pair',
-        choices: [action('connect', 'Compare the pair', q.documents.length + ' / 2', true, q.documents.length !== 2),
+        body: item.prompt, art: 'pair', sources,
+        choices: [action('connect', 'Compare the pair', q.documents.length + ' / 2', true, q.documents.length !== 2), toggle,
           ...papers.map(id => action('source/' + id, dossier[id].name, q.documents.includes(id) ?
             'Source ' + (q.documents.indexOf(id) + 1) : undefined, q.documents.includes(id))),
           back], hint: q.comment || (papers.length >= 2 ? 'Select a third paper to replace the oldest one.' : 'Look for more written accounts.')
@@ -90,7 +92,7 @@ export function fieldPrompt(s: Operation): Prompt | undefined {
       const item = questions[q.finding];
       return {
         tag: 'Violet’s notes  /  Conclusion', heading: item.title, art: 'pair',
-        body: item.question, choices: [...item.choices.map((v, i) => action('conclude/' + i, v)), back],
+        body: item.question, sources, choices: [toggle, ...item.choices.map((v, i) => action('conclude/' + i, v)), back],
         hint: 'A correct reading gives ' + item.witness + ' the evidence to back you up.'
       };
     }
