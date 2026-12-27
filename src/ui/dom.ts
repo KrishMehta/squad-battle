@@ -20,8 +20,12 @@ export const icons = {
   mark: crest()
 };
 export const rule = '<i class="rule"><i></i></i>';
-export const kbd = (text: string, leg: Leg, device: Device) => escape(text).replace(/\{([a-z]+)\}/gi,
-  (_, name) => '<kbd>' + escape(buttonName(name, leg, device)) + '</kbd>');
+export const kbd = (text: string, leg: Leg, device: Device) => escape(text).replace(/\{([a-z]+)\}(\s+[a-z]+)?/gi,
+  (_, name, rest = '') => {
+    const label = buttonName(name, leg, device);
+    const repeated = device === 'touch' && rest.trim().toLowerCase() === label.toLowerCase();
+    return '<kbd>' + escape(label) + '</kbd>' + (repeated ? '' : rest);
+  });
 export const button = (key: string, name: string, detail = '', cl = '', disabled = false) =>
   '<button data-key="' + escape(key) + '" class="' + cl + '"' + (disabled ? ' disabled' : '') + '><span>' +
   escape(name) + '</span>' + (detail ? '<small>' + escape(detail) + '</small>' : '') + '</button>';

@@ -106,6 +106,7 @@ export class Controls {
     window.addEventListener('wheel', e => {
       if (hooks.mode() === 'gallery') { e.preventDefault(); hooks.inspect(0, 0, Math.sign(e.deltaY) * 0.14); }
     }, { passive: false });
+    document.addEventListener('pointerlockerror', () => { this.locking = false; });
     document.addEventListener('pointerlockchange', () => {
       if (document.pointerLockElement) this.locking = false;
       else if (!this.unlocked && this.hooks.mode() === 'game') this.hooks.act('pause');
@@ -227,7 +228,9 @@ export class Controls {
     if (layer === 'gallery' && this.drag.id >= 0 && this.drag.id !== e.pointerId) {
       Object.assign(this.zoom, { id: e.pointerId, x: e.clientX, y: e.clientY });
     } else Object.assign(this.drag, { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false });
-    if (!document.pointerLockElement) this.canvas.setPointerCapture(e.pointerId);
+    // Chrome enters the lock before updating pointerLockElement. A second
+    // capture during that interval fails even if pointerLockElement is null.
+    if (!this.locking && !document.pointerLockElement) this.canvas.setPointerCapture(e.pointerId);
   };
 
   private move = (e: PointerEvent) => {
