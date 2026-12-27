@@ -117,3 +117,53 @@ export function actionChecks(state, s, room, props) {
     speaking: !!s.line.spoken && s.line.age < s.line.hold,
     rolling: s.folding > 0, pitch: s.page === 'offer', case: s.page === 'case' };
 }
+
+// Use the campaign's action triggers on the real browser clock. Each change
+// contributes up to 15 intervals after the first draw with the new camera.
+export function measureSwaps(game, chamber, props) {
+  const s = game.heist?.mission.s;
+  const actions = new Set(), intervals = [];
+  let next = 7 * 120, count = 0, remaining = 0, changed = false, lean = -1;
+  function swap(ticks, action) {
+    const state = JSON.stringify(game.activity.save());
+    const first = game.prefs.first;
+    for (const type of ['keydown', 'keyup']) document.dispatchEvent(new KeyboardEvent(type, { code: 'KeyV', bubbles: true }));
+    if (game.prefs.first === first || state !== JSON.stringify(game.activity.save())) {
+      throw Error('Camera failed to switch cleanly at tick ' + ticks);
+    }
+    if (action) actions.add(action);
+    next = ticks + 9 * 120;
+    count++;
+    changed = true;
+  }
+  return {
+    command(ticks, state) {
+      const room = s && chamber(s.player.x, s.player.z);
+      const flags = actionChecks(state, s, room, props);
+      const action = Object.keys(flags).find(k => flags[k] && !actions.has(k));
+      if (action || ticks >= next) swap(ticks, action);
+    },
+    input(ticks, input, frame) {
+      if (frame === 'in-office') lean = ticks;
+      if (lean < 0) return;
+      if (ticks - lean < 60) {
+        input.held.add('left');
+        if (ticks - lean === 38 && Math.abs(s.player.lean) > 0.65 && !actions.has('lean')) swap(ticks, 'lean');
+      } else {
+        input.held.delete('left');
+        lean = -1;
+      }
+    },
+    frame(ms) {
+      if (remaining && ms > 0) {
+        intervals.push(ms);
+        remaining--;
+      }
+      if (changed) {
+        remaining = 15;
+        changed = false;
+      }
+    },
+    result() { return { count, actions: [...actions], ...summarise(intervals) }; }
+  };
+}

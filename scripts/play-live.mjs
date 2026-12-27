@@ -6,7 +6,7 @@ import { chromium, firefox, webkit } from 'playwright';
 
 const [url = 'http://127.0.0.1:5173/', view = 'first'] = process.argv.slice(2);
 const name = process.env.BROWSER ?? 'chrome';
-assert.ok(['first', 'third'].includes(view));
+assert.ok(['first', 'third', 'switch'].includes(view));
 const kernel = name === 'webkit' ? webkit : name === 'firefox' ? firefox : chromium;
 const browser = await kernel.launch(kernel === chromium ? {
   channel: name === 'chromium' ? undefined : name, args: process.platform === 'darwin' ? ['--use-angle=metal'] : []
@@ -24,15 +24,17 @@ try {
   page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
   await page.goto(url);
   const click = key => page.locator('#menu [data-key="' + key + '"]').click();
-  await click('settings');
-  await click('tab/Camera');
-  for (const leg of view === 'first' ? ['race', 'mats'] : ['heist']) await click('view/' + leg);
-  await click('back');
+  if (view !== 'switch') {
+    await click('settings');
+    await click('tab/Camera');
+    for (const leg of view === 'first' ? ['race', 'mats'] : ['heist']) await click('view/' + leg);
+    await click('back');
+  }
 
   await page.evaluate(async view => {
-    const [{ game }, { raceControls }, { matControls }, { heistPlayer }, { summarise }] = await Promise.all([
+    const [{ game }, { raceControls }, { matControls }, { heistPlayer }, { summarise, measureSwaps }, plan] = await Promise.all([
       import('/src/main.ts'), import('/scripts/race-player.mjs'), import('/scripts/mats-player.mjs'),
-      import('/scripts/heist-player.ts'), import('/scripts/play-profile.mjs')
+      import('/scripts/heist-player.ts'), import('/scripts/play-profile.mjs'), import('/src/heist/plan.ts')
     ]);
     const renderer = game.engine.renderer;
     const gl = renderer.getContext();
@@ -42,7 +44,7 @@ try {
     const draw = game.draw.bind(game);
     const profile = window.runProfile = {};
     const check = (ok, msg) => { if (!ok) throw Error(msg); };
-    let leg, pilot, input, left, previous, part, parts, ticks, selections, start, frames, pageName, cpu;
+    let leg, pilot, input, left, previous, part, parts, ticks, selections, start, frames, pageName, cpu, swaps;
     const nextStage = () => {
       leg = game.run.leg;
       ticks = left = selections = 0;
@@ -54,16 +56,22 @@ try {
       parts = new Map();
       pilot = leg === 'heist' ? heistPlayer(() => game.heist.mission.s,
         { recon: true, lamps: true, readingWpm: 150 }) : null;
-      check(game.prefs.first === (view === 'first'), 'Unexpected view in ' + leg);
+      const first = view === 'switch' ? leg === 'heist' : view === 'first';
+      check(game.prefs.first === first, 'Unexpected view in ' + leg);
+      swaps = view === 'switch' ? measureSwaps(game, plan.chamber, plan.props) : null;
       console.log('QA begin ' + leg + ' ' + view + ' ' + gpu);
     };
     game.controls.sample = () => {
       if (leg !== game.run.leg) nextStage();
+      let frame;
       if (!left) {
+        const state = pilot ? null : game.activity.save();
+        swaps?.command(ticks, state);
         const cmd = pilot ? pilot.next().value : { ticks: 20,
-          ...(leg === 'race' ? raceControls(game.activity.save(), 'ivory') : matControls(game.activity.save())) };
+          ...(leg === 'race' ? raceControls(state, 'ivory') : matControls(state)) };
         check(cmd, 'No controls before the end of ' + leg);
         left = cmd.ticks;
+        frame = cmd.frame;
         if (cmd.choose) {
           // Some prompts can open and receive a response in one animation frame.
           game.drawGame();
@@ -76,6 +84,7 @@ try {
         input = { x: cmd.x ?? 0, y: cmd.y ?? 0, held: new Set(cmd.held), pressed: new Set(cmd.pressed),
           lookX: cmd.dx ?? 0, lookY: cmd.dy ?? 0 };
       } else input.pressed.clear();
+      swaps?.input(ticks, input, frame);
       left--;
       ticks++;
       if (ticks % 7200 === 0) {
@@ -102,6 +111,7 @@ try {
         frames.push(now - previous);
         part.data.push(now - previous);
       }
+      swaps?.frame(previous ? now - previous : 0);
       previous = now;
       part.endQuality = game.prefs.quality;
       part.endResolution = size();
@@ -119,6 +129,7 @@ try {
       const wall = (performance.now() - start) / 1000;
       const result = { outcome: activity.result, ticks, selections, wall, performance: {
         gpu, adaptive: game.options.adaptive, ...summarise(frames), windows } };
+      if (swaps) result.transitions = swaps.result();
       profile[leg] = result;
       console.log('QA completed ' + leg + ' ' + result.performance.fps + ' fps · ' + wall.toFixed(2) +
         ' s elapsed · ' + ticks + ' simulation ticks');
@@ -141,6 +152,11 @@ try {
     assert.ok(report[leg].outcome.won);
     assert.ok(report[leg].wall + 0.1 >= report[leg].ticks / 120);
     assert.ok(report[leg].performance.frames > report[leg].wall * 10);
+    if (view === 'switch') {
+      const transitions = report[leg].transitions;
+      assert.ok(transitions.count > 50 && transitions.frames > transitions.count);
+      if (leg === 'heist') assert.ok(transitions.actions.includes('lean') && transitions.actions.includes('rolling'));
+    }
   }
   assert.equal(book.slots.story.standings[0].id, 19);
   assert.ok(book.slots.story.finished);
