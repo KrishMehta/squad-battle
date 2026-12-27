@@ -1,3 +1,4 @@
+import { returning } from './directions';
 import { targetName } from './focus';
 import { dossier, posts, prizes } from './intelligence';
 import { compared, fieldTasks } from './investigation';
@@ -66,9 +67,9 @@ export function pageFor(s: Operation, first = true, read = false): Prompt | unde
     case 'map':
       return {
         tag: 'Basgiath  /  ' + room.name, heading: 'Command levels', art: 'floor',
-        body: s.carrying ? 'Get back to Battle Brief through the ' + plan.exit.toLowerCase() + ' stair. Watch for the captain.' :
+        body: returning(s) ? 'Take ' + prizes[plan.target].title.toLowerCase() + ' to the lectern at Battle Brief.' :
           approach[plan.entry],
-        choices: [action('notes', 'Evidence', String(s.read.length)), action('entry', 'Way in', plan.entry),
+        choices: [action('notes', 'Evidence', String(s.read.length)), action('target', 'Objective', prizes[plan.target].title), action('entry', 'Way in', plan.entry),
           action('exit', 'Way out', plan.exit), plan.set ? action('signal', 'Squad orders') : action('plan', 'Planning'),
           action('back', 'Fold the plan', undefined, true)],
         hint: 'Blue denotes your position. Gold marks the squad. Red marks a lock or a spotted patrol.'
@@ -140,8 +141,11 @@ export function pageFor(s: Operation, first = true, read = false): Prompt | unde
 
     case 'lectern':
       return { tag: 'Battle Brief  /  Second Squad', heading: 'What will you present?',
-        body: 'Submit before the third bell. The judges will hear your argument once the other squads have spoken.',
-        choices: [...s.prizes.map(id => action('submit/' + id, prizes[id].title, undefined, id === s.prizes[0])), back] };
+        body: s.mode === 'challenge' ? 'Only the full military map can beat this field.' :
+          'Choose one prize. The judges favour intelligence that could affect an entire campaign.',
+        choices: [...s.prizes.map(id => action('submit/' + id, prizes[id].title,
+          id === 'map' ? 'Strategic' : id === 'garrison' ? compared(s) ? 'Corroborated' : 'Missing public copy' : 'Limited scope',
+          id === s.prizes[0])), back] };
     case 'show': {
       const [tag, heading, body] = offers[s.part];
       return { tag, heading, body, choices: [action('next', 'Next')] };

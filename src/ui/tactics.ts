@@ -1,5 +1,5 @@
 import type { Heist } from '../heist';
-import { destination } from '../heist/hud';
+import { course } from '../heist/directions';
 import { posts } from '../heist/intelligence';
 import { matched, ward } from '../heist/locks';
 import { pageFor, type Prompt } from '../heist/pages';
@@ -97,8 +97,18 @@ function map(c: Ink, activity: Heist, floor: boolean) {
     c.fill(); c.stroke();
     c.restore();
   };
-  const [, goal] = destination(s);
+  const { goal: [, goal], path } = course(s);
   c.save();
+  if (s.plan.set && s.difficulty !== 'expert') {
+    c.save();
+    c.beginPath();
+    c.strokeStyle = '#184975ad';
+    c.lineWidth = 3.4;
+    c.setLineDash([9, 6]);
+    for (const p of [s.player, ...path.map(link => link.gate), goal]) c.lineTo(700 + p.x * 7, 530 + p.z * 2.86);
+    c.stroke();
+    c.restore();
+  }
   c.strokeStyle = '#622f25';
   c.lineWidth = 4;
   circle(c, 700 + goal.x * 7, 530 + goal.z * 2.86, 20);

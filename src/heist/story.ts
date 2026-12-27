@@ -1,3 +1,4 @@
+import { returning } from './directions';
 import { dossier } from './intelligence';
 import { head, type Player } from './motion';
 import { coords, type Field } from './movement';
@@ -41,7 +42,7 @@ const details: Record<string, [string, string]> = {
 export function enterRoom(s: Operation, r: Chamber, checkpoint: () => void) {
   if (s.stage === 'present' || !s.plan.set) return;
   if (!s.crossed && r.room === 'stairs') s.crossed = r.name;
-  if (s.carrying && r.room === 'stairs' && r.base === 0) s.routeBack = r.name;
+  if (returning(s) && r.room === 'stairs' && r.base === 0 && s.player.vz > 0) s.routeBack = r.name;
   if (s.insights.includes(r.id)) return;
   record(s.insights, r.id);
   if (!s.carrying && r.id === 'office') {

@@ -1,0 +1,123 @@
+import type { Point } from '../sim/course';
+import { dossier, pins, podium, table, warMap } from './intelligence';
+import { compared } from './investigation';
+import { chamber, chambers, openings, spot, type Chamber, type Opening, type PlanPoint } from './plan';
+import { distance } from './space';
+import { bearer, type Way } from './squad';
+import type { Operation } from './state';
+
+export type Goal = [string, Point];
+type Link = { gate: Opening; to: Chamber };
+const links = new Map<Chamber, Link[]>(chambers.map(r => [r, []]));
+for (const gate of openings) {
+  const dx = gate.side ? 0.5 : 0, dz = gate.side ? 0 : 0.5;
+  const a = chamber(gate.x - dx, gate.z - dz)!;
+  const b = chamber(gate.x + dx, gate.z + dz)!;
+  links.get(a)!.push({ gate, to: b });
+  links.get(b)!.push({ gate, to: a });
+}
+
+const wing: Record<string, Way> = {
+  west: 'West', walkW: 'West', tower: 'West', spiral: 'West', private: 'West',
+  grand: 'Centre', walk: 'Centre', hall: 'Centre', honour: 'Centre', office: 'Centre',
+  east: 'East', walkE: 'East', bells: 'East', servants: 'East', cloak: 'East'
+};
+
+// The plan applies at the next junction. Once inside a stair or side room,
+// finish crossing it even if the squad used a different route to get there.
+export function routeTo(p: PlanPoint, goal: PlanPoint, way: Way): Link[] {
+  const start = chamber(p.x, p.z)!, end = chamber(goal.x, goal.z)!;
+  if (!start || !end || start === end) return [];
+  const pending = new Set([start]);
+  const cost = new Map([[start, 0]]);
+  const previous = new Map<Chamber, { room: Chamber; link: Link }>();
+  while (pending.size) {
+    let room = start, best = Infinity;
+    for (const q of pending) {
+      const n = cost.get(q)!;
+      if (n < best) { best = n; room = q; }
+    }
+    pending.delete(room);
+    if (room === end) break;
+    const here = previous.get(room)?.link.gate ?? p;
+    for (const link of links.get(room)!) {
+      const { gate, to } = link;
+      const stair = room.room === 'stairs';
+      const committed = room === start && (stair || ['aides', 'lobby', 'cloak', 'signal'].includes(room.id));
+      const wrongWing = wing[gate.id] && wing[gate.id] !== way && !committed &&
+        !(to === end && to.room === 'stairs') && !(room.id === 'lobby' || room.id === 'cloak') && room !== end;
+      const metres = distance(here, gate) + (to === end ? distance(gate, goal) : 0);
+      const detour = room.id === 'academic' && end.base > 0 &&
+        (way === 'West' ? gate.id !== 'library' : way === 'East' ? gate.id !== 'armoury' : gate.id !== 'court');
+      const n = best + metres + 4 + (gate.door ? 6 : 0) + (wrongWing ? 310 : 0) + (detour ? 92 : 0);
+      if (n >= (cost.get(to) ?? Infinity)) continue;
+      previous.set(to, { room, link });
+      cost.set(to, n);
+      pending.add(to);
+    }
+  }
+  const route: Link[] = [];
+  for (let r = end; previous.has(r);) {
+    const v = previous.get(r)!;
+    route.unshift(v.link);
+    r = v.room;
+  }
+  return route;
+}
+
+export function returning(s: Operation) {
+  return s.carrying || s.prizes.includes(s.plan.target) && (s.plan.target !== 'garrison' || compared(s));
+}
+
+export function objective(s: Operation): Goal {
+  if (!s.plan.set) return ['Plan the operation with Imogen', table];
+  if (returning(s)) return ['Present the intelligence at Battle Brief', podium];
+  switch (s.plan.target) {
+    case 'steel': return ['Find a flight clasp in the stores', dossier.clasp];
+    case 'convoy': return ['Find the convoy ledger in Dispatch', dossier.convoy];
+    case 'seal': return ['Copy the seal in the Registry', dossier.wax];
+  }
+  if (!s.items.includes('official') && !s.items.includes('bulletin')) return ['Check the public return on the desk', dossier.official];
+  if (!s.items.includes('sealed') && !s.items.includes('field')) return ['Study the sealed correspondence', dossier.sealed];
+  if (!s.items.includes('field')) return ['Search the low cabinet on the west wall', s.drawerOpen ? dossier.field : dossier.drawer];
+  if (s.trace.length < 3) return ['Trace the supply route on the military map', warMap];
+  if (s.engaged.length < 2) return ['Free the two brass fastenings', pins[s.engaged.includes(0) ? 1 : 0]];
+  return [bearer(s) ? 'Roll the map with a squad member' : 'Regroup at the map to take it down', warMap];
+}
+
+export function course(s: Operation) {
+  const goal = objective(s);
+  const way = returning(s) ? s.plan.exit : s.plan.entry;
+  const path = routeTo(s.player, goal[1], way);
+  return { goal, path };
+}
+
+export function destination(s: Operation): Goal {
+  const { goal, path } = course(s);
+  if (!path.length || !s.plan.set) return goal;
+  const { gate, to } = path[0];
+  const p = s.player;
+  const room = chamber(p.x, p.z)!;
+  const key = s.items.includes('key') || s.items.includes('requisition');
+  const lock = gate.door && !s.leaves[gate.id].released;
+  if (lock && gate.id === 'west' && !key && room.id === 'lamps') return ['Find the key on the western desk', dossier.key];
+  if (lock && gate.id === 'servants' && !key && room.id === 'dispatch') return ['Look for the stair key at the back desk', dossier.requisition];
+  if (lock && gate.id === 'east' && room.id === 'watch' && !s.items.includes('pump')) return ['Turn the steam valve or ask Ridoc for ice', dossier.pump];
+  if (room.id === 'spiral') {
+    const down = gate.id === 'spiral';
+    if (down ? p.z < -86 : p.z > -80) {
+      const z = (down ? p.z < -87.2 : p.z > -78.8) && p.x > -42 ? down ? -90 : -76 : down ? -77 : -89;
+      return [down ? 'Follow the spiral down' : 'Follow the spiral around the tower', spot(-45, z, 1.2)];
+    }
+  }
+  const mark = spot(gate.x, gate.z, 1.32);
+  const stair = room.room === 'stairs' || to.room === 'stairs';
+  let title = 'Go to ' + to.name;
+  if (lock && gate.lock === 'ward' && room.id !== 'office') title = 'Unweave the ward at the ' + gate.name.toLowerCase();
+  else if (lock && gate.lock === 'seal' && !s.items.includes('decree') && !s.items.includes('wax')) title = 'Ask Sawyer to open the officers’ gate';
+  else if (stair) title = (p.z > gate.z ? 'Climb to ' : 'Descend to ') + to.name;
+  else if (to.id === 'brief') title = 'Reach Battle Brief before the bell';
+  else if (to.id === 'office') title = 'Enter the General’s office';
+  else if (room.id === 'office') title = 'Escape through ' + to.name;
+  return [title, mark];
+}
