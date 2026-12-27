@@ -10,6 +10,7 @@ import { Race, takeoff } from './race';
 import { diving, Riding } from './riding';
 import { Standards } from './standards';
 import { RaceTerrain } from './terrain';
+import { buildWatch } from './watch';
 
 export async function createRace(engine: Engine, setup: Setup): Promise<Activity> {
   const { stage, grade, flock, lens, air, prefs } = engine;
@@ -19,6 +20,7 @@ export async function createRace(engine: Engine, setup: Setup): Promise<Activity
   const run = new Race(land, setup, (...args) => engine.cue(...args), () => engine.checkpoint());
   const { s, heat } = run;
   await flock.prepare(heat.positions.map(p => p.model));
+  const watch = buildWatch(stage.scene, stage.kit, land);
   const standards = new Standards(stage.scene, stage.kit, land);
   const rider = new Riding(flock.hero, stage.kit);
   const sky = new SkyCamera(camera, land);
@@ -57,6 +59,7 @@ export async function createRace(engine: Engine, setup: Setup): Promise<Activity
     stage.course.root.visible = Math.hypot(f.x, f.z + 28) < 420;
     stage.update(dt, t, camera, dragon, 1.18 + s.gust * 0.36);
     stage.world.shade(dragon, stage.sun, !run.launching);
+    watch.draw(t, camera, air, prefs.quality);
     standards.draw(s, camera, stage.sun, air);
     air.draw(t, camera, prefs.quality, run.launching ? t - 5.21 : -1, false);
     grade.render(stage.scene, camera, prefs.quality);
@@ -81,6 +84,7 @@ export async function createRace(engine: Engine, setup: Setup): Promise<Activity
     save: () => structuredClone(s),
     get result() { return run.result; },
     dispose() {
+      watch.dispose();
       standards.dispose();
       rider.dispose();
       camera.near = near;

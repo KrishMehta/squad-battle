@@ -165,7 +165,7 @@ export class Standards {
     const opacity = ease((s.time - s.start + 0.31) / 0.59);
     air.flame.put(x, y + size * 1.5, z, size * 3.6, size * 3.2, opacity, id, 1, 1, 1);
     air.motes.put(x, y + 0.56, z, size * 7, size * 7, 0.79 * opacity, id, 3.8, 1.21, 0.28);
-    const cap = 11 * ease((s.time - s.start + 0.55) / 1.42);
+    const cap = (red && mark.id === 36 ? 4 : 11) * ease((s.time - s.start + 0.55) / 1.42);
     for (let k = 1; k < cap; k++) {
       const h = k + Math.sin(1.97 * t - 0.8 * k + id) * 0.53;
       const dx = h * (0.92 + s.gust * 0.73 + 0.24 * Math.sin(h - 2 * t));

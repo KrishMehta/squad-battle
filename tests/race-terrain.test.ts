@@ -15,7 +15,10 @@ test('The summit uses the same near ground as the title and the academy', () => 
   assert.throws(() => new RaceTerrain(basin, new Int16Array(2)), /elevations/);
   for (const x of [-620, -26, 0, 390, 618]) {
     for (const z of [-552, -123, 0, 332, 621]) {
-      assert.equal(land.top(x, z), basin.top(x, z));
+      assert.equal(land.earth(x, z), basin.top(x, z));
+      if (land.foundations.every(w => Math.hypot(x - w.x, z - w.z) > w.foot)) {
+        assert.equal(land.top(x, z), basin.top(x, z));
+      }
     }
   }
 });
@@ -42,4 +45,14 @@ test('Alpine bounds leave the original training envelope unchanged', () => {
   assert.equal(low.edge, true);
   assert.equal(high.edge, false);
   assert.ok(high.y > at.y && low.y < at.y);
+});
+
+test('The watch walls and rocky spurs extend the flight surface down to the valley', () => {
+  for (const w of land.foundations) {
+    assert.equal(land.top(w.x, w.z), w.y);
+    assert.ok(w.foot > w.lip && w.lip > w.radius);
+    assert.ok(w.ledge < w.y && w.ledge > w.base);
+    assert.ok(land.top(w.x + w.radius + 0.02, w.z) >= w.ledge);
+    assert.ok(land.top(w.x + w.radius + 0.02, w.z, 1) >= w.y);
+  }
 });

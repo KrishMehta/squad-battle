@@ -27,9 +27,27 @@ export function bridgeHit(x: number, y: number, z: number, pad: number) {
     y + pad > soffit(x) && y - pad < span.y + 2;
 }
 
+function foundation(tower: typeof towers[number], land: RaceTerrain) {
+  const { x, y, z, radius } = tower;
+  const level = land.earth(x, z);
+  const height = y - level;
+  const ledge = Math.min(y - 30, level + Math.max(3, height * 0.77 - 25));
+  const lip = radius * 1.13;
+  const foot = lip + 0.17 * height + 2;
+  let base = level;
+  for (let i = 0; i < 12; i++) {
+    const a = TAU * i / 12;
+    base = Math.min(base, land.earth(x + Math.cos(a) * foot, z + Math.sin(a) * foot));
+  }
+  return { ...tower, base: base - 15, ledge, lip, foot };
+}
+
 export class RaceTerrain {
+  readonly foundations: ReturnType<typeof foundation>[];
+
   constructor(readonly valley: Ground, readonly alpine: Int16Array) {
     if (alpine.length !== 6 * rows * cols) throw Error('Missing mountain elevations');
+    this.foundations = towers.map(tower => foundation(tower, this));
   }
 
   private ridge(x: number, z: number, r: number) {
@@ -60,10 +78,14 @@ export class RaceTerrain {
 
   top(x: number, z: number, extra = 0) {
     let height = this.earth(x, z, extra);
-    for (const tower of towers) {
-      if (Math.abs(x - tower.x) > tower.radius + extra) continue;
-      const radius = tower.radius + extra;
-      if ((x - tower.x) ** 2 + (z - tower.z) ** 2 < radius ** 2) height = Math.max(height, tower.y);
+    for (const tower of this.foundations) {
+      if (Math.abs(x - tower.x) > tower.foot + extra) continue;
+      const d = Math.hypot(x - tower.x, z - tower.z) - extra;
+      if (d < tower.radius) height = Math.max(height, tower.y);
+      else if (d < tower.foot) {
+        const slope = clamp((d - tower.lip) / (tower.foot - tower.lip));
+        height = Math.max(height, tower.ledge + slope * (tower.base - tower.ledge));
+      }
     }
     return height;
   }
