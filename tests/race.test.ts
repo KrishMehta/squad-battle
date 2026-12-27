@@ -9,7 +9,7 @@ import { finish, legs } from '../src/race/route';
 import { bridgeHit, RaceTerrain, span, towers } from '../src/race/terrain';
 import { wrap } from '../src/sim/course';
 import { STEP } from '../src/sim/flight';
-import { bearing, Ground } from '../src/sim/land';
+import { bearing, Ground, translate } from '../src/sim/land';
 
 const samples = (name: string) => new Int16Array(new Uint8Array(readFileSync('public/world/' + name + '.bin')).buffer);
 const land = new RaceTerrain(new Ground(samples('valley')), samples('relief'));
@@ -105,6 +105,26 @@ test('A restored fall lands exactly once and preserves the preceding gate', () =
   assert.equal(events.filter(e => e === 'catch').length, 1);
   assert.equal(live.s.fall, null);
   assert.equal(live.s.penalty, 3);
+});
+
+test('The last gate waits for a catch and counts its penalty even after reloading', () => {
+  const events: string[] = [];
+  const race = new Race(land, setup, cue => events.push(cue)), input = idleInput();
+  const last = legs[finish].outside;
+  Object.assign(race.s, { gate: finish, intro: takeoff, time: 568, grip: 0, falls: 1 });
+  race.s.fall = { room: 1, time: 0.2, side: 1 };
+  Object.assign(race.s.f, translate(last, last.yaw, -6), { yaw: last.yaw, speed: 29 });
+  race.step(input);
+  assert.equal(race.result, undefined);
+  assert.ok(race.s.fall.crossedFinish);
+  const restored = JSON.parse(JSON.stringify(race.s));
+  const next = new Race(land, { ...setup, restored }, cue => events.push(cue));
+  for (let i = 0; i < 120 * 5 && !next.result; i++) next.step(input);
+  assert.ok(next.result?.won);
+  assert.equal(next.s.fall, null);
+  assert.equal(next.s.precise, 1);
+  assert.equal(next.s.penalty, 3);
+  assert.deepEqual(events.filter(e => e === 'gate' || e === 'catch'), ['gate', 'catch']);
 });
 
 test('The deck, tower and deadline end an attempt independently', () => {

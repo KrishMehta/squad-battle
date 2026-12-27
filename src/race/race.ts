@@ -218,13 +218,14 @@ export class Race {
     s.brace = damp(s.brace, brace ? 1 : 0, 8, dt);
     s.assisted = input.held.has('follow') || this.difficulty < 0;
     const steer = steering(f, this.next, input, s.assisted, brace, inverted);
+    const finishing = s.gate === finish && s.fall?.crossedFinish;
     if (s.fall) {
       const fall = s.fall;
       const before = fall.time;
       fall.time += dt;
       const aid = guide(f, this.next);
-      steer.turn = aid.turn * 0.48;
-      steer.lift = clamp(aid.lift, -0.19, 0.35);
+      steer.turn = finishing ? 0 : aid.turn * 0.48;
+      steer.lift = finishing ? 0.51 : clamp(aid.lift, -0.19, 0.35);
       steer.dash = false;
       steer.brake = fall.time < 2.79;
       if (before < landingTime && fall.time >= landingTime) {
@@ -253,7 +254,12 @@ export class Race {
     s.strong = steer.dash;
     this.balance(dt, steer, oldPitch);
     s.peak = Math.max(s.peak, f.speed);
-    this.checkGate();
+    if (!finishing) this.checkGate();
+    else if (!s.fall) this.crossSummit();
+  }
+
+  private crossSummit() {
+    this.conclude(true, 'Across the summit', 'The flight judges have your time. The next challenge is on the mats.');
   }
 
   private checkGate() {
@@ -299,7 +305,10 @@ export class Race {
       else if (precise && s.streak === 3) this.note('Three clean gates', 1.5);
     }
     if (s.gate === finish) {
-      this.conclude(true, 'Across the summit', 'The flight judges have your time. The next challenge is on the mats.');
+      // The judges need both rider and dragon. Give a catch in progress
+      // time to land and count the final gate just once on the way out.
+      if (s.fall) s.fall.crossedFinish = true;
+      else this.crossSummit();
       return;
     }
     s.gate++;

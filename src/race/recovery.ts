@@ -7,6 +7,7 @@ export interface Fall {
   time: number;
   side: number;
   room: number;
+  crossedFinish?: boolean;
 }
 
 export function slip(f: Flight, land: RaceTerrain): Fall {
