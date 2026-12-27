@@ -114,6 +114,7 @@ export class Interior {
   readonly portals: ReturnType<typeof portal>[];
   readonly lit = new Map<number, T.Group>();
   readonly motes = dust();
+  readonly poolShadow = new T.SpotLight(0xffb478, 0, 14, 1.171, 0.48, 1.8);
   readonly moon = new T.DirectionalLight(0xbad9ff, 2.38);
   readonly fill = new T.HemisphereLight(0x9ac1ff, 0x997459, 0.64);
   readonly hand = new T.PointLight(0x469cff, 0, 6, 1.82);
@@ -124,7 +125,7 @@ export class Interior {
 
   constructor(readonly engine: Engine) {
     const { stage, prefs } = engine;
-    const { scene, root, moon, ghostLight } = this;
+    const { scene, root, moon, ghostLight, poolShadow } = this;
     const art = this.art = new Atelier(stage.kit);
     scene.background = new T.Color(0x13263f);
     scene.fog = new T.FogExp2(0x14243a, 0.0198);
@@ -139,6 +140,13 @@ export class Interior {
         scene.add(clone);
       }
     });
+    poolShadow.castShadow = prefs.quality > 0;
+    poolShadow.shadow.mapSize.setScalar([512, 512, 1024, 1536][prefs.quality]);
+    poolShadow.shadow.camera.near = 0.21;
+    poolShadow.shadow.bias = -0.00025;
+    poolShadow.shadow.normalBias = 0.015;
+    poolShadow.shadow.radius = 2.1;
+    scene.add(poolShadow, poolShadow.target);
     moon.castShadow = true;
     moon.shadow.mapSize.setScalar([768, 1024, 2048, 3072][prefs.quality]);
     Object.assign(moon.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 0.5, far: 90 });
@@ -248,9 +256,16 @@ export class Interior {
       const off = extinguished.includes(q.index);
       q.rank = off ? Infinity : (d + 6) * (l.room === r.id ? 1 : 3.5) / Math.sqrt(l.power);
       const fixture = this.lit.get(q.index);
-      if (fixture) fixture.visible = !off;
+      if (fixture && fixture.userData.out !== off) {
+        fixture.userData.out = off;
+        fixture.traverse(obj => {
+          if (obj instanceof T.Sprite || (obj instanceof T.Mesh && obj.material === this.art.kit.mat.ember)) obj.visible = !off;
+        });
+      }
     }
     this.lightRank.sort((a, b) => a.rank - b.rank);
+    const shadow = this.poolShadow;
+    shadow.intensity = 0;
     for (const [i, point] of this.pool.entries()) {
       const { lamp, rank } = this.lightRank[i];
       point.position.copy(lamp);
@@ -259,7 +274,16 @@ export class Interior {
       const strength = blue ? 1 : 0.95 + 0.04 * Math.sin(time * 10.77 + lamp.x) + 0.02 * Math.sin(time * 21.73 + lamp.z);
       point.intensity = lamp.power * strength * limit(1 - rank / 55) * (lamp.room === r.id ? 1 : 0.23);
       point.distance = lamp.kind === 'orb' ? 5 : lamp.kind === 'hall' ? 14 : 9;
-      if (lamp.kind === 'hall') point.position.y -= 0.21;
+      if (lamp.kind === 'hall') {
+        point.position.y -= 0.21;
+        if (shadow.intensity === 0 && lamp.room === r.id && engine.prefs.quality > 0 && rank < 16) {
+          shadow.position.copy(point.position);
+          shadow.position.y -= 0.09;
+          shadow.target.position.set(lamp.x + 0.01, lamp.y - 3.5, lamp.z + 0.01);
+          shadow.intensity = 0.82 * point.intensity;
+          point.intensity *= 0.27;
+        }
+      }
     }
   }
 
@@ -275,6 +299,7 @@ export class Interior {
     this.motes.geometry.dispose();
     this.motes.material.dispose();
     this.moon.shadow.dispose();
+    this.poolShadow.shadow.dispose();
     this.art.dispose();
     this.scene.clear();
   }

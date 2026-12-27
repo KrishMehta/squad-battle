@@ -16,7 +16,7 @@ for (const r of chambers) {
   }
 }
 for (const k of [-1, 1]) {
-  lamp(k * 1.04, 98.86, 1.9, 'orb', 5);
+  lamp(k * 1.38, 99.2, 2.47, 'orb', 3.3);
   lamp(k * 5.6, 103, 3.98, 'hall', 59);
   lamp(k * 4.5, -6.5, 1.86, 'fire', 64);
   lamp(k * 3.95, -107.6, 1.69, 'fire', 14);
@@ -42,6 +42,8 @@ for (const k of [-1, 1]) {
 }
 for (const z of [-49, -64]) lamp(0, z, 4.6, 'hall', 57);
 lamp(0, 60.4, 4.2, 'hall', 46);
+lamp(56.2, 10.48, 3.65, 'hall', 33);
+lamp(0, -37.6, 4, 'hall', 35);
 lamp(0, -99.6, 4.2, 'hall', 54);
 lamp(1.55, -120.3, 1.62, 'wick', 4.1);
 lamp(5.9, -111.63, 1.35, 'wick', 3.5);
