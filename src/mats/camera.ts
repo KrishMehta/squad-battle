@@ -73,7 +73,7 @@ export class MatCamera {
     const side = prefs.shoulder * (0.793 + near * 0.17 + 0.22 * tie + 0.24 * down + 0.842 * celebrating);
     this.angle = snap ? side : damp(this.angle, side, 8.1, dt);
     const horizontal = this.heading - this.angle + this.azimuth;
-    const distance = Math.max(2.12 + 0.34 * gap, (2.51 + gap * 0.36 - down * 0.41) * prefs.distance * compact) - 0.81 * celebrating;
+    const distance = Math.max(2.12 + 0.34 * gap, (2.51 + gap * 0.36 - down * 0.41) * prefs.distance * compact) - 0.531 * celebrating;
     this.length = snap ? distance : damp(this.length, distance, 8.5, dt);
     const lift = clamp(0.227 + 0.19 * tie + 0.24 * down - 0.11 * celebrating - this.pitch, -0.106, 1.18);
     this.lift = snap ? lift : damp(this.lift, lift, 9.5, dt);
@@ -89,7 +89,7 @@ export class MatCamera {
       cam.fov = Math.min(102, prefs.fov + (compact - 1) * 31 + 5.5 * tie);
     } else {
       const lead = mix(0.5, s.leader === 0 ? 0.191 : 0.809, celebrating);
-      aim.set(mix(p.x, a.x, lead), 0.964 - 0.36 * down + 0.193 * celebrating, mix(p.z, a.z, lead));
+      aim.set(mix(p.x, a.x, lead), 0.964 - 0.36 * down + 0.287 * celebrating, mix(p.z, a.z, lead));
       const reach = this.length * Math.cos(this.lift);
       const height = Math.max(0.39, aim.y + this.length * Math.sin(this.lift));
       eye.set(aim.x - Math.sin(horizontal) * reach, height, aim.z + Math.cos(horizontal) * reach);

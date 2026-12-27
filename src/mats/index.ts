@@ -5,6 +5,7 @@ import { animate } from './animation';
 import { fighter, type Cadet } from './cadet';
 import { MatCamera } from './camera';
 import { advanceMatch, pressure } from './combat';
+import { fillGym } from './crowd';
 import { buildGym } from './gym';
 import { matHud, matResult } from './hud';
 import { lightGym } from './lighting';
@@ -22,8 +23,10 @@ export async function createMats(engine: Engine, setup: Setup): Promise<Activity
 
   const heroes = new Map<number, Cadet>();
   const guests: Cadet[] = [];
+  let crowd: Awaited<ReturnType<typeof fillGym>>;
   function dispose() {
     for (const cadet of [...heroes.values(), ...guests]) cadet?.dispose();
+    crowd?.dispose();
     gym.dispose();
     lights.dispose();
     scene.clear();
@@ -31,6 +34,7 @@ export async function createMats(engine: Engine, setup: Setup): Promise<Activity
 
   const models = s.practice ? [s.chosen] : bouts.map(b => b.rider);
   const creating = [
+    fillGym(scene, prefs.quality).then(value => crowd = value),
     ...models.map(async i => heroes.set(i, await fighter(scene, i))),
     ...bouts.map(async (b, i) => guests[i] = await fighter(scene, b.base, i))
   ];
@@ -75,6 +79,7 @@ export async function createMats(engine: Engine, setup: Setup): Promise<Activity
       animate(s, rigs, dt);
       for (const actor of active) actor.shadow();
       lens.frame(s, rigs, dt, prefs, width / Math.max(1, height));
+      crowd.update(s, dt, prefs.quality, lens.camera);
       grade.render(scene, lens.camera, prefs.quality, 0, 1);
     },
     hud: () => matHud(s, prefs),
