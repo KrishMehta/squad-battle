@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+import { RaceTerrain } from '../src/race/terrain';
+import { advance, flight, idle } from '../src/sim/flight';
+import { Ground } from '../src/sim/land';
+
+const samples = (name: string) => new Int16Array(new Uint8Array(readFileSync('public/world/' + name + '.bin')).buffer);
+const basin = new Ground(samples('valley'));
+const alpine = samples('relief');
+const land = new RaceTerrain(basin, alpine);
+
+test('The summit uses the same near ground as the title and the academy', () => {
+  assert.throws(() => new RaceTerrain(basin, new Int16Array(2)), /elevations/);
+  for (const x of [-620, -26, 0, 390, 618]) {
+    for (const z of [-552, -123, 0, 332, 621]) {
+      assert.equal(land.top(x, z), basin.top(x, z));
+    }
+  }
+});
+
+test('The extended flight area collides with the alpine grid, including sector seams', () => {
+  const row = 60;
+  const r = 970 + row * 2130 / 128;
+  for (let sector = 0; sector < 6; sector++) {
+    for (const i of [0, 32, 80, 128, 208, 256]) {
+      const theta = Math.PI * ((sector + i / 256) / 3 - 1 / 9);
+      const expected = alpine[(sector * 129 + row) * 257 + i] / 16;
+      assert.ok(Math.abs(land.top(r * Math.sin(theta), -r * Math.cos(theta)) - expected) < 1e-7);
+    }
+  }
+});
+
+test('Alpine bounds leave the original training envelope unchanged', () => {
+  const at = { x: 0, y: 370, z: -1100 };
+  const low = flight(0, at), high = flight(0, at);
+  for (let n = 0; n < 35; n++) {
+    advance(low, { ...idle, lift: 1 }, land);
+    advance(high, { ...idle, lift: 1 }, land, 1 / 120, { radius: 1970, ceiling: 565 });
+  }
+  assert.equal(low.edge, true);
+  assert.equal(high.edge, false);
+  assert.ok(high.y > at.y && low.y < at.y);
+});

@@ -54,17 +54,19 @@ export function forward(f: Pick<Flight, 'pitch' | 'yaw'>): Point {
   return { x: h * Math.sin(f.yaw), y: Math.sin(f.pitch), z: -h * Math.cos(f.yaw) };
 }
 
-export function advance(f: Flight, input: Pilot, land: Ground, dt = STEP) {
+const valleyBounds = { radius: 766, ceiling: 285 };
+
+export function advance(f: Flight, input: Pilot, land: Pick<Ground, 'top'>, dt = STEP, bounds = valleyBounds) {
   if (f.grounded) return;
   const { tune } = f;
   const bearingHome = Math.atan2(-f.x, f.z);
   const extent = Math.hypot(f.x, f.z);
-  const boundary = ease((extent - 766) / 87);
+  const boundary = ease((extent - bounds.radius) / 87);
   const back = clamp(wrap(bearingHome - f.yaw) * 1.6, -1, 1);
   const turn = mix(clamp(input.turn, -1, 1), back, boundary);
   const fast = ease((f.speed - 29) / 26);
-  const lift = Math.min(input.lift, 1 - ease((f.y - 285) / 48) * 1.25);
-  f.edge = extent > 745;
+  const lift = Math.min(input.lift, 1 - ease((f.y - bounds.ceiling) / 48) * 1.25);
+  f.edge = extent > bounds.radius - 21;
   f.roll = damp(f.roll, turn * 1.06, 5.9 / tune.load, dt);
   const carve = Math.sin(f.roll) * tune.turn * clamp(27 / f.speed, 0.48, 1.3);
   f.yaw = wrap(f.yaw + dt * (carve + (back * boundary * 0.38)));
