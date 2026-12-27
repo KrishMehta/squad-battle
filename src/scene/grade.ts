@@ -37,6 +37,8 @@ uniform vec3 sunScreen;
 uniform float aspect;
 uniform float strength;
 uniform float portrait;
+uniform float shutter;
+uniform mat4 previous;
 float zAt(vec2 uv) {
   float d=texture2D(surface,uv).x;
   return lens.x*lens.y/(lens.y-d*(lens.y-lens.x));
@@ -105,6 +107,19 @@ void main(){
  float z=zAt(vUv);
  float r=noise(gl_FragCoord.xy);
  vec3 value=rackFocus(texture2D(radiance,vUv).rgb,z,r);
+ if(shutter>.001 && z>.65){
+   vec4 old=previous*vec4(2.*vUv-1.,texture2D(surface,vUv).r*2.-1.,1.);
+   vec2 delta=(old.xy/max(.001,old.w)*.5+.5-vUv);
+   vec2 smear=delta*min(1.,.031/max(.0001,length(delta)))*shutter;
+   float taps=1.;
+   for(int i=1;i<=5;i++){
+     vec2 q=clamp(vUv+smear*(float(i)/5.),vec2(.001),vec2(.999));
+     float w=1.-smoothstep(.05,.25,abs(zAt(q)-z)/z);
+     value+=texture2D(radiance,q).rgb*w;
+     taps+=w;
+   }
+   value/=taps;
+ }
  float contact=occlusion(z,r);
  float sitter=step(.001,portrait)*(1.-smoothstep(3.5,5.5,z));
  value*=mix(contact,.27+.73*contact,sitter);
@@ -166,10 +181,16 @@ export class Grade {
     sunScreen: { value: V() },
     aspect: { value: 1 },
     strength: { value: 1 },
-    portrait: { value: 0 }
+    portrait: { value: 0 }, shutter: { value: 0 }, previous: { value: new T.Matrix4() }
   });
   private readonly enabled: boolean;
   private allocated = false;
+  motionBlur = 0;
+  private previousView = new T.Matrix4();
+  private lastCamera?: T.PerspectiveCamera;
+  private lastFoV = 0;
+  private position = V();
+  private orientation = new T.Quaternion();
   private size = new T.Vector2();
   private sun = V(0.76, 0.233, -0.54).normalize();
   private vec = V();
@@ -185,6 +206,7 @@ export class Grade {
   render(scene: T.Scene, camera: T.PerspectiveCamera, q: number, portrait = 0, night = 0) {
     const renderer = this.renderer;
     if (!this.enabled || q < 2) {
+      this.lastCamera = undefined;
       if (this.allocated) {
         this.hdr.dispose();
         this.x.dispose();
@@ -220,6 +242,17 @@ export class Grade {
     renderer.setRenderTarget(this.y);
     renderer.render(this.output, this.screen);
     const g = this.grade.uniforms;
+    // Reproject the current depth samples. Reject cuts, shoulder changes
+    // and a switch to an entirely different camera.
+    const stable = this.lastCamera === camera && Math.abs(this.lastFoV - camera.fov) < 3 &&
+      camera.position.distanceToSquared(this.position) < 4 && this.orientation.angleTo(camera.quaternion) < 0.14;
+    g.shutter.value = stable ? this.motionBlur * 0.54 : 0;
+    g.previous.value.copy(this.previousView).multiply(camera.matrixWorld).multiply(camera.projectionMatrixInverse);
+    this.previousView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    this.orientation.copy(camera.quaternion);
+    this.position.copy(camera.position);
+    this.lastFoV = camera.fov;
+    this.lastCamera = camera;
     g.portrait.value = portrait;
     g.aspect.value = camera.aspect;
     g.pixel.value.set(1 / w, 1 / h);
