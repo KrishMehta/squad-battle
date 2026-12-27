@@ -1,5 +1,6 @@
 // Run against Vite with node scripts/hands-check.mjs http://127.0.0.1:5173.
 // Pass individual cases such as near_52, roll_88 or reveal_69_t (third person).
+// pick-sealed-11 captures frame 11 after pressing Use at 60 fps.
 // HAND_MATRIX=1 checks both lens limits, HAND_UI=1 draws the live overlays,
 // HAND_TOUCH=1 emulates landscape touch and HAND_SHOTS selects a JPEG folder.
 import assert from 'node:assert/strict';
@@ -43,10 +44,10 @@ try {
   await page.goto(url.href);
   const study = await page.evaluateHandle(async ({ ui, touch }) => {
     const [{ createEngine, preferences }, { createHeist }, { idleInput }, { heistPlayer }, { entrant },
-      { byDoor }, { latch, heading, swing, openFloor }] = await Promise.all([
+      { byDoor, props }, { latch, heading, swing, openFloor }, { dossier }] = await Promise.all([
       import('/src/engine.ts'), import('/src/heist/index.ts'), import('/src/contracts.ts'),
       import('/scripts/heist-player.ts'), import('/src/heist/motion.ts'), import('/src/heist/plan.ts'),
-      import('/src/heist/space.ts')
+      import('/src/heist/space.ts'), import('/src/heist/intelligence.ts')
     ]);
     const prefs = preferences();
     if (touch) prefs.device = 'touch';
@@ -67,6 +68,7 @@ try {
     const roll = scene.getObjectByName('Military chart roll');
     const glow = scene.getObjectByName('Lesser magic');
     const states = new Map();
+    const pickups = new Map();
     const input = idleInput(), costs = [];
     const capture = name => states.set(name, game.save());
     const check = (ok, info) => { if (!ok) throw Error(info); };
@@ -85,7 +87,9 @@ try {
       input.lookX = cmd.dx ?? 0;
       input.lookY = cmd.dy ?? 0;
       for (let i = 0; i < cmd.ticks && s.won == null; i++) {
+        const before = input.pressed.has('use') ? game.save() : undefined;
         game.step(1 / 120, input);
+        if (before && s.page === 'inspect' && !pickups.has(s.file)) pickups.set(s.file, before);
         input.pressed.clear();
         if (s.folding && s.folding < 1.23 && !states.has('rolling')) capture('rolling');
         if (s.folding && s.folding < 0.31 && !states.has('last')) capture('last');
@@ -99,9 +103,11 @@ try {
       if (s.won != null) break;
     }
     check(s.won && s.prizes.includes('map'), 'Pilot did not present the map');
-    const restore = name => {
-      check(states.has(name), 'Missing study frame ' + name);
-      Object.assign(s, structuredClone(states.get(name)));
+    const restore = (name, snapshots = states) => {
+      const state = snapshots.get(name);
+      check(state, 'Missing study frame ' + name);
+      for (const key in s) if (!(key in state)) delete s[key];
+      Object.assign(s, structuredClone(state));
     };
     const custom = (name, base, alter) => { restore(base); alter(s, s.player); capture(name); };
     for (const selection of ['convoy', 'garrison', 'steel', 'seal']) {
@@ -183,10 +189,45 @@ try {
     custom('guarded', 'gallery-low', (_, p) => { p.flame = false; p.speed = 1.14; p.gait = 0; });
     const at = name => hero.getObjectByName(name).getWorldPosition(hero.position.clone());
     const round = v => Math.round(v * 1000) / 1000;
+    const checkPickup = (id, frame) => {
+      const file = dossier[id];
+      const prop = file.kind === 'object' ? scene.getObjectByName(file.name) : paper;
+      const label = id + ' frame ' + frame;
+      check(s.page === 'inspect' && s.file === id && prop.visible, label + ' wrong item');
+      if (frame <= 11) check(prop.position.distanceTo(file) < 0.001, label + ' moved ahead of fingers');
+      if (frame >= 11 && frame <= 24) {
+        const { x, y, z } = at('FingersR').sub(prop.position).applyQuaternion(prop.quaternion.clone().invert());
+        const gap = prop === paper ? Math.hypot(Math.max(0, Math.abs(x) - prop.scale.x / 2),
+          Math.max(0, Math.abs(y) - prop.scale.y / 2), z) : Math.hypot(x - 0.083, y - 0.019, z - 0.04);
+        check(gap < 0.078, label + ' lost grip by ' + round(gap));
+      }
+      if (prop !== paper) return;
+      const desk = props.find(b => b.kind === 'desk' && Math.abs(file.x - b.x) < b.w / 2 && Math.abs(file.z - b.z) < b.d / 2);
+      if (!desk) return;
+      const attr = paper.geometry.attributes.position;
+      const point = hero.position.clone();
+      for (let i = 0; i < attr.count; i++) {
+        point.fromBufferAttribute(attr, i).applyMatrix4(paper.matrixWorld);
+        if (Math.abs(point.x - desk.x) < desk.w / 2 && Math.abs(point.z - desk.z) < desk.d / 2) {
+          check(point.y > desk.y + desk.h, label + ' page through desk by ' + round(desk.y + desk.h - point.y));
+        }
+      }
+    };
     return {
       states: [...states.keys()],
       render(name, first, fov) {
-        restore(name);
+        const pickup = /^pick-([a-z]+)-(\d+)(-close)?$/.exec(name);
+        if (pickup) {
+          restore(pickup[1], pickups);
+          if (pickup[3]) {
+            const p = s.player, file = dossier[pickup[1]];
+            p.x = file.x;
+            p.z = file.z + 0.79;
+            p.yaw = heading(p, file);
+            p.pitch = -0.15;
+            check(openFloor(p.x, p.z, s.leaves), name + ' is not traversable');
+          }
+        } else restore(name);
         prefs.first = first;
         prefs.fov = fov;
         const snapshot = JSON.stringify(game.save());
@@ -197,6 +238,19 @@ try {
           if (i >= 3) costs.push(performance.now() - start);
         }
         check(JSON.stringify(game.save()) === snapshot, name + ' changed the mission');
+        if (pickup) {
+          const controls = idleInput();
+          controls.pressed.add('use');
+          for (let i = 0; i < +pickup[2]; i++) {
+            game.step(1 / 120, controls);
+            controls.pressed.clear();
+            game.step(1 / 120, controls);
+            const state = JSON.stringify(game.save());
+            game.render(1 / 60);
+            check(JSON.stringify(game.save()) === state, 'Rendering changed a pickup');
+            checkPickup(pickup[1], i + 1);
+          }
+        }
         check(hero.getObjectByName('Face').material.colorWrite !== (game.camera.near < 0.05), name + ' incorrect mask');
         const screen = v => v.clone().project(game.camera).toArray().slice(0, 2).map(round);
         const info = { left: screen(at('FingersL')), right: screen(at('FingersR')) };
@@ -278,6 +332,9 @@ try {
       'gallery-signal', 'gallery-carry', 'carry-near', 'side', 'side-back', 'edge-left', 'zoom-back', 'key', 'wax',
       'file-clasp', 'file-sealed', 'zoom', 'tilt', 'turned', 'atlas', 'atlas-lean', 'atlas-near', 'reveal',
       'offer-garrison', 'offer-convoy', 'offer-seal', 'offer-steel'];
+    cases.push('pick-sealed-11', 'pick-sealed-23', 'pick-clasp-11', 'pick-clasp-23',
+      'pick-sealed-34_52', 'pick-sealed-34_88', 'pick-sealed-34_69_t', 'pick-clasp-34_69_t',
+      'pick-sealed-34-close_52', 'pick-sealed-34-close_88', 'pick-sealed-34-close_69_t');
     for (const label of critical) cases.push(label + '_52', label + '_88');
     for (const label of ['near', 'carry-near', 'file-sealed', 'gallery-light', 'roll', 'reveal', 'offer-steel']) {
       cases.push(label + '_69_t');

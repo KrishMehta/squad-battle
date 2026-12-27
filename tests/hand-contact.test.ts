@@ -2,11 +2,37 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Group, Vector3 } from 'three';
 
-import { cradle, reach, ringPoint } from '../src/heist/hand-contact';
+import { cradle, pickup, reach, ringPoint } from '../src/heist/hand-contact';
 import { entrant } from '../src/heist/motion';
 import { byDoor, doors } from '../src/heist/plan';
 import { latch, relative, shutDoors, swing, trace } from '../src/heist/space';
 import type { RiderPose } from '../src/rider';
+
+test('Desk evidence stays flat until contact and clears the desk before turning', () => {
+  let last = pickup(0, 1.35, false)!;
+  assert.equal(last.grasp, 0);
+  for (let frame = 1; frame < 66; frame++) {
+    const current = pickup(frame / 120, 1.35, false)!;
+    for (const key of ['grasp', 'support', 'lift', 'twist'] as const) {
+      assert.ok(current[key] >= last[key] && current[key] <= 1);
+    }
+    if (current.lift > 0) assert.equal(current.grasp, 1);
+    if (current.twist > 0) assert.ok(current.lift > 0.1);
+    if (current.grasp < 0.99) assert.equal(current.support, 0);
+    last = current;
+  }
+  assert.ok(last.lift > 0.99 && last.advance < 0.01);
+  assert.equal(last.twist, 1);
+  assert.equal(last.support, 1);
+  assert.ok(pickup(0.18, 0.8, false)!.advance < pickup(0.18, 1.35, false)!.advance);
+});
+
+test('Notes, distant retrieval, reduced motion and settled inspections skip the reach', () => {
+  assert.equal(pickup(undefined, 1.35, false), undefined);
+  assert.equal(pickup(0.18, 1.85, false), undefined);
+  assert.equal(pickup(0.18, 1.35, true), undefined);
+  assert.equal(pickup(0.6, 1.35, false), undefined);
+});
 
 test('A hand hooks the visible brass ring on either face of the swinging leaf', () => {
   for (const door of doors) for (const open of [-0.91, -0.12, 0, 0.33, 0.99]) {

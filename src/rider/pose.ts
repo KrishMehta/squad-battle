@@ -55,6 +55,8 @@ export interface RiderPose {
   leftGrip?: Grasp;
   rightGrip?: Grasp;
   lean?: number;
+  /** Transfer weight over planted boots as the hands reach across a desk. */
+  reach?: { amount: number; first: boolean };
   gazePitch?: number;
   gazeYaw?: number;
   riding?: RidingPose;

@@ -83,6 +83,7 @@ function props(s: Operation): Hold {
     door: s.lastDoor || undefined, rolling: s.folding > 0, offering: showing,
     carry: s.carrying && s.stage !== 'present', atlas: s.page === 'map', present, file,
     unfold: s.page === 'offer' ? limit(s.show / 1.34) : 1, reach: s.reach, extend: Math.min(1, s.lift * 3.68),
+    pickupAge: s.page === 'inspect' && !s.returnPage ? s.pageTurn : undefined,
     turn: s.angle, incline: s.tilt, zoom: s.zoom, drawer: s.drawer,
     collected: s.items.filter(id => dossier[id]?.kind === 'object' || dossier[id]?.submit)
   };

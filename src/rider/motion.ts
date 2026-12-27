@@ -310,11 +310,17 @@ export class Motion {
     const press = envelope(0.2, 0.61, pull) * (1 - envelope(0.68, 1, pull));
     const relief = w.win * (1 - envelope(0.17, 1.62, this.age));
     const wind = clamp(pose.wind ?? 0.36);
+    const reach = clamp(pose.reach?.amount ?? 0);
+    // Let the shoulders lead the torso in first person so the collar
+    // stays behind the lens when reaching low over a desk.
+    const first = pose.reach?.first;
     return {
       riding: pose.riding,
       leftGrip: pose.leftGrip,
       rightGrip: pose.rightGrip,
       peek: pose.lean ?? 0,
+      reach: reach * (first ? 0.335 : 1),
+      extend: reach * (first ? 0.334 : 0.051),
       gazePitch: pose.gazePitch ?? 0,
       gazeYaw: pose.gazeYaw ?? 0,
       portrait: pose.portrait && state === 'idle' ? postures[this.index] : undefined,
@@ -533,8 +539,11 @@ export class Motion {
     const knifePull = w.dagger * envelope(1.67, 0.945, c.inputR?.y ?? 1.67);
     hipHeight -= w.exhausted * 0.067 + relief * 0.065 + w.brace * 0.143 + 0.124 * knifePull + 0.023 * w.dagger;
     hipHeight -= (0.435 + 0.095 * envelope(0.45, 0.632, pull)) * press * w.pull + 0.023 * w.hang + 0.057 * w.dagger;
+    // Rise from the crouch or hinge down from standing. The ankles stay
+    // planted. The normal leg solver below limits the forward hip shift.
+    hipHeight += c.reach * (-0.072 + w.crouch * 0.224);
     const off =
-      0.005 +
+      0.005 - c.reach * (0.245 + w.crouch * 0.074) +
       0.069 * land +
       0.127 * w.crouch +
       0.035 * w.exhausted +
@@ -593,6 +602,7 @@ export class Motion {
       0.189 * w.jump +
       0.279 * land +
       0.657 * w.crouch +
+      c.reach * (0.773 - 0.46 * w.crouch) +
       0.096 * fatigue +
       0.521 * hardWork +
       0.323 * c.stumble +
@@ -601,7 +611,7 @@ export class Motion {
       0.162 * w.slide -
       0.016 * w.win -
       0.266 * c.slope * walk;
-    const twist = 0.066 * sin(c.climbing) * (w.climb + w.rope + w.brace);
+    const twist = 0.066 * sin(c.climbing) * (w.climb + w.rope + w.brace) - 0.094 * c.reach;
     const quake = (0.002 + c.gripStress * 0.014) * sin(t * 24.3) * ascent;
     b.Spine.local(-forward * 0.46 + breathe + quake, -yaw * 0.91 - twist, -0.14 * lean - c.peek * 0.31 + 0.055 * w.fall * sin(4.7 * t));
     b.Chest.local(
@@ -830,7 +840,7 @@ export class Motion {
       // Scapulae slide around the ribcage at full reach. Move the shoulder
       // girdle a few centimetres before asking the elbow to straighten.
       const line = wrist.clone().sub(origin);
-      const advance = clamp(line.length() - 0.562, 0, 0.067);
+      const advance = clamp(line.length() - 0.562, 0, 0.067 + c.extend);
       if (advance > 0) {
         const move = line.normalize().multiplyScalar(advance).applyQuaternion(b.Chest.rotation.clone().invert());
         clavicle.bone.position.add(move);

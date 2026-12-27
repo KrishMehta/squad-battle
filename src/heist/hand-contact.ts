@@ -9,6 +9,58 @@ import type { Player } from './motion';
 import { byDoor } from './plan';
 import { lerp, limit, relative, swing, trace, type Leaves } from './space';
 
+const smooth = (x: number) => x * x * (3 - 2 * x);
+
+// The fingers arrive before the page is lifted. The far edge clears the
+// table before it turns. Sample from the mission clock so a resumed hold
+// does not replay a reach or depend on how many frames have drawn.
+export function pickup(age: number | undefined, range: number, reduced: boolean) {
+  // The interaction radius also permits retrieving distant evidence.
+  // Only lean over a desk when its near edge is within physical reach.
+  if (age == null || reduced || range > 1.53 || age >= 0.55) return;
+  const grasp = smooth(limit(age / 0.176));
+  const lift = smooth(limit((age - 0.187) / 0.363));
+  const twist = smooth(limit((age - 0.263) / 0.262));
+  const support = smooth(limit((age - 0.174) / 0.226));
+  const advance = smooth(limit((range - 0.648) / 0.63)) * grasp * (1 - lift);
+  return { grasp, lift, twist, support, advance };
+}
+
+export const cup = (weight: number): Grasp => ({
+  fingers: [0.18, 0.22, -0.94], palm: [0.13, 1, 0.22], curl: 0.26, weight, thumb: [-0.12, 0.4, -0.6]
+});
+
+export function pinch(pose: RiderPose, p: Player, take: NonNullable<ReturnType<typeof pickup>>, light?: Vector3) {
+  if (!pose.rightHand || !pose.rightGrip) return;
+  // Clear the desk lip, approach palm down, then turn the wrist to pinch
+  // the edge between the thumb and curled fingers.
+  const { twist, support } = take;
+  const grip = pose.rightGrip;
+  pose.rightHand.y += (0.158 + 0.324 * p.low) * Math.sin(Math.PI * take.grasp);
+  grip.fingers[1] = lerp(-0.186, grip.fingers[1], twist);
+  grip.fingers[2] = lerp(-1, grip.fingers[2], twist);
+  grip.palm[0] *= 0.32 + 0.68 * twist;
+  grip.palm[1] = lerp(-1, grip.palm[1], twist);
+  grip.curl = lerp(0.061, grip.curl, twist);
+
+  if (!pose.leftHand || !pose.leftGrip) return;
+  const arc = Math.sin(Math.PI * support);
+  if (light) {
+    // Keep the light cupped until the other hand has the paper.
+    pose.leftHand = light.lerp(pose.leftHand, support);
+    pose.leftHand.x -= Math.cos(p.yaw) * arc * 0.086;
+    pose.leftHand.z -= Math.sin(p.yaw) * arc * 0.086;
+    const rest = cup(1);
+    for (const key of ['fingers', 'palm', 'thumb'] as const) {
+      const a = rest[key], b = pose.leftGrip[key];
+      if (a && b) for (let i = 0; i < 3; i++) b[i] = lerp(a[i], b[i], support);
+    }
+    pose.leftGrip.weight += 1 - support;
+    pose.leftGrip.curl = lerp(rest.curl, pose.leftGrip.curl, support);
+  }
+  pose.leftHand.y += (light ? 0.046 : 0.079 + 0.236 * p.low) * arc;
+}
+
 /** The simulation tracks the latch axle in the middle of a door leaf.
  * Hook the brass ring on the face currently turned toward the player. */
 export function ringPoint(mark: Point, p: Point, angle: number) {

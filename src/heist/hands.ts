@@ -5,7 +5,7 @@ import type { Grasp } from '../rider/pose';
 import { Batch } from '../scene/kit';
 import type { Point } from '../sim/course';
 import { Frame, gold, half, oak, walnut, type Atelier } from './craft';
-import { cradle, reach } from './hand-contact';
+import { cradle, cup, pickup, pinch, reach } from './hand-contact';
 import { Hardware } from './hand-props';
 import { dossier, files } from './intelligence';
 import type { Interior } from './interior';
@@ -17,6 +17,7 @@ import { distance as distanceTo, lerp, limit, relative, trace, type Leaves } fro
 
 export interface Hold {
   file?: string;
+  pickupAge?: number;
   door?: string;
   rolling?: boolean;
   turn?: number;
@@ -117,9 +118,7 @@ function parcel(art: Atelier, hardware: Hardware) {
   return root;
 }
 
-const cup = (weight: number): Grasp => ({
-  fingers: [0.18, 0.22, -0.94], palm: [0.13, 1, 0.22], curl: 0.26, weight, thumb: [-0.12, 0.4, -0.6]
-});
+const deskYaw = (x: number) => x * 0.37 % 0.4 - 0.19;
 const grip = (side: number, weight = 1): Grasp => ({
   fingers: [-side * 0.31, 0.68, -0.94], palm: [-side, -0.08, 0.22], curl: 0.3, weight
 });
@@ -143,10 +142,10 @@ export class Hands {
   private readonly wrist = new T.Vector3();
   private readonly fingers = new T.Vector3();
   private readonly moving = new T.Vector3();
-  private readonly original = new T.Vector3();
   private scale = 0;
   private readonly corner = new T.Vector3();
   private readonly aim = new T.Vector3();
+  private readonly resting = new T.Quaternion();
 
   constructor(readonly env: Interior, readonly rider: Rider) {
     const art = env.art;
@@ -156,9 +155,6 @@ export class Hands {
     // sheet stays legible beside a candle without changing the wall chart.
     const face = art.scroll.clone();
     face.side = T.FrontSide;
-    face.color.set(0x897f77);
-    face.emissive.set(0xfff8f2);
-    face.emissiveIntensity = 0.54;
     this.paper = new T.Mesh(new T.PlaneGeometry(1, 1, 64, 10), face);
     this.reverse = art.print('reverse', () => {
       const c = vellum(424, 544, 747);
@@ -184,7 +180,7 @@ export class Hands {
       this.root.add(g);
       if (file.kind === 'paper') {
         const mat = art.print('doc-' + file.id, () => dispatch(file.name, file.author, file.text));
-        art.panel(g, mat, [0, 0, 0], 0.323, 0.417, file.x * 0.37 % 0.4 - 0.19, -half);
+        art.panel(g, mat, [0, 0, 0], 0.323, 0.417, deskYaw(file.x), -half);
         art.shadow(g, [0.012, -0.005, 0.014], 0.53, 0.67);
       } else if (file.kind === 'object') {
         this.hardware.mount(file.id, g);
@@ -227,7 +223,8 @@ export class Hands {
     };
     const weight = 1 - Math.exp(-dt * 13);
     const reading = !!hold.file || !!hold.atlas || !!hold.present;
-    const object = hold.file && dossier[hold.file].kind === 'object' ? this.things.get(hold.file) : undefined;
+    const file = hold.file ? dossier[hold.file] : undefined;
+    const object = file?.kind === 'object' ? this.things.get(file.id) : undefined;
     const carrying = !!hold.carry && !reading;
     const signal = p.gesture > 0 && !reading;
     this.carrying += (Number(carrying) - this.carrying) * weight;
@@ -247,6 +244,15 @@ export class Hands {
       const safe = trace(eye, front, leaves, pad);
       return this.moving.copy(eye).lerp(front, safe);
     };
+    const litHand = (depth: number) => {
+      const x = -Math.min(0.483, 0.262 / (depth * lens * aspect));
+      const point = inView(depth, x, -0.743, 0.135).clone();
+      // Flush against the desk, lift the palm over the lip instead of
+      // pressing it back into the lens.
+      const raise = limit((0.268 - point.distanceTo(eye)) / 0.121);
+      if (raise > 0) point.lerp(inView(depth, -0.635, 0.058, 0.075), raise);
+      return point;
+    };
     const sway = Math.cos(p.gait) * 0.023 * amount;
     const breathe = env.engine.prefs.reduced ? 0 : Math.sin(p.breath) * 0.008;
 
@@ -262,31 +268,37 @@ export class Hands {
       cradle(roll, pose, p, leaves, this.carrying, tuck, sway);
     }
     paper.visible = reading && !object;
-    const inspecting = hold.file && !hold.offering;
+    const inspecting = !!file && !hold.offering;
     this.scale += ((inspecting ? hold.zoom ?? 0 : 0) - this.scale) * weight;
     const turn = inspecting ? hold.turn ?? 0 : 0, tilt = inspecting ? hold.incline ?? 0 : 0;
-    if (object) {
-      const t = this.reading;
-      const file = dossier[hold.file!];
-      this.original.copy(distanceTo(p, file) < 1.73 ? file : chest);
+    const range = file && inspecting ? distanceTo(p, file) : Infinity;
+    const take = pickup(hold.pickupAge, range, env.engine.prefs.reduced);
+    const t = take?.lift ?? (inspecting && env.engine.prefs.reduced ? 1 : this.reading);
+    const twist = take?.twist ?? 1;
+    if (take) pose.reach = { amount: take.advance, first: eyes };
+    const origin = take && file ? file : chest;
+    if (object && file) {
       const depth = hold.offering ? limit(0.393 * ratio ** 0.75 * Math.min(1, 1.76 / aspect), 0.217, 0.483) :
         limit((0.366 - 0.092 * this.scale) * ratio ** 0.71, 0.207, 0.49);
       const xOffset = hold.offering ? -0.646 : -0.238;
       const target = inView(depth, eyes ? xOffset : 0, hold.offering ? -0.192 : 0.055, 0.078);
       const flip = limit(Math.cos(turn) * 2.71, -1, 1);
       target.y += breathe * 0.51;
-      object.position.copy(this.original).lerp(target, t);
+      object.position.copy(origin).lerp(target, t);
       const angle = hold.offering && eyes ? -0.281 : turn;
-      object.rotation.set((1.358 + tilt) * t, -p.yaw + angle, 0.124, 'YXZ');
+      object.rotation.set((1.358 + tilt) * (take ? 1 : t), -p.yaw + angle, 0.124, 'YXZ');
+      if (take) {
+        object.position.y += 0.143 * Math.sin(t * Math.PI);
+        object.quaternion.slerp(this.resting.identity(), 1 - twist);
+      }
       const x = file.id === 'key' ? lerp(-0.113, 0.049, (flip + 1) / 2) : flip * (file.id === 'wax' ? 0.061 : 0.084);
       const z = file.id === 'key' ? 0 : lerp(0.062, 0.025, Math.abs(flip));
-      pose.rightHand = this.aim.set(x, 0.019, z).applyQuaternion(object.quaternion).add(object.position);
-      pose.rightGrip = { fingers: [-0.22, 1, -0.25], palm: [-1, 0.04, -0.37], curl: 0.63, weight: t };
+      pose.rightHand = this.aim.set(x, lerp(0.024, 0.019, twist), lerp(0.062, z, twist))
+        .applyQuaternion(object.quaternion).add(object.position);
+      pose.rightGrip = { fingers: [-0.22, 1, -0.25], palm: [-1, 0.04, -0.37], curl: 0.63, weight: take?.grasp ?? t };
     } else if (reading) {
-      const file = hold.file ? dossier[hold.file] : undefined;
       const presentation = !!hold.present;
       const open = presentation ? limit(hold.unfold ?? 1) : 1;
-      const t = this.reading;
       // Keep the dispatch clear of the controls and the officers in view.
       // The plan is itself a pointing surface in the first-person camera.
       const atlas = hold.atlas && eyes && camera;
@@ -322,20 +334,45 @@ export class Hands {
       // Tip the page without pushing the nearer two corners through the lens.
       const span = Math.abs(Math.sin(turn)) * 0.774 + Math.abs(Math.sin(tilt) * Math.cos(turn));
       const fit = Math.min(1, 1.021 / (1 + lens * portion * span));
-      const h = atlas ? 2 * lens * available * portion : limit(2 * lens * available * portion * fit, 0.12, 0.396);
-      const w = h * (file ? 0.774 : presentation ? 1.6 : 1400 / 920);
-      this.original.copy(file && distanceTo(p, file) < 1.7 ? file : chest);
-      paper.position.copy(this.original).lerp(front, t);
+      let sheetHeight = atlas ? 2 * lens * available * portion : limit(2 * lens * available * portion * fit, 0.12, 0.396);
+      const pitch = tilt - 0.063 - (take ? 0 : (1 - t) * 1.2);
       if (file && eyes && camera) {
         paper.quaternion.copy(camera.quaternion);
-        paper.rotateY(turn).rotateX(tilt - 0.063 - (1 - t) * 1.2).rotateZ(0.016);
+        paper.rotateY(turn).rotateX(pitch).rotateZ(0.016);
       } else {
-        paper.rotation.set(limit(look, -0.46, 0.26) - 0.063 + tilt - (1 - t) * 1.2, -p.yaw + turn, 0.016, 'YXZ');
+        paper.rotation.set(limit(look, -0.46, 0.26) + pitch, -p.yaw + turn, 0.016, 'YXZ');
         if (atlas) paper.quaternion.slerp(camera.quaternion, t);
+      }
+      let clearance = 1;
+      if (inspecting) {
+        // A crouching reader can see over a desk even when the lower
+        // corners cannot. Fit all four rays, keeping the same screen size.
+        for (const x of [-0.387, 0.387]) for (const y of [-0.5, 0.5]) {
+          const point = this.corner.set(x * sheetHeight, y * sheetHeight, 0.008).applyQuaternion(paper.quaternion).add(front);
+          clearance = Math.min(clearance, trace(eye, point, leaves, 0.026));
+        }
+        clearance = Math.max(0.26, clearance);
+        sheetHeight *= clearance;
+        front.lerp(eye, 1 - clearance);
+        front.y += (1 - clearance) * sheetHeight * 0.132 * (1 - this.scale);
+      }
+      const h = take ? lerp(0.417, sheetHeight, t) : sheetHeight;
+      const w = h * (file ? 0.774 : presentation ? 1.6 : 1400 / 920);
+      paper.position.copy(origin).lerp(front, t);
+      if (take && file) {
+        paper.position.y += (0.089 + 0.092 * limit((range - 0.78) / 0.48)) * Math.sin(t * Math.PI);
+        this.resting.setFromEuler(new T.Euler(-half, deskYaw(file.x), 0, 'YXZ'));
+        paper.quaternion.slerp(this.resting, 1 - twist);
       }
       paper.scale.set(w, h, atlas ? Math.min(0.71, available * 2) : 1);
       const source = file ? env.art.print('doc-' + file.id, () => dispatch(file.name, file.author, file.text)) :
         presentation ? env.art.globe : env.art.scroll;
+      // Match the flat desk print at contact. Flex the free corners and
+      // bring in the warm transmitted light once the sheet leaves the desk.
+      const flex = take ? Math.min(1, t * 3.6) : 1;
+      paper.material.color.set(0x897f77).lerp(source.color, 1 - flex);
+      paper.material.emissive.set(0xfff8f2).lerp(source.emissive, 1 - flex);
+      paper.material.emissiveIntensity = lerp(source.emissiveIntensity, 0.54, flex);
       paper.material.map = paper.material.emissiveMap = source.map;
       const { position: pos, uv } = paper.geometry.attributes;
       // The drawing does not stretch. The unopened sheet winds around
@@ -348,7 +385,7 @@ export class Hands {
         const curl = radius * Math.sin(a) / w;
         pos.setX(i, Math.sign(x) * (Math.min(Math.abs(x), edge) + curl));
         const ripple = 0.004 * Math.sin(7 * x + y * 3 + 1.7 * clock) * (0.55 + y);
-        pos.setZ(i, 0.033 * x * x + ripple + radius * (1 - Math.cos(a)));
+        pos.setZ(i, (0.033 * x * x + ripple) * flex + radius * (1 - Math.cos(a)));
       }
       pos.needsUpdate = true;
       paper.geometry.computeVertexNormals();
@@ -356,16 +393,19 @@ export class Hands {
       // regrips the reverse. One hand always keeps hold of the paper.
       const normal = this.aim.set(0, 0, 1).applyQuaternion(paper.quaternion);
       const facing = normal.dot(this.corner.copy(eye).sub(paper.position).normalize());
-      const handedness = hold.file ? limit(facing * 2.18, -1, 1) : 1;
+      const handedness = hold.file ? lerp(1, limit(facing * 2.18, -1, 1), twist) : 1;
       const sideGrip = Math.abs(handedness);
       for (const side of [-1, 1]) {
-        const inset = atlas && side < 0 ? 1.008 : presentation ? 1.025 : 1.091;
-        const x = side * handedness * edge * w * inset;
+        // Give the text the same margin when a close desk brings the
+        // edge of the sheet and the fingers nearer the reader.
+        const margin = (1 - clearance) * sideGrip;
+        const inset = atlas && side < 0 ? 1.008 : presentation ? 1.025 : 1.091 + margin * 0.26;
+        const x = side * handedness * edge * w * lerp(0.881, inset, twist);
         const fraction = side > 0 ? lerp(0.494, 0.321, sideGrip ** 3) : atlas ? 0.416 : 0.281;
-        const y = -h * (hold.offering && file ? 0.446 : fraction);
-        const z = handedness * (side < 0 ? 0.021 : 0.005 + 0.026 * (1 - open));
+        const y = -h * (hold.offering && file ? 0.446 : lerp(0.494, fraction + margin * 0.171, twist));
+        const z = handedness * lerp(0.011, side < 0 ? 0.021 : 0.005 + 0.026 * (1 - open), twist);
         const target = new T.Vector3(x, y, z).applyQuaternion(paper.quaternion).add(paper.position);
-        const fingers = grip(side, side > 0 ? t : t * sideGrip ** 2);
+        const fingers = grip(side, side > 0 ? take?.grasp ?? t : (take?.support ?? t) * sideGrip ** 2);
         if (side > 0 && sideGrip < 1) {
           fingers.fingers = [lerp(-0.53, -0.31, sideGrip), lerp(0.58, 0.68, sideGrip), lerp(-0.77, -0.94, sideGrip)];
           fingers.curl += 0.174 * (1 - sideGrip);
@@ -398,9 +438,9 @@ export class Hands {
       if (this.glow > 0.035 && !carrying) {
         let depth = (0.404 + sway * 0.63) * ratio ** 0.48;
         if (hold.rolling && hold.reach) depth = limit(hold.reach.x - eye.x - 0.23, 0.164, depth);
-        const left = inView(depth, -Math.min(0.483, 0.262 / (depth * lens * aspect)), -0.743, 0.135);
+        const left = litHand(depth);
         left.y += 0.49 * breathe + 0.28 * sway;
-        pose.leftHand = left.clone();
+        pose.leftHand = left;
         pose.leftGrip = cup(this.glow);
       }
       if (signal) {
@@ -416,6 +456,7 @@ export class Hands {
       }
       if (hold.reach) reach(pose, p, chest, hold, leaves, Math.min(1, this.reaching * 1.14, hold.extend ?? 1));
     }
+    if (take) pinch(pose, p, take, p.flame && !object ? litHand(0.404 * ratio ** 0.48) : undefined);
     rider.update(dt, pose);
     this.flame.visible = this.glow > 0.035;
     if (this.flame.visible) {
