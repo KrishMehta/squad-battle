@@ -74,6 +74,7 @@ test('Recover a real heist checkpoint when the latest save is truncated', () => 
   mission.step(1 / 120, idleInput());
   const checkpoint = mission.save();
   for (const damage of [{ leaves: {} }, { player: null }, { mates: [null] }, { guards: [] }, { recon: {} },
+    { slack: { office: 3 } }, { wards: { private: { ticks: [] } } }, { page: 'ward', ward: 'none' },
     { shutters: {} }, { shutters: { ...checkpoint.shutters, rows: [-1, 1, 3] } },
     { shutters: { ...checkpoint.shutters, shaded: [8] } }]) {
     const { book } = read({ slots: { story: { ...run, checkpoint, resume: { ...checkpoint, ...damage } } } });

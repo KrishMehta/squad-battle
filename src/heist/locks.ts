@@ -8,8 +8,10 @@ export const ticks = 12;
 export const wrap = (n: number) => (n + ticks * 8) % ticks;
 export const matched = (w: Ward, i: number) => w.ticks[i] === w.targets[i];
 
+const wardDoors = ['office', 'private', 'cloak'];
+
 export function ward(s: Operation, id: string) {
-  const index = ['office', 'private', 'cloak'].indexOf(id);
+  const index = wardDoors.indexOf(id);
   const n = s.seed * 17 + 13 * index;
   if (!s.wards[id]) {
     const targets = [wrap(n), wrap(n * 3 + 3), wrap(n * 5 - 2)];
@@ -22,6 +24,27 @@ export function ward(s: Operation, id: string) {
     w.ring = ++w.help;
   }
   return w;
+}
+
+function releaseWard(s: Operation, id: string, field: Field) {
+  const w = ward(s, id);
+  if (!w.ticks.every((_, j) => matched(w, j))) return false;
+  const o = byDoor[id], d = s.leaves[id];
+  d.released = true;
+  field.nav.refresh();
+  field.cue('ward', latch(o, 0));
+  if (s.page === 'ward' && s.ward === id) close(s);
+  tip(s, o.alarm && !d.muted ? 'Ward open · {peek} first to keep the door silent' : 'The ward is down. Open the door.');
+  return true;
+}
+
+// Nadine may finish a ring after the player has already aligned the others
+// and stepped away. Completing that cast should never dismiss another page.
+export function assistWards(s: Operation, field: Field) {
+  for (const id of wardDoors) {
+    if (!s.slack[id] || !s.wards[id] || s.leaves[id].released) continue;
+    if (releaseWard(s, id, field)) field.say('Nadine', 'That was the last thread. The ward is down.');
+  }
 }
 
 export function rotateWard(s: Operation, id: string, field: Field) {
@@ -45,18 +68,11 @@ export function rotateWard(s: Operation, id: string, field: Field) {
   w.ticks[i] = wrap(w.ticks[i] + sign);
   if (i < 2) w.ticks[i + 1] = wrap(w.ticks[i + 1] + (i === 1 ? -1 : 1) * sign);
   field.cue(matched(w, i) ? 'unlock' : 'lock', p, 0.64);
-  if (w.ticks.every((_, j) => matched(w, j))) {
-    s.leaves[o.id].released = true;
-    field.nav.refresh();
-    field.cue('ward', p);
-    close(s);
-    tip(s, o.alarm && !s.leaves[o.id].muted ? 'Ward open · {peek} first to keep the door silent' : 'The ward is down. Open the door.');
-  } else {
-    if (matched(w, i) && i < 2) w.ring++;
-    if (i > 0 && !matched(w, i - 1)) {
-      w.errors++;
-      if (w.errors % 6 === 1) field.noise(o, 8, 'knot');
-    }
+  if (releaseWard(s, o.id, field)) return;
+  if (matched(w, i) && i < 2) w.ring++;
+  if (i > 0 && !matched(w, i - 1)) {
+    w.errors++;
+    if (w.errors % 6 === 1) field.noise(o, 8, 'knot');
   }
 }
 

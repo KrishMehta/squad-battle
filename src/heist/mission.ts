@@ -5,7 +5,7 @@ import { aim, target } from './focus';
 import { dossier, prizes, type Submission } from './intelligence';
 import { collect, discuss, extract, followRoad, inspect } from './investigation';
 import { exposure } from './lights';
-import { rotateWard } from './locks';
+import { assistWards, rotateWard } from './locks';
 import { head, pointAlong, walk } from './motion';
 import { coords, swingDoors, type Field } from './movement';
 import { Navigator } from './navigation';
@@ -45,6 +45,7 @@ export class Mission {
         cue(name, point, strength, blocked);
       }
     };
+    if (old) assistWards(s, this.field);
   }
 
   save() {
@@ -287,7 +288,9 @@ export class Mission {
       s.aiTime -= tick;
       s.exposed = exposure(p, s.extinguished);
       studyWatch(s, tick, field);
+      const casts = s.casts;
       coordinate(s, tick, field);
+      if (s.casts !== casts) assistWards(s, field);
       patrol(s, tick, field);
       encounter(s, field);
       whisper(s, field);

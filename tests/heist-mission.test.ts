@@ -157,6 +157,51 @@ for (const id of ['office', 'private', 'cloak']) test('Solve the linked rings at
   assert.equal(s.leaves[id].alarmed, false);
 });
 
+for (const keepOpen of [false, true]) test('Nadine can finish a partially aligned ward ' +
+  (keepOpen ? 'while Violet is holding it' : 'after Violet steps away'), () => {
+  const { s, game, tap, choose, tick } = play();
+  game.begin();
+  s.guards = [];
+  s.items.push('knots');
+  s.player = entrant(0, -104.57);
+  s.player.yaw = heading(s.player, byDoor.office);
+  Object.assign(mate(s, 'Nadine'), mobile(-0.75, -104.7));
+  tap('use');
+  assert.equal(s.page, 'ward');
+  const w = ward(s, 'office');
+  choose('ring2');
+  for (let j = 0; j < 12 && !matched(w, 2); j++) choose('cw');
+  assert.equal(s.leaves.office.released, false);
+  tap('back');
+  tap('signal');
+  if (s.page === 'members') choose('select/Nadine');
+  assert.equal(s.selected, 'Nadine');
+  choose('order/cast');
+  if (keepOpen) tap('use');
+  const version = game.field.nav.version;
+  tick(4 * 120);
+  assert.equal(s.slack.office, 2);
+  assert.ok(w.ticks.every((_, i) => matched(w, i)));
+  assert.equal(s.leaves.office.released, true);
+  assert.equal(s.page, '');
+  assert.ok(game.field.nav.version > version);
+  assert.equal(s.leaves.office.goal, 0);
+  const restored = new Mission({ ...setup, restored: game.save() });
+  assert.equal(restored.s.leaves.office.released, true);
+  // A save made on the older version can still have three aligned rings behind a closed seal.
+  const previous = game.save();
+  previous.leaves.office.released = false;
+  previous.page = keepOpen ? 'ward' : 'map';
+  const resumed = new Mission({ ...setup, restored: previous });
+  assert.equal(resumed.s.leaves.office.released, true);
+  assert.equal(resumed.s.page, keepOpen ? '' : 'map');
+  tap('peek');
+  tick(75);
+  tap('use');
+  assert.equal(Math.abs(s.leaves.office.goal), 1);
+  assert.equal(s.leaves.office.alarmed, false);
+});
+
 test('An office investigation survives mid-document restore and needs a physical assistant to lift the chart', () => {
   const { game, s, choose, tap, tick } = play();
   s.stage = 'study'; s.plan.set = true; s.intro = 30;

@@ -112,6 +112,12 @@ function usableSnapshot(value: unknown, run: Run) {
   // The v1 map has twenty swinging doors and nine companions.
   if (!object(s.leaves) || Object.keys(s.leaves).length < 20 ||
       !Object.values(s.leaves).every(d => object(d) && Number.isFinite(d.open))) return false;
+  const dial = (values: number[]) => Array.isArray(values) && values.length === 3 &&
+    values.every(n => Number.isInteger(n) && n >= 0 && n < 12);
+  const ring = (n: number) => Number.isInteger(n) && n >= 0 && n <= 2;
+  if (!Object.values(s.slack).every(ring) || !Object.values(s.wards).every(w =>
+    w && dial(w.ticks) && dial(w.targets) && ring(w.ring) && ring(w.help) && w.ring >= w.help)) return false;
+  if (s.page === 'ward' && !['office', 'private', 'cloak'].includes(s.ward)) return false;
   const actor = (a: Operation['mates'][number] | Operation['guards'][number]) =>
     object(a) && typeof a.name === 'string' && Array.isArray(a.path) && [a.x, a.y, a.z, a.yaw].every(Number.isFinite);
   if (!Array.isArray(s.mates) || s.mates.length !== 9 || !s.mates.every(c => actor(c) && object(c.aim))) return false;
