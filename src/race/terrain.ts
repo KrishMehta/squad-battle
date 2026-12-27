@@ -1,10 +1,31 @@
 import { clamp, PI, TAU } from '../sim/course';
-import type { Ground } from '../sim/land';
+import { translate, type Ground } from '../sim/land';
+import { legs } from './route';
 
 // The flight field ends inside the 970 m radius where the six alpine meshes
 // begin. This race crosses that seam several times. Read the same elevation
 // samples as the renderer so changing detail never changes flight physics.
 const rows = 129, cols = 257;
+
+export const span = { x: 285, y: -18, z: 218, radius: 42, depth: 5 };
+export const towers = [
+  ...[2, -7, -10, 20, -28, 28, -29, 30, -32, 40, -50, 55, 61, 63, -65, 69].map(i => {
+    const p = legs[Math.abs(i)].outside;
+    const at = translate(p, p.yaw, 0, Math.sign(i) * (p.width + 16), 13);
+    return { ...at, radius: 8.5 };
+  }),
+  ...[-1, 1].map(i => ({ x: span.x + i * 47, y: 6, z: span.z, radius: 10 }))
+];
+
+export function soffit(x: number) {
+  const u = clamp(Math.abs(x - span.x) / span.radius);
+  return span.y - 43 + 34 * Math.sqrt(1 - u * u);
+}
+
+export function bridgeHit(x: number, y: number, z: number, pad: number) {
+  return Math.abs(z - span.z) < span.depth + pad && Math.abs(x - span.x) < span.radius + pad &&
+    y + pad > soffit(x) && y - pad < span.y + 2;
+}
 
 export class RaceTerrain {
   constructor(readonly valley: Ground, readonly alpine: Int16Array) {
@@ -31,9 +52,19 @@ export class RaceTerrain {
     return height;
   }
 
-  top(x: number, z: number, extra = 0) {
+  earth(x: number, z: number, extra = 0) {
     const r = Math.hypot(x, z);
     const basin = Math.max(Math.abs(x), Math.abs(z)) <= 1370 ? this.valley.top(x, z, extra) : -Infinity;
     return r < 970 ? basin : Math.max(basin, this.ridge(x, z, r));
+  }
+
+  top(x: number, z: number, extra = 0) {
+    let height = this.earth(x, z, extra);
+    for (const tower of towers) {
+      if (Math.abs(x - tower.x) > tower.radius + extra) continue;
+      const radius = tower.radius + extra;
+      if ((x - tower.x) ** 2 + (z - tower.z) ** 2 < radius ** 2) height = Math.max(height, tower.y);
+    }
+    return height;
   }
 }
