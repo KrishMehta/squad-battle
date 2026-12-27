@@ -27,6 +27,7 @@ export interface Hold {
   extend?: number;
   unfold?: number;
   present?: boolean;
+  offering?: boolean;
   drawer?: number;
   collected?: string[];
 }
@@ -256,18 +257,22 @@ export class Hands {
       cradle(roll, pose, p, leaves, this.carrying, tuck, sway);
     }
     paper.visible = reading && !object;
-    this.scale += ((hold.file ? hold.zoom ?? 0 : 0) - this.scale) * weight;
-    const turn = hold.file ? hold.turn ?? 0 : 0, tilt = hold.file ? hold.incline ?? 0 : 0;
+    const inspecting = hold.file && !hold.offering;
+    this.scale += ((inspecting ? hold.zoom ?? 0 : 0) - this.scale) * weight;
+    const turn = inspecting ? hold.turn ?? 0 : 0, tilt = inspecting ? hold.incline ?? 0 : 0;
     if (object) {
       const t = this.reading;
       const file = dossier[hold.file!];
       this.original.copy(distanceTo(p, file) < 1.73 ? file : chest);
-      const depth = limit((0.366 - 0.092 * this.scale) * ratio ** 0.71, 0.207, 0.49);
-      const target = inView(depth, eyes ? -0.238 : 0, 0.055, 0.078);
+      const depth = hold.offering ? limit(0.393 * ratio ** 0.75 * Math.min(1, 1.76 / aspect), 0.217, 0.483) :
+        limit((0.366 - 0.092 * this.scale) * ratio ** 0.71, 0.207, 0.49);
+      const xOffset = hold.offering ? -0.646 : -0.238;
+      const target = inView(depth, eyes ? xOffset : 0, hold.offering ? -0.192 : 0.055, 0.078);
       const flip = limit(Math.cos(turn) * 2.71, -1, 1);
       target.y += breathe * 0.51;
       object.position.copy(this.original).lerp(target, t);
-      object.rotation.set((1.358 + tilt) * t, -p.yaw + turn, 0.124, 'YXZ');
+      const angle = hold.offering && eyes ? -0.281 : turn;
+      object.rotation.set((1.358 + tilt) * t, -p.yaw + angle, 0.124, 'YXZ');
       const x = file.id === 'key' ? lerp(-0.113, 0.049, (flip + 1) / 2) : flip * (file.id === 'wax' ? 0.061 : 0.084);
       const z = file.id === 'key' ? 0 : lerp(0.062, 0.025, Math.abs(flip));
       pose.rightHand = this.aim.set(x, 0.019, z).applyQuaternion(object.quaternion).add(object.position);
@@ -281,10 +286,22 @@ export class Hands {
       // The plan is itself a pointing surface in the first-person camera.
       const atlas = hold.atlas && eyes && camera;
       const depth = limit((hold.atlas ? 0.317 : 0.398 - this.scale * 0.066) * ratio ** 0.746, 0.239, 0.496);
-      const portion = presentation ? Math.min(0.323, aspect * (0.29 - 0.048 * ratio) / 1.6) :
-        hold.atlas ? Math.min(0.674, aspect * 0.317) : 0.658 + this.scale * 0.135;
-      const dx = !eyes ? 0 : presentation ? -0.608 : hold.atlas ? -0.421 : aspect > 2 ? -0.302 : -0.217;
-      const front = inView(depth, dx, presentation ? -0.126 : 0.016 + this.scale * 0.053, 0.043);
+      let portion = 0.658 + this.scale * 0.135;
+      let dx = aspect > 2 ? -0.302 : -0.217;
+      let dy = 0.016 + this.scale * 0.053;
+      if (hold.atlas) {
+        portion = Math.min(0.674, aspect * 0.317);
+        dx = -0.421;
+      } else if (presentation) {
+        portion = Math.min(0.323, aspect * (0.29 - 0.048 * ratio) / 1.6);
+        dx = -0.608;
+        dy = -0.126;
+      } else if (hold.offering) {
+        portion = Math.min(0.441, 0.24 * aspect);
+        dx = -0.654;
+        dy = -0.031;
+      }
+      const front = inView(depth, eyes ? dx : 0, dy, 0.043);
       front.y += breathe * 0.51;
       let available = Math.min(depth, front.distanceTo(eye));
       if (atlas) {
@@ -339,7 +356,8 @@ export class Hands {
       for (const side of [-1, 1]) {
         const inset = atlas && side < 0 ? 1.008 : presentation ? 1.025 : 1.091;
         const x = side * handedness * edge * w * inset;
-        const y = -h * (side > 0 ? lerp(0.494, 0.321, sideGrip ** 3) : atlas ? 0.416 : 0.281);
+        const fraction = side > 0 ? lerp(0.494, 0.321, sideGrip ** 3) : atlas ? 0.416 : 0.281;
+        const y = -h * (hold.offering && file ? 0.446 : fraction);
         const z = handedness * (side < 0 ? 0.021 : 0.005 + 0.026 * (1 - open));
         const target = new T.Vector3(x, y, z).applyQuaternion(paper.quaternion).add(paper.position);
         const fingers = grip(side, side > 0 ? t : t * sideGrip ** 2);
