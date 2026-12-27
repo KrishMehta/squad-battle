@@ -5,13 +5,14 @@ import type { Grasp } from '../rider/pose';
 import { Batch } from '../scene/kit';
 import type { Point } from '../sim/course';
 import { Frame, gold, half, oak, walnut, type Atelier } from './craft';
+import { cradle, reach } from './hand-contact';
 import { Hardware } from './hand-props';
 import { dossier, files } from './intelligence';
 import type { Interior } from './interior';
 import { eyeHeight, type Player } from './motion';
 import { dispatch, stamp, vellum } from './paper';
 import { chamber, floorY } from './plan';
-import { distance as distanceTo, limit, relative, trace, type Leaves } from './space';
+import { distance as distanceTo, lerp, limit, relative, trace, type Leaves } from './space';
 
 export interface Hold {
   file?: string;
@@ -70,7 +71,7 @@ function lantern() {
   return new T.Mesh(new T.PlaneGeometry(0.39, 0.398), material);
 }
 
-function parcel(art: Atelier) {
+function parcel(art: Atelier, hardware: Hardware) {
   const root = new T.Group(), b = new Batch();
   const f = new Frame(b, 0, 0, 0);
   const cover = art.print('binding', () => {
@@ -91,18 +92,25 @@ function parcel(art: Atelier) {
     }
     return pen;
   });
-  const skin = new T.Mesh(new T.CylinderGeometry(0.061, 0.061, 1.042, 28), cover);
-  skin.rotation.z = half; skin.castShadow = skin.receiveShadow = true;
+  const skin = new T.Mesh(new T.CylinderGeometry(0.061, 0.061, 1.042, 48), cover);
+  skin.rotation.z = half; skin.rotateY(Math.PI);
+  skin.castShadow = skin.receiveShadow = true;
   root.add(skin);
   f.rod('timber', [-0.519, -0.016, 0.058], [0.519, -0.016, 0.058], 0.004, 0xa3654c, 6);
-  f.rod('paint', [0.19, 0.001, 0.059], [0.19, 0.001, 0.077], 0.031, 0x8f1c18, 14);
+  f.rod('paint', [0.19, 0.001, 0.059], [0.19, 0.001, 0.077], 0.031, 0x99251b, 23);
+  f.ring('paint', 0.19, 0.001, 0.077, 0.028, 0.0036, 0xe63328);
+  f.ring('brass', 0.19, 0.001, 0.077, 0.021, 0.001, gold);
+  for (const s of [-1, 1]) for (const y of [0.003, -0.003]) {
+    f.rod('brass', [0.19, y - 0.005, 0.078], [0.19 + s * 0.013, y + 0.006, 0.078],
+      0.002, gold, 6, 0.36);
+  }
   for (const sign of [-1, 1]) {
     f.rod('timber', [0.515 * sign, 0, 0], [0.64 * sign, 0, 0], 0.047, walnut, 12);
     f.rod('brass', [0.566 * sign, 0, 0], [0.612 * sign, 0, 0], 0.064, gold, 12);
     f.rod('timber', [0.174 * sign, 0, 0], [0.21 * sign, 0, 0], 0.065, 0x8d3b24, 18);
     for (const x of [0.176, 0.206]) f.rod('brass', [x * sign, 0, 0], [(x + 0.003) * sign, 0, 0], 0.066, gold, 24);
   }
-  b.bake(art.kit, root);
+  hardware.bake(b, root);
   return root;
 }
 
@@ -111,12 +119,6 @@ const cup = (weight: number): Grasp => ({
 });
 const grip = (side: number, weight = 1): Grasp => ({
   fingers: [-side * 0.31, 0.68, -0.94], palm: [-side, -0.08, 0.22], curl: 0.3, weight
-});
-const contact = (weight: number): Grasp => ({
-  fingers: [-0.16, 0.3, -0.85], palm: [0, -1, -0.12], curl: 0.22, weight
-});
-const gripMap = (weight: number): Grasp => ({
-  fingers: [0, 0.52, -0.96], palm: [0, 1, 0.66], curl: 0.84, weight
 });
 
 export class Hands {
@@ -128,6 +130,8 @@ export class Hands {
   readonly things = new Map<string, T.Group>();
   private readonly hardware: Hardware;
   private glow = 0;
+  private tucked = 0;
+  private reaching = 0;
   private carrying = 0;
   private reading = 0;
   private readonly handBone: T.Object3D;
@@ -143,7 +147,7 @@ export class Hands {
   constructor(readonly env: Interior, readonly rider: Rider) {
     const art = env.art;
     this.hardware = new Hardware(art.kit);
-    this.roll = parcel(art);
+    this.roll = parcel(art, this.hardware);
     // Balance reflected light against a little transmitted light. The held
     // sheet stays legible beside a candle without changing the wall chart.
     const face = art.scroll.clone();
@@ -200,7 +204,7 @@ export class Hands {
   pose(p: Player, leaves: Leaves, hold: Hold, dt: number, clock: number, camera?: T.PerspectiveCamera) {
     const { rider, paper, env, roll } = this;
     const r = chamber(p.x, p.z)!;
-    const amount = Math.min(1, p.speed / 1.9);
+    const amount = env.engine.prefs.reduced ? 0 : Math.min(1, p.speed / 1.9);
     const speed = p.speed;
     const low = p.low;
     const look = p.pitch;
@@ -224,11 +228,6 @@ export class Hands {
     this.reading += (Number(reading) - this.reading) * weight;
     this.glow += (Number(p.flame && !reading) - this.glow) * weight;
     const chest = relative(p, p.yaw, 0.09 + low * 0.21, 0.35 * p.lean, height - 0.2);
-    const place = (ahead: number, across: number, up: number) => {
-      const end = relative(chest, p.yaw, ahead, across, up);
-      const f = trace(chest, end, leaves, 0.067);
-      return this.moving.copy(chest).lerp(end, f).clone();
-    };
     const eyes = camera ? camera.near < 0.05 : env.engine.prefs.first;
     const lens = eyes ? Math.tan((camera?.fov ?? env.engine.prefs.fov) * Math.PI / 360) : 0.695;
     const aspect = camera?.aspect ?? 1.7;
@@ -242,21 +241,22 @@ export class Hands {
       const safe = trace(eye, front, leaves, pad);
       return this.moving.copy(eye).lerp(front, safe);
     };
-    const follow = limit(look, -0.55, 0.45);
     const sway = Math.cos(p.gait) * 0.023 * amount;
-    const breathe = Math.sin(p.breath) * 0.008;
+    const breathe = env.engine.prefs.reduced ? 0 : Math.sin(p.breath) * 0.008;
 
+    this.reaching += (Number(!!hold.reach && !reading) - this.reaching) * (1 - Math.exp(-19 * dt));
+    const release = carrying && (!!hold.reach || signal);
+    this.tucked += (Number(release) - this.tucked) * (1 - Math.exp(-dt * 16));
     roll.visible = carrying;
     if (carrying) {
-      roll.position.copy(place(0.481, 0.128, -0.049 + sway * 0.64 + follow * 0.44));
-      roll.rotation.set(0, -p.yaw + 0.26, 0.155 + sway, 'YXZ');
-      const grasp = (x: number) => this.aim.set(x, 0.003, 0.059).applyQuaternion(roll.quaternion).add(roll.position).clone();
-      pose.leftHand = grasp(-0.283);
-      pose.rightHand = grasp(0.134);
-      pose.leftGrip = pose.rightGrip = gripMap(this.carrying);
+      const tuck = Math.max(this.tucked, 1 - this.carrying);
+      const depth = lerp(0.458, 0.361, tuck) * ratio ** 0.39;
+      roll.position.copy(inView(depth, -0.026 - 0.55 * tuck, -0.681 - 0.052 * tuck, 0.113));
+      roll.position.y += breathe * 0.46 + sway * 0.47;
+      cradle(roll, pose, p, leaves, this.carrying, tuck, sway);
     }
     paper.visible = reading && !object;
-    this.scale += ((hold.zoom ?? 0) - this.scale) * weight;
+    this.scale += ((hold.file ? hold.zoom ?? 0 : 0) - this.scale) * weight;
     const turn = hold.file ? hold.turn ?? 0 : 0, tilt = hold.file ? hold.incline ?? 0 : 0;
     if (object) {
       const t = this.reading;
@@ -264,12 +264,12 @@ export class Hands {
       this.original.copy(distanceTo(p, file) < 1.73 ? file : chest);
       const depth = limit((0.366 - 0.092 * this.scale) * ratio ** 0.71, 0.207, 0.49);
       const target = inView(depth, eyes ? -0.238 : 0, 0.055, 0.078);
-      const flip = Math.cos(turn) < 0 ? -1 : 1;
+      const flip = limit(Math.cos(turn) * 2.71, -1, 1);
       target.y += breathe * 0.51;
       object.position.copy(this.original).lerp(target, t);
       object.rotation.set((1.358 + tilt) * t, -p.yaw + turn, 0.124, 'YXZ');
-      const x = file.id === 'key' ? (flip > 0 ? 0.049 : -0.12) : flip * (file.id === 'wax' ? 0.061 : 0.084);
-      const z = file.id === 'key' ? 0 : 0.025;
+      const x = file.id === 'key' ? lerp(-0.113, 0.049, (flip + 1) / 2) : flip * (file.id === 'wax' ? 0.061 : 0.084);
+      const z = file.id === 'key' ? 0 : lerp(0.062, 0.025, Math.abs(flip));
       pose.rightHand = this.aim.set(x, 0.019, z).applyQuaternion(object.quaternion).add(object.position);
       pose.rightGrip = { fingers: [-0.22, 1, -0.25], palm: [-1, 0.04, -0.37], curl: 0.63, weight: t };
     } else if (reading) {
@@ -283,8 +283,8 @@ export class Hands {
       const depth = limit((hold.atlas ? 0.317 : 0.398 - this.scale * 0.066) * ratio ** 0.746, 0.239, 0.496);
       const portion = presentation ? Math.min(0.323, aspect * (0.29 - 0.048 * ratio) / 1.6) :
         hold.atlas ? Math.min(0.674, aspect * 0.317) : 0.658 + this.scale * 0.135;
-      const dx = !eyes ? 0 : presentation ? -0.608 : hold.atlas ? -0.441 : aspect > 2 ? -0.302 : -0.217;
-      const front = inView(depth, dx, presentation ? -0.126 : 0.016, 0.043);
+      const dx = !eyes ? 0 : presentation ? -0.608 : hold.atlas ? -0.421 : aspect > 2 ? -0.302 : -0.217;
+      const front = inView(depth, dx, presentation ? -0.126 : 0.016 + this.scale * 0.053, 0.043);
       front.y += breathe * 0.51;
       let available = Math.min(depth, front.distanceTo(eye));
       if (atlas) {
@@ -299,13 +299,18 @@ export class Hands {
       }
       // Tip the page without pushing the nearer two corners through the lens.
       const span = Math.abs(Math.sin(turn)) * 0.774 + Math.abs(Math.sin(tilt) * Math.cos(turn));
-      const fit = Math.min(1, 1.072 / (1 + lens * portion * span));
+      const fit = Math.min(1, 1.021 / (1 + lens * portion * span));
       const h = atlas ? 2 * lens * available * portion : limit(2 * lens * available * portion * fit, 0.12, 0.396);
       const w = h * (file ? 0.774 : presentation ? 1.6 : 1400 / 920);
       this.original.copy(file && distanceTo(p, file) < 1.7 ? file : chest);
       paper.position.copy(this.original).lerp(front, t);
-      paper.rotation.set(limit(look, -0.46, 0.26) - 0.063 + tilt - (1 - t) * 1.2, -p.yaw + turn, 0.016, 'YXZ');
-      if (atlas) paper.quaternion.slerp(camera.quaternion, t);
+      if (file && eyes && camera) {
+        paper.quaternion.copy(camera.quaternion);
+        paper.rotateY(turn).rotateX(tilt - 0.063 - (1 - t) * 1.2).rotateZ(0.016);
+      } else {
+        paper.rotation.set(limit(look, -0.46, 0.26) - 0.063 + tilt - (1 - t) * 1.2, -p.yaw + turn, 0.016, 'YXZ');
+        if (atlas) paper.quaternion.slerp(camera.quaternion, t);
+      }
       paper.scale.set(w, h, atlas ? Math.min(0.71, available * 2) : 1);
       const source = file ? env.art.print('doc-' + file.id, () => dispatch(file.name, file.author, file.text)) :
         presentation ? env.art.globe : env.art.scroll;
@@ -325,51 +330,93 @@ export class Hands {
       }
       pos.needsUpdate = true;
       paper.geometry.computeVertexNormals();
-      const facing = Math.cos(turn);
-      const handedness = facing < 0 ? -1 : 1;
+      // Slide along the bottom edge while the other hand releases and
+      // regrips the reverse. One hand always keeps hold of the paper.
+      const normal = this.aim.set(0, 0, 1).applyQuaternion(paper.quaternion);
+      const facing = normal.dot(this.corner.copy(eye).sub(paper.position).normalize());
+      const handedness = hold.file ? limit(facing * 2.18, -1, 1) : 1;
+      const sideGrip = Math.abs(handedness);
       for (const side of [-1, 1]) {
-        const x = side * handedness * edge * w * (presentation ? 1.025 : 1.091);
-        const y = -h * (side > 0 ? 0.321 : 0.281);
-        const z = handedness * (0.005 + 0.026 * (1 - open));
+        const inset = atlas && side < 0 ? 1.008 : presentation ? 1.025 : 1.091;
+        const x = side * handedness * edge * w * inset;
+        const y = -h * (side > 0 ? lerp(0.494, 0.321, sideGrip ** 3) : atlas ? 0.416 : 0.281);
+        const z = handedness * (side < 0 ? 0.021 : 0.005 + 0.026 * (1 - open));
         const target = new T.Vector3(x, y, z).applyQuaternion(paper.quaternion).add(paper.position);
-        const fingers = grip(side, t * limit(Math.abs(facing) * 2.4, 0.27, 1));
+        const fingers = grip(side, side > 0 ? t : t * sideGrip ** 2);
+        if (side > 0 && sideGrip < 1) {
+          fingers.fingers = [lerp(-0.53, -0.31, sideGrip), lerp(0.58, 0.68, sideGrip), lerp(-0.77, -0.94, sideGrip)];
+          fingers.curl += 0.174 * (1 - sideGrip);
+        }
+        if (side < 0) {
+          fingers.fingers = [0.27, 0.55, -0.91];
+          fingers.thumb = [-0.16, 0.21, -0.36];
+        }
         if (side > 0) { pose.rightHand = target; pose.rightGrip = fingers; }
         else { pose.leftHand = target; pose.leftGrip = fingers; }
       }
     } else {
-      if (this.glow > 0.035) {
-        pose.leftHand = place(0.431 + sway + low * 0.036, -0.236 + sway * 0.3, -0.056 + follow * 0.417 + breathe + sway * 0.29);
+      // Keep the supplied locomotion on the backswing. Only the leading
+      // hand comes into the periphery on a stride or a low approach.
+      const run = limit((speed - 2.4) / 1.85);
+      const guarded = Math.max(run, low * limit(speed / 1.09));
+      if (guarded && !carrying && !env.engine.prefs.reduced) {
+        const step = Math.cos(p.gait + 0.47 * run);
+        const side = step > 0 ? 1 : -1;
+        const lift = limit((Math.abs(step) - 0.25) / 0.75);
+        const weight = guarded * lift * lift * (3 - 2 * lift) * limit((look + 1.16) * 3) * limit((0.74 - look) * 4);
+        const hand = inView((0.37 + 0.045 * lift) * ratio ** 0.31, side * 0.463, -0.87 + 0.067 * lift, 0.134).clone();
+        const grasp: Grasp = {
+          fingers: [-0.24 * side, 0.28 + run * 0.28, -0.83], palm: [-0.861 * side, -0.19, -0.11],
+          curl: 0.35 + 0.448 * run, weight
+        };
+        if (side > 0) { pose.rightHand = hand; pose.rightGrip = grasp; }
+        else { pose.leftHand = hand; pose.leftGrip = grasp; }
+      }
+      if (this.glow > 0.035 && !carrying) {
+        let depth = (0.404 + sway * 0.63) * ratio ** 0.48;
+        if (hold.rolling && hold.reach) depth = limit(hold.reach.x - eye.x - 0.23, 0.164, depth);
+        const left = inView(depth, -Math.min(0.483, 0.262 / (depth * lens * aspect)), -0.743, 0.135);
+        left.y += 0.49 * breathe + 0.28 * sway;
+        pose.leftHand = left.clone();
         pose.leftGrip = cup(this.glow);
       }
       if (signal) {
-        const f = Math.sin(Math.PI * limit(p.gesture / 0.94));
-        pose.rightHand = place(0.466, 0.19 + 0.081 * f, 0.005 + follow * 0.31);
-        pose.rightGrip = { fingers: [0.02, 0.98, -0.39], palm: [0.08, 0.16, -0.98], curl: 0.12, weight: limit(f * 1.52) };
+        const progress = limit(1 - p.gesture / 0.94);
+        const raise = Math.sin(Math.PI * progress);
+        const sweep = Math.sin(Math.PI * 2 * progress);
+        const depth = (0.371 + 0.037 * raise) * ratio ** 0.46;
+        pose.rightHand = inView(depth, 0.431 + 0.112 * sweep, -0.529 + 0.304 * raise, 0.112);
+        pose.rightGrip = {
+          fingers: [-0.156 + 0.38 * sweep, 0.92, -0.4], palm: [0.13, -0.28, -0.94],
+          curl: 0.108 + 0.37 * (1 - raise), weight: limit(raise * 1.47)
+        };
       }
-      if (hold.reach) {
-        const reach = hold.extend ?? 1;
-        const target = new T.Vector3().copy(hold.reach);
-        const base = relative(chest, p.yaw, 0, 0.165);
-        this.aim.copy(target).sub(base).clampLength(0, 0.72);
-        pose.rightHand = this.aim.add(base);
-        pose.rightGrip = contact(reach);
-      }
+      if (hold.reach) reach(pose, p, chest, hold, leaves, Math.min(1, this.reaching * 1.14, hold.extend ?? 1));
     }
     rider.update(dt, pose);
     this.flame.visible = this.glow > 0.035;
     if (this.flame.visible) {
       this.handBone.getWorldPosition(this.wrist);
       this.tip.getWorldPosition(this.fingers);
-      this.flame.position.copy(this.wrist).lerp(this.fingers, 0.974);
-      this.flame.position.y += 0.089 + 0.008 * Math.cos(4.9 * clock);
+      this.flame.position.copy(this.wrist).lerp(this.fingers, carrying ? 0.89 : 0.786);
+      if (carrying) this.flame.position.copy(relative(this.flame.position, p.yaw, -0.019));
+      this.flame.position.y += (carrying ? 0.143 : 0.099) + 0.008 * Math.cos(4.9 * clock);
       this.flame.material.uniforms.time.value = clock;
       env.hand.position.copy(this.flame.position);
-      env.hand.position.y += 0.057;
+      env.hand.position.y += 0.074;
+      env.hand.color.set(0x3387ff);
       // A normalised point source at the fingertips would overexpose the
       // skin before reaching the table. Use a softer inverse-power falloff.
       env.hand.decay = 1.21;
     }
-    env.hand.intensity = this.glow * (2.32 + 0.104 * Math.sin(clock * 11.93) + 0.084 * Math.sin(clock * 29.3));
+    env.hand.intensity = this.glow * (1.934 + 0.104 * Math.sin(clock * 11.93) + 0.084 * Math.sin(clock * 29.3));
+    if (reading && !this.flame.visible) {
+      // A little light reflected from the vellum reaches the leather.
+      env.hand.position.copy(relative(object?.position ?? paper.position, p.yaw, -0.183, 0.035, -0.076));
+      env.hand.color.set(0xffdbad);
+      env.hand.decay = 1.27;
+      env.hand.intensity = 0.134;
+    }
     for (const [id, g] of this.things) {
       const item = dossier[id];
       if (g === object) { g.visible = true; continue; }

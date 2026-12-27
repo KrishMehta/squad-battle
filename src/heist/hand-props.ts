@@ -81,7 +81,13 @@ export class Hardware {
       m.emissiveIntensity = 0.085;
     }
     paint.color.set(0xfff4f0);
+    paint.emissive.set(0x661910);
+    paint.emissiveIntensity = 0.214;
     this.kit = { ...source, mat: { ...source.mat, brass, iron: steel, paint } };
+  }
+
+  bake(batch: Batch, root: T.Group) {
+    batch.bake(this.kit, root);
   }
 
   mount(id: string, root: T.Group) {
@@ -89,7 +95,7 @@ export class Hardware {
     if (id === 'clasp') clasp(f);
     else if (id === 'wax') seal(f);
     else key(f);
-    f.b.bake(this.kit, root);
+    this.bake(f.b, root);
   }
 
   dispose() {
