@@ -55,6 +55,10 @@ At a guarded door, use `O` to peek and watch the alarm thread. If a sentry pushe
 
 In the watch mess, turning the valve cools both hot latches and whistles at the landing. Signal Ridoc while looking at the wheel to cool the line in silence. He can also cool a single latch. The further he has to walk, the longer the order takes.
 
+When the watch closes in, you can still ask Rhiannon to fetch a document. Read it under Evidence once you reach cover.
+
+Use **Earlier checkpoints** from pause or a loss to return to an earlier phase of the heist. The squad, patrols, evidence and clock return to that moment. You lose later checkpoints and keep the race and mat results. If device storage runs low, the game tries to save your latest progress and keeps earlier checkpoints for the session.
+
 The three-hour clock takes 33 minutes at Standard speed, 36 on Guided and 27 on Expert. Squad orders slow the action to 21%. Reading, reconnaissance and planning still cost time. Reporting to the lectern stops the deadline before the hearing.
 
 ## Settings

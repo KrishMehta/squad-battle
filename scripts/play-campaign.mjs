@@ -237,6 +237,9 @@ try {
   const book = await page.evaluate(() => JSON.parse(localStorage.getItem('squad-battle.v1')));
   assert.equal(book.slots.story.standings[0].id, lose ? 12 : 19);
   assert.ok(book.slots.story.finished);
+  if (report.heist.outcome.stats.some(([key, value]) => key === 'Submission' && value === 'Classified military map')) {
+    assert.deepEqual(book.slots.story.earlier.map(s => s.stage), ['study', 'infiltration', 'scout']);
+  }
   assert.equal(book.history.length, 3);
   assert.deepEqual(errors, []);
   console.log(JSON.stringify(report));

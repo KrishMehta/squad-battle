@@ -5,11 +5,12 @@ import { continuous, duration, events, guides, legs, modes, orderBoard, ordinal,
 import type { Exhibit } from '../cinema';
 import type { Device, Leg, Mode, Outcome } from '../contracts';
 import { bondFor, bondLabel } from '../drake/bonds';
+import { remaining } from '../heist/clock';
 import { presets } from '../rider/pose';
 import { button, escape, icons, kbd, rule } from './dom';
 
 export type Screen = 'title' | 'slots' | 'new' | 'practice' | 'challenges' | 'gallery' | 'help' | 'settings' |
-  'credits' | 'pause' | 'result' | 'board' | 'records' | 'active' | 'loading' | 'error' | 'departure';
+  'credits' | 'pause' | 'earlier' | 'result' | 'board' | 'records' | 'active' | 'loading' | 'error' | 'departure';
 export interface Selection {
   rider: number;
   exhibit: Exhibit;
@@ -186,12 +187,28 @@ export function acknowledgements() {
     '<a rel="noopener" target="_blank" href="' + license + '">The Gauntlet source licence</a></p>');
 }
 
-export function pause(run: Run, failed: boolean) {
+function prior(run: Run) {
+  return run.earlier?.length ? button('earlier', 'Earlier checkpoints') : '';
+}
+
+export function earlier(run: Run) {
+  const rows = (run.earlier ?? []).map((s, i) => {
+    const title = s.stage === 'study' ? 'The General’s office' : s.stage === 'infiltration' ? 'Restricted wing' : 'Setting out';
+    const watch = s.guards.some(g => g.pursuing) ? ' · Pursued' : '';
+    return button('rewind/' + i, title, remaining(s) + ' left' + watch);
+  });
+  return pane(header(modes[run.mode] + '  /  The heist', 'Earlier checkpoints'),
+    '<p>Choose where to try again. The clock, the watch and your squad return to that moment. Later checkpoints are lost.</p>' +
+    rows.join(''), button('back', 'Back', '', 'back default-action'));
+}
+
+export function pause(run: Run, failed: boolean, limited = false) {
   return pane(header(modes[run.mode] + '  /  ' + phaseName(run.leg), 'Paused'),
     action('resume', 'Resume') + button('board', 'Standings') + button('help', 'How to Play') + button('settings', 'Settings') +
-    (run.checkpoint ? button('checkpoint', 'Retry checkpoint') : '') + button('restart', 'Restart event') +
+    (run.checkpoint ? button('checkpoint', 'Retry checkpoint') : '') + prior(run) + button('restart', 'Restart event') +
     button('home', failed ? 'Main menu' : 'Save and exit'), '<small>' +
-    (failed ? 'Storage unavailable · Progress lasts for this session' : 'Saved on this device') + '</small>');
+    (failed ? 'Storage unavailable · Progress lasts for this session' :
+      limited ? 'Latest save on device · Earlier checkpoints last for this session' : 'Saved on this device') + '</small>');
 }
 
 const stats = (items?: [string, string][]) => '<dl>' + (items ?? []).map(([k, v]) =>
@@ -216,12 +233,13 @@ export function results(run: Run, result: Outcome, best = false) {
   const more = continuous(run) && leg !== 'heist';
   const next = more ? action('advance', 'Continue to the mats') :
     victory ? button('board', 'Final standings', '', 'lit default-action') :
-    run.checkpoint && !result.won ? action('checkpoint', 'Retry checkpoint') : action('restart', 'Play again');
+    run.checkpoint && !result.won ? button('checkpoint', 'Retry checkpoint', '', 'lit default-action') : action('restart', 'Play again');
   return pane(header((best && mode === 'trial' ? 'Personal best' : modes[mode]) + '  /  ' + duration(leg === 'heist' ? game : result.seconds),
     victory ? 'Montserrat awaits' : result.title),
     '<p>' + (victory ? 'Second Squad wins the competition and earns a visit to Montserrat. The dragons are ready for departure.' :
       escape(result.description)) + '</p>' +
     (continuous(run) ? '<p class="placement">Second Squad · ' + ordinal(rank) + ' of 24</p>' : '') +
+    (!result.won ? prior(run) : '') +
     stats([['Event time', duration(result.seconds)], ...(result.stats ?? [])]) +
     (continuous(run) && !victory ? button('board', 'Standings') : '') +
     (more || victory || !result.won && run.checkpoint ? button('restart', 'Restart event') : '') +

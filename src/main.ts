@@ -4,7 +4,7 @@ import '@fontsource-variable/crimson-pro/wght-italic.css';
 
 import { Archive, type Options } from './archive';
 import { Sound } from './audio';
-import { advance, complete, continuous, events, newRun, restart, type Run } from './campaign';
+import { advance, complete, continuous, events, newRun, restart, rewind, type Run } from './campaign';
 import { Cadence } from './cadence';
 import { Cinema, type Exhibit } from './cinema';
 import type { Activity, Engine, Input, Leg, Mode, Preferences, Setup } from './contracts';
@@ -252,7 +252,8 @@ class Competition {
       case 'settings': layout = ui.settings(this.options, c); break;
       case 'credits': layout = ui.acknowledgements(); break;
       case 'help': layout = ui.controls(c, d); break;
-      case 'pause': layout = ui.pause(r!, a.failed); break;
+      case 'pause': layout = ui.pause(r!, a.failed, a.limited); break;
+      case 'earlier': layout = ui.earlier(r!); break;
       case 'result': layout = ui.results(r!, result!, this.best); break;
       case 'departure': layout = button('skip', 'Skip', '', 'skip-film'); break;
       case 'board': {
@@ -474,6 +475,12 @@ class Competition {
       case 'home': return void this.home().catch(e => this.error(e));
       case 'advance':
         if (this.run && advance(this.run)) void this.launch(this.run);
+        return;
+      case 'earlier':
+        if (this.run?.earlier?.length) this.show('earlier', true);
+        return;
+      case 'rewind':
+        if (this.page === 'earlier' && this.run && rewind(this.run, Number(value))) void this.launch(this.run);
         return;
       case 'checkpoint': case 'restart':
         if (this.run) { restart(this.run, action === 'checkpoint'); void this.launch(this.run); }

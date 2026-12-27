@@ -134,6 +134,24 @@ function usableSnapshot(value: unknown, run: Run) {
     [q.consulted, q.watched, q.taken, q.offset, q.documents, q.proven, q.witnesses].every(Array.isArray);
 }
 
+// Keep one fallback per phase. A raid can reach a new checkpoint with
+// seconds on the clock or a sentry in pursuit.
+function earlierMarks(run: Run, marks: unknown) {
+  const previous: Operation[] = [];
+  if (run.leg !== 'heist' || !Array.isArray(marks)) return previous;
+  const latest = run.checkpoint as Operation | undefined;
+  const stages = ['scout', 'infiltration', 'study', 'escape'];
+  let before = latest ? stages.indexOf(latest.stage) : stages.length - 1;
+  for (const mark of marks) {
+    const index = stages.indexOf(mark?.stage);
+    if (index < 0 || index >= before || mark.seed !== run.seed || mark.difficulty !== run.difficulty ||
+        mark.won != null || !elapsed(mark.limit) || mark.time >= mark.limit || !usableSnapshot(mark, run)) continue;
+    previous.push(mark);
+    before = index;
+  }
+  return previous;
+}
+
 function validRun(run: Run) {
   if (!legs.includes(run.leg) || !rider(run.rider) || !keyOf(guides, run.difficulty) ||
       !Number.isSafeInteger(run.seed) || run.seed < 0 || !object(run.events) || !Array.isArray(run.standings) ||
@@ -150,6 +168,7 @@ function validRun(run: Run) {
 export class Archive {
   book: Book;
   failed = false;
+  limited = false;
   constructor(base: Preferences, private readonly disk: Pick<Storage, 'getItem' | 'setItem'> | null) {
     this.book = { options: defaults(base), slots: {}, best: {}, history: [] };
     if (!disk) { this.failed = true; return; }
@@ -177,6 +196,10 @@ export class Archive {
           // Standings are derived from the results, including on a restart.
           if (run.standings.length || Object.keys(run.events).length) run.standings = orderBoard(run);
           if (!usableSnapshot(run.checkpoint, run)) delete run.checkpoint;
+          const earlier = earlierMarks(run, run.earlier);
+          if (!run.checkpoint && earlier.length) run.checkpoint = earlier.shift();
+          if (earlier.length) run.earlier = earlier;
+          else delete run.earlier;
           if (!usableSnapshot(run.resume, run)) {
             if (run.checkpoint) run.resume = structuredClone(run.checkpoint);
             else delete run.resume;
@@ -198,13 +221,31 @@ export class Archive {
     if (!this.disk) return;
     try {
       this.disk.setItem(namespace, JSON.stringify(this.book));
-      this.failed = false;
-    } catch { this.failed = true; }
+      this.limited = this.failed = false;
+    } catch (error) {
+      this.failed = true;
+      if (!(error instanceof Error) || error.name !== 'QuotaExceededError') return;
+      // Leave other games alone. Drop just the optional history from this
+      // write and keep it available in memory for the rest of the session.
+      try {
+        this.disk.setItem(namespace, JSON.stringify(this.book, (key, value) => key === 'earlier' ? undefined : value));
+        this.limited = true;
+        this.failed = false;
+      } catch { /* Play can continue without persistent storage. */ }
+    }
   }
 
   put(run: Run, save?: unknown, checkpoint = false) {
     if (save != null) run.resume = save;
-    if (checkpoint) run.checkpoint = structuredClone(save);
+    if (checkpoint) {
+      const last = run.checkpoint;
+      run.checkpoint = structuredClone(save);
+      if (last && run.leg === 'heist') {
+        const marks = earlierMarks(run, [last, ...(run.earlier ?? [])]);
+        if (marks.length) run.earlier = marks;
+        else delete run.earlier;
+      }
+    }
     this.book.last = run.mode;
     this.book.slots[run.mode] = run;
     this.write();

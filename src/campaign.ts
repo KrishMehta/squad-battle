@@ -1,4 +1,5 @@
 import type { Difficulty, Leg, Mode, Outcome } from './contracts';
+import type { Operation } from './heist/state';
 
 export const legs: Leg[] = ['race', 'mats', 'heist'];
 export const events = { race: 'The Gauntlet Sky Race', mats: 'The Mat Challenges', heist: 'The Tactical Heist' };
@@ -18,6 +19,7 @@ export interface Run {
   standings: Standing[];
   resume?: unknown;
   checkpoint?: unknown;
+  earlier?: Operation[];
   finished?: boolean;
 }
 export interface Standing {
@@ -77,14 +79,27 @@ export function advance(run: Run) {
   if (index === 2 || !continuous(run)) return false;
   run.leg = legs[index + 1];
   run.checkpoint = run.resume = undefined;
+  delete run.earlier;
   run.finished = false;
   return true;
 }
 
 export function restart(run: Run, checkpoint = false) {
-  if (!checkpoint) run.checkpoint = undefined;
+  if (!checkpoint) {
+    run.checkpoint = undefined;
+    delete run.earlier;
+  }
   run.resume = run.checkpoint;
   run.finished = false;
   delete run.events[run.leg];
   run.standings = orderBoard(run);
+}
+
+export function rewind(run: Run, index: number) {
+  const marks = run.earlier;
+  if (run.leg !== 'heist' || !Number.isInteger(index) || !marks?.[index]) return false;
+  run.checkpoint = marks[index];
+  run.earlier = marks.slice(index + 1);
+  restart(run, true);
+  return true;
 }
