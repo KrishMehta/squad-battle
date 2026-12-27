@@ -12,6 +12,21 @@ const accent: Record<Name, number> = {
   Sawyer: 0xfbd49a, Ridoc: 0xadd5df, Emery: 0x9bd2bf, Heaton: 0xd5c492
 };
 
+function mote() {
+  const size = 32;
+  const pixels = new Uint8Array(size * size * 4).fill(255);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const r = Math.hypot((x + 0.5) / size - 0.5, (y + 0.5) / size - 0.5);
+      pixels[4 * (y * size + x) + 3] = 255 * Math.max(0, 1 - r * 2) ** 1.56;
+    }
+  }
+  const texture = new T.DataTexture(pixels, size, size);
+  texture.magFilter = texture.minFilter = T.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 /** A few dim points cling to the casting hand. They never travel from
  * the caster to a guard or reveal a hidden target through geometry. */
 export class Signets {
@@ -20,8 +35,8 @@ export class Signets {
   private readonly positions = new T.BufferAttribute(new Float32Array(144 * 3), 3);
   private readonly colors = new T.BufferAttribute(new Float32Array(144 * 3), 3);
   private readonly glow = new T.PointsMaterial({
-    size: 0.021, vertexColors: true, depthWrite: false, blending: T.AdditiveBlending,
-    transparent: true, opacity: 0.63
+    map: mote(), size: 0.042, vertexColors: true, depthWrite: false, blending: T.AdditiveBlending,
+    transparent: true, opacity: 0.88
   });
   private readonly points = new T.Points(this.geometry, this.glow);
   private count = 0;
@@ -60,6 +75,7 @@ export class Signets {
   dispose() {
     this.points.removeFromParent();
     this.geometry.dispose();
+    this.glow.map?.dispose();
     this.glow.dispose();
   }
 }

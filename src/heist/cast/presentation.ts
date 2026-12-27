@@ -2,8 +2,7 @@ import * as T from 'three';
 
 import type { RiderPose } from '../../rider';
 import type { Batch } from '../../scene/kit';
-import type { Point } from '../../sim/course';
-import { heading, limit } from '../space';
+import { angle, heading, limit } from '../space';
 import type { Operation } from '../state';
 import type { Actor, Contacts, Identity, View } from './actor';
 import { focus } from './gestures';
@@ -110,21 +109,31 @@ export function speaker(actor: Actor, prop: T.Group, i: number, s: Operation, vi
 export function judge(actor: Actor, i: number, s: Operation, view: View, contacts: Contacts, dt: number) {
   const official = i === 1;
   const presenting = s.stage === 'present';
-  const briefing = s.stage === 'planning' && s.intro < 11 && official;
+  const briefing = s.stage === 'planning' && s.intro < 19.2 && official;
   if (!presenting && !briefing) {
     actor.hide();
     return;
   }
-  const exit = briefing ? limit((s.intro - 8.83) / 2.17) : 0;
-  const pos = presenting ? judges[i] : { x: 0.79 + 4.09 * exit, y: 0, z: 96.58 - 0.88 * exit };
+  // Turn before walking out through the arch. The sweeping right turn
+  // in the next room takes the commandant behind the wall of the hall.
+  const exit = briefing ? Math.max(0, s.intro - 10.18) : 0;
+  const step = Math.max(0, exit - 0.46) * 1.81;
+  const radius = 2.75;
+  const turn = limit((step - 5.14) / radius, 0, Math.PI / 2);
+  const pos = presenting ? judges[i] : {
+    x: 0.79 + radius * (1 - Math.cos(turn)) + Math.max(0, step - 5.14 - radius * turn),
+    y: 0,
+    z: 96.58 - Math.min(5.14, step) - radius * Math.sin(turn)
+  };
   const target = presenting ? (s.part < 4 ? focus(mount) : lectern) : focus(s.player);
-  const yaw = heading(pos, target) + limit(exit / 0.25) * angleOut(pos, target);
+  const facing = heading(pos, target);
+  const yaw = facing + angle(turn - facing) * T.MathUtils.smoothstep(exit, 0, 0.58);
   const next = actor.place(view, pos, yaw, dt, contacts);
   if (next < 0) return;
   const reaction = s.mood === 1 ? 1 : s.mood === 2 ? -1 : 0;
   const t = view.now + i * 2.87;
-  const speaks = official && (briefing || s.part > 4);
-  const pose: RiderPose = { state: exit ? 'move' : 'idle', phase: exit * 14.47, speed: exit ? 1.99 : 0 };
+  const speaks = official && ((briefing && s.intro < 11.2) || s.part > 4);
+  const pose: RiderPose = { state: step ? 'move' : 'idle', phase: step * 4.01, speed: step ? 1.81 : 0 };
   actor.nod = !presenting ? 0.026 * Math.sin(t * 4.2) :
     reaction < 0 ? -0.093 : reaction * -0.102 * (1 + Math.sin(t * 5.21));
   if (!exit) {
@@ -141,11 +150,6 @@ export function judge(actor: Actor, i: number, s: Operation, view: View, contact
     }
   }
   actor.pose(next, pose, exit ? undefined : target, speaks, reaction > 0 ? 0.28 : 0);
-}
-
-function angleOut(p: Point, q: Point) {
-  const delta = 1.368 - heading(p, q);
-  return Math.atan2(Math.sin(delta), Math.cos(delta));
 }
 
 const sinSlow = (t: number) => Math.sin(t * 3.1);

@@ -6,6 +6,7 @@ import type { Point } from '../../sim/course';
 import { floorY, surfaceAt } from '../plan';
 import { angle, limit } from '../space';
 import type { Dress, Wardrobe } from './livery';
+import { Track } from './track';
 
 export type Identity = {
   name: string;
@@ -18,7 +19,7 @@ export type Identity = {
 };
 
 const tones = [
-  0x3c2118, 0xb58a49, 0x301b16, 0x913c19, 0x79716b, 0x3e3127, 0x988779, 0x443428, 0x524336
+  0x3c2118, 0x9c7947, 0x301b16, 0x75371e, 0x79716b, 0x3e3127, 0x988779, 0x443428, 0x524336
 ];
 
 function fitFace(rider: Rider, variant: number) {
@@ -144,6 +145,7 @@ export class Actor {
   private readonly altered: (T.BufferGeometry | T.Material)[];
   private readonly parts: T.Mesh[] = [];
   private readonly finish: T.SkinnedMesh[] = [];
+  readonly track = new Track();
   private shadows = false;
   private seen = false;
   private interval = 0;

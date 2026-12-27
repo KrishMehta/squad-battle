@@ -1,18 +1,19 @@
 import type { RiderPose } from '../../rider';
 import type { Point } from '../../sim/course';
 import { head } from '../motion';
-import type { Mobile } from '../movement';
+import { warMap } from '../intelligence';
 import { floorY } from '../plan';
 import { angle, distance, heading, limit } from '../space';
 import { intel, type Cadet } from '../squad';
 import type { Operation } from '../state';
 import type { Guard } from '../watch';
 import type { Actor } from './actor';
+import type { Step } from './track';
 
 const { sin, cos } = Math;
 export const focus = (p: Point, lift = 1.57) => ({ x: p.x, y: p.y + lift, z: p.z });
 
-export function walking(c: Mobile, low = false): RiderPose {
+function walking(c: Step, low = false): RiderPose {
   const x = Math.sin(c.yaw) * 0.23, z = -Math.cos(c.yaw) * 0.23;
   const grade = floorY(c.x + x, c.z + z) - floorY(c.x - x, c.z - z);
   return {
@@ -71,9 +72,10 @@ function signet(actor: Actor, c: Cadet, pose: RiderPose, t: number, weight: numb
 }
 
 export function companion(actor: Actor, c: Cadet, i: number, s: Operation, dt: number, time: number) {
-  const pose = walking(c, c.crouch);
+  const pose = walking(actor.track.pose, c.crouch);
   const player = head(s.player);
-  const active = c.focus > 0 || c.gesture > 0.2;
+  const helping = c.order === 'brace';
+  const active = !helping && (c.focus > 0 || c.gesture > 0.2);
   const projection = c.name === 'Quinn' && !!s.decoy;
   const talks = s.line.by.startsWith(c.name) && s.line.age < s.line.hold;
   const thinking = s.stage === 'planning' && !s.plan.set;
@@ -89,25 +91,30 @@ export function companion(actor: Actor, c: Cadet, i: number, s: Operation, dt: n
     const map = s.page === 'map' || s.page === 'plan' || s.page === 'assign';
     const listen = talks || check || (Math.sin(t * 0.49) > 0.42 && !map);
     const speaker = s.mates.find(m => m.name === s.line.by);
-    const officerSpeaking = s.intro < 9.1 && s.mode !== 'practice';
+    const officerSpeaking = s.intro < 10.72 && s.mode !== 'practice';
     target = listen ? player : officerSpeaking ? { x: 0.79, y: 1.68, z: 96.58 } :
       speaker && !map ? focus(speaker) : { x: 0.56 * Math.sin(t), z: 99.13, y: 0.935 };
     if (c.name === 'Imogen') {
       // Rest one hand on the chart and draw the planned route with the other.
-      const x = s.plan.entry === 'West' ? -0.285 : s.plan.entry === 'East' ? 0.285 : 0.071;
+      const x = s.plan.entry === 'West' ? -0.246 : s.plan.entry === 'East' ? 0.205 : 0.071;
       const side = c.yaw > 0 ? -1 : 1;
-      actor.hand(pose, 1, x * side, 0.989 + (talks ? 0.066 * sin(4.2 * t) : 0), -0.582,
-        0.89, [-0.19, -0.24, -1], [0, -1, 0.09], 0.116);
-      actor.hand(pose, -1, -0.246, 0.978, -0.517, 0.814, [0.12, -0.37, -1], [0, -1, 0], 0.15);
+      actor.hand(pose, 1, x * side + 0.046 * sin(t * 1.4), 1.018 + (talks ? 0.052 * sin(4.2 * t) : 0),
+        -0.607 - 0.039 * sin(t * 2.17), 0.976, [-0.19, -0.18, -1], [0, -1, 0.09], 0.116);
+      actor.hand(pose, -1, -0.246, 0.923, -0.518, 0.91, [0.12, -0.22, -1], [0, -1, 0], 0.15);
     } else if (i === 1 || i === 6) {
-      actor.hand(pose, 1, -0.097, 1.215, -0.19, 0.91, [-1, 0.18, 0], [0, -0.67, 0.41], 0.351);
+      const emphasis = talks ? limit(Math.min(s.line.age, s.line.hold - s.line.age) * 3.6) : 0;
+      actor.hand(pose, 1, -0.097 + emphasis * 0.213, 1.215 + emphasis * (0.109 + sin(t * 5.1) * 0.064),
+        -0.19 - 0.186 * emphasis, 0.91, [-1 + 0.576 * emphasis, 0.18, -emphasis],
+        [0.313 * emphasis, -0.67 + emphasis * 1.45, 0.41], 0.351 - emphasis * 0.166);
       actor.hand(pose, -1, 0.112, 1.091, -0.201, 0.92, [1, 0.16, 0], [0, 0.76, 0.22], 0.403);
     } else if (i === 3 || i === 4) {
       const side = i === 3 ? 1 : -1;
-      actor.hand(pose, side, side * 0.158, 1.001, -0.54, 0.88, [0, -0.46, -1], [0, -1, 0.17], 0.162);
+      actor.hand(pose, side, side * 0.158, i === 3 ? 0.955 : 0.927, -0.542, 0.945, [0, -0.27, -1], [0, -1, 0.17], 0.162);
     } else if (i === 5) {
       actor.hand(pose, -1, -0.076, 1.461, -0.188, 0.82, [0.59, 1, 0.34], [0.76, 0, 1], 0.367);
     }
+  } else if (helping) {
+    target = warMap;
   } else if (active || projection) {
     const nearGuard = c.aim.guard ? s.guards.find(g => g.name === c.aim.guard) : undefined;
     if (c.name !== 'Liam') target = nearGuard ? focus(nearGuard) : c.aim.point;
@@ -116,21 +123,24 @@ export function companion(actor: Actor, c: Cadet, i: number, s: Operation, dt: n
     pose.gazePitch = -0.106;
   } else if (close && forward && (!c.speed || c.nod > 0 || talks)) target = player;
 
-  const power = c.focus > 0 ? limit(c.focus / (0.33 * intel[c.name].time)) :
+  const power = helping ? 0 : c.focus > 0 ? limit(c.focus / (0.33 * intel[c.name].time)) :
     projection ? 0.863 : limit((c.gesture - 0.112) / 0.553);
   actor.signal += (power - actor.signal) * (1 - Math.exp(-dt * 15));
   if (actor.signal > 0.013) signet(actor, c, pose, t, actor.signal);
   else if (c.nod > 0 && !thinking) {
     actor.hand(pose, 1, 0.143, c.crouch ? 0.826 : 1.292, -0.215, Math.sin(c.nod * Math.PI),
       [-1, 0.68, 0], [0.12, 0, 1], 0.435);
-  } else if (c.order === 'brace') {
-    for (const k of [-1, 1]) actor.hand(pose, k, k * 0.223, 1.26, -0.55, 0.951, [0, 1, 0], [0, 0, -1], 0.205);
+  } else if (helping) {
+    const rolled = limit(1 - s.folding / 2.6);
+    const reach = limit((2.65 - s.folding) * 2.6) * limit(1.9 - distance(c, warMap) * 0.56);
+    for (const k of [-1, 1]) actor.hand(pose, k, k * 0.134, 1.55 - 0.276 * rolled + k * 0.179, -0.548, reach,
+      [0, 1, 0], [-k * 0.61, 0, -1], 0.46);
   }
   actor.pose(dt, pose, target, talks, talks && c.name === 'Ridoc' ? 0.22 : 0);
 }
 
 export function onWatch(actor: Actor, g: Guard, s: Operation, dt: number, t: number) {
-  const pose = walking(g);
+  const pose = walking(actor.track.pose);
   const alert = g.mode === 'listen' || g.mode === 'search';
   const chase = g.mode === 'chase';
   const dazed = g.mode === 'dazed';

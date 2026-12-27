@@ -117,7 +117,9 @@ export async function createCast(env: Interior, setup: Setup) {
           continue;
         }
         const c = s.mates[i];
-        const step = actor.place(view, c, c.yaw, dt, contacts);
+        const lean = s.plan.set ? 0 : i === 0 ? 0.263 : i === 3 || i === 4 ? 0.206 : 0;
+        const p = actor.track.sample(c, s.time, s.aiTime, dt, lean);
+        const step = actor.place(view, p, p.yaw, dt, contacts);
         if (step >= 0) companion(actor, c, i, s, step, view.now);
         signets.hand(actor, c.name, view.now);
       }
@@ -127,7 +129,8 @@ export async function createCast(env: Interior, setup: Setup) {
           actor.hide();
           continue;
         }
-        const step = actor.place(view, guard, guard.yaw, dt, contacts);
+        const p = actor.track.sample(guard, s.time, s.aiTime, dt);
+        const step = actor.place(view, p, p.yaw, dt, contacts);
         if (step >= 0) onWatch(actor, guard, s, step, view.now + 13.9 * i);
       }
       if (presenting) shade.hide();

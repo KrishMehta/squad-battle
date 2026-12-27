@@ -16,7 +16,7 @@ const sides = [-1, 1];
 type Section = [height: number, width: number, depth: number, rear?: number];
 type Tailor = (point: XYZ, theta: number, layer: number) => void;
 
-function shell(b: Batch, m: Swatch, color: number, rings: Section[], cut = Math.PI,
+export function shell(b: Batch, m: Swatch, color: number, rings: Section[], cut = Math.PI,
   fit?: Tailor, count = 36) {
   const geo = new T.BufferGeometry();
   const p: number[] = [], st: number[] = [], indices: number[] = [];
@@ -91,8 +91,8 @@ function helm(b: Batch, captain: boolean) {
   for (let i = 0; i < length; i++) {
     b.rod('brass', ridge(i, 0), ridge(i + 1, 0), 0.009, 6, brass);
     if (captain) {
-      const tip = ridge(i + 0.44, 0.047 + 0.036 * i / length);
-      b.rod('paint', ridge(i, 0), tip, 0.011, 6, i % 2 ? red : 0x7f1e1c, 0.77);
+      const tip = ridge(i + 0.52, 0.038 + 0.057 * Math.sin(2.357 * i / length));
+      b.rod('paint', ridge(i, 0), tip, 0.016, 7, i % 2 ? 0xdc3c2c : red, 0.68);
     }
   }
 }
@@ -158,13 +158,30 @@ export type Dress = 'sentry' | 'captain' | 'officer' | 'herald' | 'veteran' | 'm
 export class Wardrobe {
   private readonly clothes = new Map<string, T.Group>();
 
-  constructor(readonly kit: Kit) {}
+  private readonly uniform: Kit;
+
+  constructor(kit: Kit) {
+    // The wall plates use a heavy scale texture. A smoother finish gives
+    // small badges and the rim of each helmet a readable edge in moonlight.
+    const brass = kit.mat.brass.clone(), iron = kit.mat.iron.clone(), paint = kit.mat.paint.clone();
+    brass.color.set(0xffeed6);
+    brass.normalScale.setScalar(0.31);
+    brass.metalness = 0.59;
+    brass.emissive.set(0xf1ab60);
+    brass.emissiveIntensity = 0.052;
+    iron.color.set(0xb1c2d1);
+    iron.normalScale.setScalar(0.47);
+    iron.emissive.set(0x9bb3d4);
+    iron.emissiveIntensity = 0.021;
+    paint.color.set(0xf8f5ed);
+    this.uniform = { ...kit, mat: { ...kit.mat, brass, iron, paint } };
+  }
 
   piece(key: string, draw: (b: Batch) => void) {
     if (!this.clothes.has(key)) {
       const b = new Batch(), root = new T.Group();
       draw(b);
-      b.bake(this.kit, root);
+      b.bake(this.uniform, root);
       root.name = key;
       this.clothes.set(key, root);
     }
@@ -196,5 +213,9 @@ export class Wardrobe {
       if (part instanceof T.Mesh) part.geometry.dispose();
     });
     this.clothes.clear();
+    const { brass, iron, paint } = this.uniform.mat;
+    brass.dispose();
+    iron.dispose();
+    paint.dispose();
   }
 }
