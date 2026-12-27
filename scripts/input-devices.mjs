@@ -39,6 +39,29 @@ export async function gamepad(page) {
   return { hold, tap, select };
 }
 
+// Recreate the space left by a landscape phone's tab bar and safe area.
+export async function checkShortScreen(page, panel) {
+  const viewport = page.viewportSize();
+  const insets = await page.addStyleTag({
+    content: '#game { --left: 62px; --right: 62px; --top: 11px; --bottom: 21px; }'
+  });
+  try {
+    await page.setViewportSize({ width: 874, height: 292 });
+    await frames(page, 4);
+    const buttons = page.locator(panel + ' button');
+    assert.ok(await buttons.count(), 'Missing buttons on ' + panel);
+    const clipped = await buttons.evaluateAll(items => items.filter(button => {
+      const { x, y, width, height } = button.getBoundingClientRect();
+      return !button.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    }).map(button => button.dataset.key));
+    assert.deepEqual(clipped, [], 'Clipped controls on ' + panel);
+  } finally {
+    await insets.evaluate(el => el.remove());
+    await page.setViewportSize(viewport);
+    await frames(page, 3);
+  }
+}
+
 export async function touchPoint(page, name) {
   const button = page.locator('#touch [data-hold="' + name + '"]');
   await button.waitFor();

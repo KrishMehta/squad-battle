@@ -180,6 +180,9 @@ button:is(:enabled:focus-visible, :enabled:hover), a:hover, summary:hover { colo
 .tail, .tabs, .chooser, .slider { display: flex; align-items: center; }
 .tail { margin-top: min(3vh, 1.4rem); gap: 1.1em; }
 .tail button { width: auto; min-width: 4em; color: #e6d6bb; font-size: .95em; border-bottom: 1px solid #d8b77975; }
+.pause .tail { justify-content: space-between; }
+.pause .tail button { flex: none; white-space: nowrap; }
+.pause .tail small { text-align: right; }
 .tail button.lit { color: var(--bright); border-color: #efd39f; }
 .tail button.lit::after, .scroll button.lit:not(:has(small))::after { content: '›'; font-weight: 400; font-size: 1.18em; }
 .back::before { content: '‹'; color: var(--gold); font-size: 1.18em; }
@@ -254,16 +257,19 @@ details p { margin-top: .6em; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
   :root { --unit: 16px; --bottom: max(2.8vh, env(safe-area-inset-bottom)); --top: max(2.8vh, env(safe-area-inset-top)); }
-  .home { padding-bottom: 1.3vh; margin-left: max(1.6vw, env(safe-area-inset-left)); }
-  .home .seal { width: 13.7vh; margin-bottom: 1vh; }
-  .home h1 { font-size: min(4.35vw, 8vh); }
-  .home .rule { margin-block: .5vh 1.85vh; }
-  .home button { font-size: clamp(13px, 3.75vh, 19px); height: 7.55vh; }
+  .home { padding-bottom: 1.3dvh; margin-left: max(1.6vw, env(safe-area-inset-left)); }
+  .home .seal { width: 13.7dvh; margin-bottom: 1dvh; }
+  .home h1 { font-size: min(4.35vw, 8dvh); }
+  .home .rule { margin-block: .5dvh 1.85dvh; }
+  .home button { font-size: clamp(13px, 3.75vh, 19px); height: min(7.55vh, 8.75dvh); }
   .disclaimer { font-size: 9px; bottom: max(1.35vh, env(safe-area-inset-bottom)); }
   .pane { width: min(44%, 390px); }
   .pane header, .pane .tabs { margin-bottom: .5em; }
   .pane .eyebrow { font-size: .68rem; margin-bottom: .18em; }
   .pane h2 { font-size: 1.38rem; }
+  .pause .scroll { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1em; }
+  .pause .scroll > .lit { grid-column: 1 / -1; }
+  .pause .scroll > button { min-height: 38px; padding-block: .36em; }
   .tail { margin-top: .45em; }
   .tail button { min-height: 34px; padding-block: .3em; }
   .chooser { margin-top: .34em; }

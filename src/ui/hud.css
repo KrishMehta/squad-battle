@@ -111,7 +111,7 @@ kbd {
   text-shadow: 0 1px 4px #000;
   padding: 0;
 }
-#touch button { width: var(--diameter); height: var(--diameter); }
+#touch button { width: var(--diameter); height: var(--diameter); place-content: center; }
 #touch button[data-held] { border-color: #f5dcad; background: #8e6b44b5; }
 .lens, .actions, .stick, #touch .skip { position: absolute; }
 .lens { left: 50%; transform: translateX(-50%); top: max(8px, env(safe-area-inset-top)); display: flex; gap: var(--gap); }

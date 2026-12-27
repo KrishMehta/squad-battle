@@ -205,8 +205,8 @@ export function earlier(run: Run) {
 export function pause(run: Run, failed: boolean, limited = false) {
   return pane(header(modes[run.mode] + '  /  ' + phaseName(run.leg), 'Paused'),
     action('resume', 'Resume') + button('board', 'Standings') + button('help', 'How to Play') + button('settings', 'Settings') +
-    (run.checkpoint ? button('checkpoint', 'Retry checkpoint') : '') + prior(run) + button('restart', 'Restart event') +
-    button('home', failed ? 'Main menu' : 'Save and exit'), '<small>' +
+    (run.checkpoint ? button('checkpoint', 'Retry checkpoint') : '') + prior(run) + button('restart', 'Restart event'),
+    button('home', failed ? 'Main menu' : 'Save and exit', '', 'back') + '<small>' +
     (failed ? 'Storage unavailable · Progress lasts for this session' :
       limited ? 'Latest save on device · Earlier checkpoints last for this session' : 'Saved on this device') + '</small>');
 }

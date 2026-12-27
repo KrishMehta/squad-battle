@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 import { chromium } from 'playwright';
 
-import { checkTouch, frames, gamepad, touchPoint } from './input-devices.mjs';
+import { checkShortScreen, checkTouch, frames, gamepad, touchPoint } from './input-devices.mjs';
 
 const [url = 'http://127.0.0.1:5173/', profile = 'both'] = process.argv.slice(2);
 assert.ok(['both', 'desktop', 'touch'].includes(profile));
@@ -304,6 +304,7 @@ async function run(touch) {
     await pause();
     await menu('pause');
     const saved = await state();
+    if (touch) await checkShortScreen(page, '#menu.pause');
     await frames(page, 4);
     if (dev) {
       assert.equal((await state()).clock, saved.clock, 'Paused clock advanced');
