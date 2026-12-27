@@ -47,6 +47,56 @@ test('Entrance and exit markers follow the selected stairs, not a distant office
   }
 });
 
+test('The gallery fork follows the plan until the squad reaches the unlocked main door', () => {
+  const s = newState();
+  s.plan.set = true;
+  s.insights.push('gallery');
+  s.items.push('stamp', 'chimes');
+  assert.equal(objective(s)[1], dossier.familypost);
+  for (const [way, entrance] of [['West', 'aides'], ['East', 'signal'], ['Centre', 'office']] as const) {
+    s.plan.entry = way;
+    s.leaves.office.released = false;
+    s.leaves.office.open = 0;
+    s.player = entrant(0, -104.5);
+    assert.equal(course(s).path[0].gate.id, entrance);
+    s.leaves.office.released = true;
+    s.leaves.office.frozen = 5;
+    assert.equal(course(s).path[0].gate.id, entrance);
+    s.leaves.office.frozen = 0;
+    assert.equal(destination(s)[0], 'Enter the General’s office');
+    s.leaves.office.open = 1;
+    assert.deepEqual(course(s).path.map(link => link.gate.id), ['office']);
+    s.player = entrant(0, -100);
+    assert.equal(course(s).path[0].gate.id, entrance);
+  }
+});
+
+test('The map and HUD point at the local key or valve until the gate can be opened', () => {
+  for (const [way, gate, item, x, z] of [
+    ['West', 'west', 'key', -43, -4],
+    ['East', 'east', 'pump', 44, -5],
+    ['East', 'servants', 'requisition', 40, -64]
+  ] as const) {
+    const s = newState();
+    s.plan.set = true;
+    s.plan.entry = way;
+    s.recon.lead = 'direct';
+    s.player = entrant(x, z);
+    const map = course(s);
+    assert.equal(map.goal[1], dossier[item]);
+    assert.deepEqual(map.goal, destination(s));
+    assert.deepEqual(map.path, []);
+    assert.equal(objective(s)[1], dossier.official);
+    s.items.push(item);
+    assert.equal(course(s).path[0].gate.id, gate);
+    assert.deepEqual(course(s).goal, objective(s));
+    s.items.pop();
+    s.leaves[gate].released = true;
+    assert.equal(course(s).path[0].gate.id, gate);
+    assert.deepEqual(course(s).goal, objective(s));
+  }
+});
+
 test('A report needs corroboration and the two smaller office prizes lead up the right staircase', () => {
   const s = newState();
   s.plan.set = true;

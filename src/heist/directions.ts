@@ -3,8 +3,8 @@ import { nextClue } from './brief';
 import { insideRelease, rollReach } from './focus';
 import { dossier, pins, podium, table, warMap } from './intelligence';
 import { compared } from './investigation';
-import { chamber, chambers, openings, spot, type Chamber, type Opening, type PlanPoint } from './plan';
-import { distance } from './space';
+import { byDoor, chamber, chambers, openings, spot, type Chamber, type Opening, type PlanPoint } from './plan';
+import { distance, type Leaves } from './space';
 import { bearer, type Way } from './squad';
 import type { Operation } from './state';
 
@@ -19,6 +19,7 @@ for (const gate of openings) {
   links.get(b)!.push({ gate, to: a });
 }
 
+const galleryDoor: Record<Way, string> = { West: 'aides', Centre: 'office', East: 'signal' };
 const wing: Record<string, Way> = {
   west: 'West', walkW: 'West', tower: 'West', spiral: 'West', private: 'West',
   grand: 'Centre', walk: 'Centre', hall: 'Centre', honour: 'Centre', office: 'Centre',
@@ -27,9 +28,13 @@ const wing: Record<string, Way> = {
 
 // The plan applies at the next junction. Once inside a stair or side room,
 // finish crossing it even if the squad used a different route to get there.
-export function routeTo(p: PlanPoint, goal: PlanPoint, way: Way): Link[] {
+export function routeTo(p: PlanPoint, goal: PlanPoint, way: Way, leaves?: Leaves): Link[] {
   const start = chamber(p.x, p.z)!, end = chamber(goal.x, goal.z)!;
   if (!start || !end || start === end) return [];
+  // An unlocked door within a few steps is a shortcut, even on a side route.
+  const direct = start.id === 'gallery' && leaves?.office.released && leaves.office.frozen <= 0 &&
+    distance(p, byDoor.office) <= 3;
+  const entrance = direct ? 'office' : galleryDoor[way];
   const pending = new Set([start]);
   const cost = new Map([[start, 0]]);
   const previous = new Map<Chamber, { room: Chamber; link: Link }>();
@@ -44,6 +49,7 @@ export function routeTo(p: PlanPoint, goal: PlanPoint, way: Way): Link[] {
     const here = previous.get(room)?.link.gate ?? p;
     for (const link of links.get(room)!) {
       const { gate, to } = link;
+      if (room.id === 'gallery' && end.id === 'office' && gate.id !== entrance) continue;
       const stair = room.room === 'stairs';
       const committed = room === start && (stair || ['aides', 'lobby', 'cloak', 'signal'].includes(room.id));
       const wrongWing = wing[gate.id] && wing[gate.id] !== way && !committed &&
@@ -90,24 +96,30 @@ export function objective(s: Operation): Goal {
   return [bearer(s) ? 'Roll the map with a squad member' : 'Regroup at the map to take it down', warMap];
 }
 
+function prerequisite(s: Operation, gate: Opening): Goal | undefined {
+  if (gate.id === 'east' && !s.items.includes('pump')) return ['Turn the steam valve or ask Ridoc for ice', dossier.pump];
+  if (s.items.includes('key') || s.items.includes('requisition')) return;
+  if (gate.id === 'west') return ['Find the key on the western desk', dossier.key];
+  if (gate.id === 'servants') return ['Look for the stair key at the back desk', dossier.requisition];
+}
+
 export function course(s: Operation) {
   const goal = objective(s);
   const way = returning(s) ? s.plan.exit : s.plan.entry;
-  const path = routeTo(s.player, goal[1], way);
-  return { goal, path };
+  const path = routeTo(s.player, goal[1], way, s.leaves);
+  const gate = path[0]?.gate;
+  const lock = gate?.door && !s.leaves[gate.id].released && !insideRelease(s.player, gate) ? gate.lock : undefined;
+  // End the map's line in this room until the next gate can be opened.
+  const local = lock && prerequisite(s, gate);
+  return local ? { goal: local, path: [] } : { goal, path, lock };
 }
 
 export function destination(s: Operation): Goal {
-  const { goal, path } = course(s);
+  const { goal, path, lock } = course(s);
   if (!path.length || !s.plan.set) return goal;
   const { gate, to } = path[0];
   const p = s.player;
   const room = chamber(p.x, p.z)!;
-  const key = s.items.includes('key') || s.items.includes('requisition');
-  const lock = gate.door && !s.leaves[gate.id].released && !insideRelease(p, gate);
-  if (lock && gate.id === 'west' && !key && room.id === 'lamps') return ['Find the key on the western desk', dossier.key];
-  if (lock && gate.id === 'servants' && !key && room.id === 'dispatch') return ['Look for the stair key at the back desk', dossier.requisition];
-  if (lock && gate.id === 'east' && room.id === 'watch' && !s.items.includes('pump')) return ['Turn the steam valve or ask Ridoc for ice', dossier.pump];
   if (room.id === 'spiral') {
     const down = gate.id === 'spiral';
     if (down ? p.z < -86 : p.z > -80) {
@@ -118,8 +130,8 @@ export function destination(s: Operation): Goal {
   const mark = spot(gate.x, gate.z, 1.32);
   const stair = room.room === 'stairs' || to.room === 'stairs';
   let title = 'Go to ' + to.name;
-  if (lock && gate.lock === 'ward') title = 'Unweave the ward at the ' + gate.name.toLowerCase();
-  else if (lock && gate.lock === 'seal' && !s.items.includes('decree') && !s.items.includes('wax')) title = 'Ask Sawyer to open the officers’ gate';
+  if (lock === 'ward') title = 'Unweave the ward at the ' + gate.name.toLowerCase();
+  else if (lock === 'seal' && !s.items.includes('decree') && !s.items.includes('wax')) title = 'Ask Sawyer to open the officers’ gate';
   else if (stair) title = (p.z > gate.z ? 'Climb to ' : 'Descend to ') + to.name;
   else if (to.id === 'brief') title = 'Reach Battle Brief before the bell';
   else if (to.id === 'office') title = 'Enter the General’s office';
