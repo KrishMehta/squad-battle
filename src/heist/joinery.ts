@@ -7,13 +7,12 @@ import { placeCounters } from './counters';
 import { Atelier, Frame, gold, half, oak, pale, smoke, stone, walnut } from './craft';
 import type { Prop } from './plan';
 import { mapCabinet, studyDesk } from './study';
+import { beeswax } from './wax';
 import { courtyardWell } from './well';
 
 export function candle(art: Atelier, root: T.Group, f: Frame, x: number, y: number, z: number, h: number) {
   f.rod('brass', [x, y, z], [x, y + 0.038, z], 0.107, gold, 10);
-  f.rod('paint', [x, y + 0.035, z], [x, y + h, z], 0.044, 0xffe1ad, 10);
-  f.rod('ember', [x, y + h + 0.01, z], [x + 0.012, y + h + 0.108, z], 0.026, 0xffdb95, 7, 0.02);
-  art.halo(root, f.at(x, y + h + 0.063, z), 0.86);
+  beeswax(art, root, new Frame(f.b, ...f.at(x, y, z)), 0.035, h);
 }
 
 function furniture(f: Frame, w: number, d: number, h: number, detailed: boolean) {

@@ -3,6 +3,7 @@ import * as T from 'three';
 import { Batch, random } from '../scene/kit';
 import { Atelier, Frame, gold, half, oak, pale, smoke, walnut } from './craft';
 import { rose, sheet, stamp } from './paper';
+import { beeswax } from './wax';
 
 const parchment = 0xead2a3;
 const wax = 0xb22d25;
@@ -48,8 +49,8 @@ function plumage() {
     const s = i / 310, width = Math.pow(Math.sin(s * Math.PI), 0.57);
     const y = 497 - s * 451, x = 71 + 46 * s * s;
     for (const sign of [-1, 1]) {
-      const size = width * (0.91 + rng() * 0.09) * (i % 91 < 4 ? 0.47 : 1);
-      c.strokeStyle = sign < 0 ? (i % 4 ? '#e5dfc4' : '#a5997f') : (i % 5 ? '#f8f3d4' : '#d3c7aa');
+      const size = width * (0.91 + rng() * 0.09) * (i % (sign < 0 ? 75 : 109) < 10 ? 0.51 : 1);
+      c.strokeStyle = sign < 0 ? (i % 4 ? '#9d8970' : '#5d503d') : (i % 5 ? '#ddc899' : '#9d7956');
       c.lineWidth = 2.2;
       c.beginPath();
       c.moveTo(x, y);
@@ -57,6 +58,8 @@ function plumage() {
       c.stroke();
     }
   }
+  c.strokeStyle = '#604430'; c.lineWidth = 9;
+  c.beginPath(); c.moveTo(72, 512); c.quadraticCurveTo(64, 268, 116, 43); c.stroke();
   c.strokeStyle = '#fff3cf'; c.lineWidth = 5;
   c.beginPath(); c.moveTo(71, 512); c.quadraticCurveTo(64, 268, 116, 43); c.stroke();
   return c;
@@ -77,21 +80,12 @@ function inkwell(root: T.Group, art: Atelier, f: Frame) {
 }
 
 function taper(art: Atelier, root: T.Group, f: Frame, h: number) {
-  const y = h - 0.166;
   f.rod('brass', [0, 0, 0], [0, 0.043, 0], 0.122, gilt, 18, 0.42);
   f.rod('brass', [0, 0.041, 0], [0, 0.093, 0], 0.043, gilt, 14, 0.64);
   f.rod('brass', [0, 0.088, 0], [0, 0.133, 0], 0.028, gilt, 14, 3.9);
   f.ring('brass', 0, 0.132, 0, 0.105, 0.009, gilt, true);
   f.rod('brass', [0, 0.13, 0], [0, 0.167, 0], 0.062, gilt, 14);
-  f.rod('leaf', [0, 0.166, 0], [0, h, 0], 0.046, 0xe6c08f, 16);
-  for (let i = 0; i < 5; i++) {
-    const x = 0.044 * Math.sin(2.43 * i), z = 0.044 * Math.cos(2.43 * i);
-    f.rod('leaf', [x, h, z], [x, h - y * (0.23 + 0.11 * i), z], 0.007, 0xdbb487, 6, 0.61);
-  }
-  f.rod('dark', [0, h, 0], [0, h + 0.036, 0], 0.004);
-  f.rod('ember', [0, h + 0.011, 0], [0, h + 0.039, 0], 0.009, gilt, 9, 2.55);
-  f.rod('ember', [0, h + 0.038, 0], [0.011, h + 0.112, 0], 0.023, gilt, 9, 0.02);
-  art.halo(root, f.at(0, h + 0.048, 0), 0.84);
+  beeswax(art, root, f, 0.166, h);
   art.shadow(root, f.at(0, 0.003, 0), 0.51, 0.38);
 }
 
@@ -219,6 +213,7 @@ export function studyDesk(root: T.Group, art: Atelier, top: Frame, personal: boo
   // Hinged brass dividers and a graduated straightedge.
   const f = at(1.092, 0.287, 0.224);
   for (const s of [-1, 1]) {
+    art.shadow(root, f.at(0.079 * s, 0.003, 0.033), 0.104, 0.748).rotation.y = f.yaw + s * 0.299;
     f.rod('brass', [0, 0.021, -0.223], [0.129 * s, 0.021, 0.194], 0.026, gilt, 8, 0.52);
     f.rod('iron', [0.129 * s, 0.021, 0.195], [0.158 * s, 0.021, 0.291], 0.014, pale, 6, 0.04);
   }

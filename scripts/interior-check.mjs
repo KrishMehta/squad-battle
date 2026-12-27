@@ -191,6 +191,15 @@ try {
         check(before === JSON.stringify(s), 'Renderer changed the mission in ' + key);
         check(game.camera.matrixWorld.elements.every(Number.isFinite), 'Invalid camera for ' + key);
         check(renderer.getContext().getError() === 0, 'WebGL error in ' + key);
+        if (label === 'desk' && prefs.quality > 0) {
+          const { poolShadow } = game.env;
+          check(poolShadow.intensity > 0 && poolShadow.position.y > 13, 'Unlit study desk');
+        }
+        if (label === 'letters') {
+          const light = scene.getObjectByName('Lesser magic');
+          check(light.visible && light.material.uniforms.power.value > 0.95, 'Flame failed to light');
+          check(game.env.hand.position.distanceTo(light.position) < 0.095, 'Blue light left the hand');
+        }
         // Samples 2 cm apart should retain their lighting on either
         // side of the full outdoor shadow projection.
         if (/^(enter|exit)[AB]$/.test(label)) {

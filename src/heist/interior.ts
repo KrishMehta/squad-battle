@@ -366,6 +366,18 @@ export class Interior {
       if (lamp.kind === 'wick' && lamp.room === 'office') {
         point.intensity *= 1.57;
         point.position.y += 0.12;
+        // Let the inkwell and the wax cast across the blotter. Reserve part
+        // of the omnidirectional light for the paper and approaching hands.
+        if (lamp.x < 2 && weight > 0 && engine.prefs.quality > 0 && rank < 14) {
+          const fade = weight * (1 - smooth(rank, 8, 14));
+          shadow.position.copy(point.position);
+          shadow.position.y -= 0.09;
+          shadow.position.x += 0.016 * Math.sin(time * 4.77 + lamp.x);
+          shadow.position.z += 0.008 * Math.cos(time * 9.5 + lamp.z);
+          shadow.target.position.set(lamp.x - 0.84, lamp.y - 0.65, lamp.z + 0.19);
+          shadow.intensity = 0.89 * point.intensity * fade;
+          point.intensity *= 1 - 0.54 * fade;
+        }
       }
       point.distance = lamp.kind === 'orb' ? 5 : lamp.kind === 'hall' ? 14 : 9;
       if (lamp.kind === 'hall') {
