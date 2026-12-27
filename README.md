@@ -41,7 +41,9 @@ The first two events start in third person. The heist starts in first person. Sw
 
 Push forward to dive and pull back to climb. Use short bursts on straight sections. Brace before a tight turn. On the mat, tap guard just before impact to counter. Hold grapple when your rival is off balance, drive diagonally to throw and pull back to lock. Hold guard and pull away to escape.
 
-In the heist click the view to capture the mouse. Drag or use the arrow keys when pointer lock is unavailable. Use `T` while inspecting a letter for readable text and `P` to pause from a document. On touchscreens move with the left stick, drag the open view with a second finger and use the eye button to switch cameras. How to Play follows the active input device.
+In the heist click the view to capture the mouse. Drag or use the arrow keys when pointer lock is unavailable. Use `T` or **Read text** while inspecting a letter. Showing or hiding the text stays in effect through camera changes and saves until you put the letter away. Use `P` to pause without closing it.
+
+On touchscreens, move with the left stick, drag the open view with a second finger and use the eye button to switch cameras. A gold line beside a long list shows your scroll position. Swipe the list to see the remaining reports. How to Play follows the active input device.
 
 ## The Night Assignment
 

@@ -6,11 +6,13 @@
 
 - The race has nine sectors, two route choices and a midair recovery. Four mat bouts use counters, holds and throws. Liam fights the deciding match. Results carry into the final challenge on a 24-squad board.
 - The night assignment connects planning, scouting, infiltration, investigation, escape and Battle Brief. Nine cadets, 26 spaces, three ascents and returns, variable patrols, five possible submissions, paired reports and a physical map exchange are playable. Both views use the same simulation.
-- The measured Standard route lasted 46:55.26. Flight occupied 20.05%, the mats 19.94% and the night assignment 60.01%. The pilot read at 150 words per minute. The heist received the most stage-specific development. Through `c149509`, 67 commits touched its systems, 13 touched the race and 13 touched the mats. Commits overlap and no separate time sheets were kept.
-- The watch can challenge a pass or push through a door. The service stair can be cooled with the steam wheel or Ridoc's ice. Recent work also covers speech, hand contact on the roll, switching cameras during orders, the sightline in a dive and returning to earlier heist checkpoints.
+- The measured Standard route lasted 46:55.26. Flight occupied 20.05%, the mats 19.94% and the night assignment 60.01%. The pilot read at 150 words per minute. The heist received the most stage-specific development. Through `96d9e7c`, 69 commits touched its systems, 16 touched the race and 14 touched the mats. Commits overlap and no separate time sheets were kept.
+- The watch can challenge a pass or push through a door. The service stair can be cooled with the steam wheel or Ridoc's ice. Players can return to earlier heist checkpoints and keep a letter open across a camera change or reload.
 
 ## Verification
 
-The clean build and 202 tests passed. The three campaign runs in Chrome, Edge, Firefox and Playwright WebKit matched at every stage, including 271 changes of view per switching run. Six additional campaigns covered defeat, a quiet shortcut, the valve and alternative exits. The 840 patrol and puzzle replays each recovered the map, survived six reloads and won the award. See [testing](TESTING.md) for scope and commands.
+The clean build and 204 tests passed. The 16 campaigns in Chrome, Edge, Firefox and Playwright WebKit matched at every stage, including 271 changes of view per switching run. Six additional campaigns covered defeat, a quiet shortcut, the valve and alternative exits. The 840 patrol and puzzle replays each recovered the map, survived six reloads and won the award. See [testing](TESTING.md) for scope and commands.
+
+Mobile Safari on a simulated iPhone exposed clipped actions when the tab bar was open. The revised menus passed flight, mat, heist, document and map checks. Six takeoff samples on the Mac ran at 60 FPS with no interval above 28 ms. Physical phones and controllers remain unverified.
 
 The independent game project deploys `main` automatically. The 24 routing tests, 48 site checks, desktop and phone homepage comparisons and 22 checks of existing games passed. The original baselines and captures remain in the ignored workspace.

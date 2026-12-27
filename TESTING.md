@@ -25,11 +25,12 @@ url=http://127.0.0.1:5173/
 RECON=1 LINE=ivory WPM=150 LAMPS=1 node scripts/play-campaign.mjs "$url" first
 RECON=1 LINE=ivory WPM=150 LAMPS=1 node scripts/play-campaign.mjs "$url" third
 RECON=1 LINE=ivory WPM=150 LAMPS=1 PHONE=1 node scripts/play-campaign.mjs "$url" switch
+RECON=1 LINE=ivory WPM=150 LAMPS=1 SHORT_SCREEN=1 node scripts/play-campaign.mjs "$url" switch
 ENTRY=east node scripts/play-campaign.mjs "$url" first
 ENTRY=steel LINE=ivory node scripts/play-campaign.mjs "$url" third
 ```
 
-The pilot supplies directional inputs and actions and selects enabled choices. The game runs its own simulation, saves and scoring. This test advances the steps between sampled renders. The switching run checks the saved simulation on either side of each change. It uses the camera button on a landscape touch viewport. The fourth command takes the seven red lines and uses ice at the valve for a quiet service stair route. The last command brings back a flight clasp and checks a loss. Set `CAPTURES=.work/first` on one command to save gameplay JPEGs, including the HUD.
+The pilot supplies directional inputs and actions and selects enabled choices. The game runs its own simulation, saves and scoring. This test advances the steps between sampled renders. The switching runs check the saved simulation on either side of each change. They use the camera button and tap all 139 heist choices through the touchscreen. Only the long lists of collected reports and comparison sources may need to scroll. The last two commands take the seven red lines and use ice at the valve for a quiet service stair route, then bring back a flight clasp in a separate losing run. Set `CAPTURES=.work/first` on one command to save gameplay JPEGs, including the HUD.
 
 Use the same controls to watch both releases at the valve. The first command turns the wheel by hand. The second brings Ridoc and escapes by the grand stair. The captain opens the office door toward Violet and the pilot backs out of its path.
 
@@ -63,7 +64,7 @@ The measured Standard route starts at takeoff and ends at judgement. It excludes
 | Night assignment | 28:09.36 | 60.01% |
 | Total | 46:55.26 | 100% |
 
-Chrome, Edge, Firefox and Playwright WebKit returned the same ticks, scores and standings in first person, third person and a landscape touch run with 271 camera switches (63 in flight, 64 on the mat and 144 during the night assignment).
+Chrome, Edge, Firefox and Playwright WebKit each completed four runs. First person, third person and two landscape touch runs (844 × 390 and 874 × 292 with safe margins) returned the same ticks, scores and standings. Each touch run switched cameras 271 times (63 in flight, 64 on the mat and 144 during the night assignment).
 
 The flight judges start the race clock at the end of the launch. Their time was 9:13.73. The mat player won all four bouts and Liam finished by leg lock. The heist used 19 commands, all nine cadets' abilities, two coordinated releases, three patrol observations and a concealed exchange. Two detections were recoverable. The hearing awarded 60 points and put Second Squad first.
 
@@ -125,16 +126,26 @@ node scripts/audio-check.mjs
 
 The signal check confirms the initially selected plan and contextual order. The valve check compares a silent release to a noisy one and checks the guard’s memory and the state after reloading. The checkpoint check loses a raid to the watch, retries from the study, infiltration or scouting, then reloads and checks the clock, patrols and earlier event results. Inspection checks exercise physical and typeset documents. The hearing check reloads during an objection and tests the witness choice. The hand checks include the limits of the field of view, either shoulder at the hearing, mask visibility, grips, a crouched reach over the desk, paper corners, selecting points on the held plan and leaving a frozen valve behind before returning to it. The cast test samples the chart transfer in both views. For a touch layout use `HAND_BROWSER=webkit HAND_TOUCH=1`, `CAST_BROWSER=webkit CAST_TOUCH=1` or `INTERIOR_BROWSER=webkit INTERIOR_TOUCH=1` with the matching script.
 
-The input check includes a simulated standard Gamepad API device and simultaneous touch contacts. Touch emulation uses the host computer's GPU. WebKit exercises the rendering engine used by Safari. Chrome, Edge, Firefox and Playwright WebKit ran on macOS. Native Safari automation was disabled. No physical phone or gamepad was tested.
+The input check includes a simulated standard Gamepad API device and simultaneous touch contacts. Input and plan checks also test button centres with a 62 px safe area on each side and a visible height of 292 px. Chrome, Edge, Firefox and Playwright WebKit ran on macOS.
+
+### Mobile Safari
+
+XCTest drove Mobile Safari on an iPhone 16 Pro simulator running iOS 26.5. With two tabs open, Safari left 874 × 292 CSS pixels for the game. The test selected Story, mat practice and Time Trial, changed views during each event, used the pause controls, exited and resumed a saved flight. It also changed a squad assignment, studied the map and queued and released Farsight.
+
+An isolated preview loaded checkpoints from a winning campaign. The tests swiped through the evidence list, compared the public brief with the field return, proved the missing infantry count, traced the supply road and fitted the teaching copy. They also changed the office light, opened earlier checkpoints, rotated a letter and confirmed that its readable text stayed open across a camera change and reload.
+
+The simulator and touch emulation use the Mac's hardware. Physical phones, physical controllers and desktop Safari remain unverified.
 
 ## Release
 
-Run the following after building. The first three commands serve the production files on a temporary loopback port. The fourth uses a temporary browser profile with a disk cache.
+Run the following after building. Commands without a URL serve the production files on a temporary loopback port. The takeoff check times the first 12 seconds of flight and verifies that steering begins with a visible place and airspeed. The disk cache check uses a temporary browser profile.
 
 ```bash
 node scripts/recovery-check.mjs
 node scripts/gallery-check.mjs
 node scripts/load-check.mjs
+TAKEOFF=first PHONE=1 BROWSER=webkit node scripts/load-check.mjs
+TAKEOFF=third node scripts/load-check.mjs
 DISK_CACHE=1 PHONE=1 BROWSER=webkit node scripts/load-check.mjs https://krishvmehta.com/squad-battle
 node scripts/release-check.mjs https://krishvmehta.com/squad-battle
 node scripts/input-check.mjs https://krishvmehta.com/squad-battle
@@ -144,7 +155,7 @@ Recovery checks include a partial pack, missing fonts, a missing stylesheet or e
 
 ### Public Load Times
 
-A clean browser profile opened [the game](https://krishvmehta.com/squad-battle), then opened the trailing slash URL. Each measurement ends two animation frames after the title menu or event HUD becomes available. Event times start when the pilot selects the event. These individual samples depend on the connection, device and browser cache.
+These samples come from release `7853e1a`, before the takeoff and phone menu changes. A clean browser profile opened [the game](https://krishvmehta.com/squad-battle), then opened the trailing slash URL. Each measurement ends two animation frames after the title menu or event HUD becomes available. Event times start when the pilot selects the event. These individual samples depend on the connection, device and browser cache.
 
 | Browser | CSS viewport | First title | Return | Race | Mat | Heist |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
