@@ -1,20 +1,15 @@
 # Squad Battle
 
-The working tree is an independent Node 24, Three.js and Vite project. Reference checkouts are read-only. Use the bundled Node 24 runtime on this Mac. Keep local tests, captures and work files in ignored directories.
+Independent Node 24, Three.js and Vite game in `/Users/krishmehta/Documents/squad-game`. Use `export PATH="$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin:$PATH"` on this Mac. Original brief is in the Codex attachment `f9f8f5d2-3746-4d64-8626-a132ecdb32ea/Pasted text.txt`. Read it before release. The Gauntlet (`56a6a2d`) and War Games (`7e24fa1`) stay read-only.
 
-## Development
+## Playable Build
 
-- Set up a separate repository and isolated asset build for the unlisted game. Reference revisions are The Gauntlet 56a6a2d and War Games 7e24fa1.
-- Allocate roughly 20% to the flight, 20% to the mats and 60% to the heist. Track active durations, stage checks and unfinished work here.
-- Start with the heist simulation, eye and shoulder views. In parallel adapt the supplied flight and rigging systems for the two opening events.
+- Use `npm run dev`, `npm run check`, `npm test` and `npm run build`. The first integrated release built 86 hashed assets. The running local Vite instance on port 5201 disables HMR for browser journeys. Set `PLAYWRIGHT_BROWSERS_PATH="$HOME/Documents/war-games/.work/browsers"` for local WebKit and Firefox tests.
+- Campaign and saves, title flight, gallery, separate modes, settings, controls, music, effects, both perspectives and the Montserrat sequence are integrated. Early Chrome tests via `node scripts/play-campaign.mjs http://127.0.0.1:5201/ first` also pass with `third` (west, reading) and `switch` (165 live changes). Captures are under ignored `.work/`.
+- Sky Race and Mat Challenges target 20% each. The clean red shortcut run took 535.01 s (545.69 including takeoff). Four won bouts and Liam’s leg lock took 561.48 s. Event tests cover falls, catches, stamina, counters and holds. These measurements use fixed-step game time and skip rendering between sampled frames.
+- The heist targets 60% of stage work and first-play time. It has 26 chambers, three ascents, four officers’ areas, patrols, noise, nine companions, lesser magic, the physical chart and five possible submissions. Every pairing of three entry and three escape routes has a winning test. Fast east play took 396.63 s undetected. West with document reading took 573.73 s. Both times are considerably below the first-play goal. Expand meaningful investigation and reconnaissance and measure the extended route. Keep the quick routes available.
 
-## Release
+## Next Checks
 
-Test the private game origin before changing the router. Capture the live homepage and legacy routes first. Verify the public paths, headers and homepage again after deployment.
-
-## Current State
-
-- Verified private GitHub remote `KrishMehta/squad-game`. Push, Vercel project, baseline and router release are still pending. Production will use `krishvmehta-squad-battle`. No existing game or router files changed.
-- Use `export PATH="$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin:$PATH"` on this Mac. Shared contracts live in `src/contracts.ts`. A local Vite test instance listens on 5201. `.work/views/show.mjs` captures Chrome studies.
-- Heist first. All 26 rooms, three ascents, doors, physical camera sweep and grid pathfinding are in `src/heist/`. Nine sightline, path, motion and camera tests pass. Both parchment maps were checked in Chrome. Furnished interiors and the first-person hands, fire, dispatches and chart have been inspected in Chrome. Sixteen space, camera and guard tests plus six squad tests pass. Implement the interactions, missions, planning pages and presentation next.
-- Flight, mats and sound have playable modules and isolated browser checks. The three-perspective seeded mat run took 561.48 s. Original music and effects stream on demand. Support work is under way on title, gallery, departure and heist crowds. Integration, UI, checkpoints, cross-browser journeys and measured durations remain open. Inspect current commits and the original brief before continuing.
+- Finish the current hand, architecture and door passes. Check mobile controls and readability, camera continuity, interrupted saves, losses, environment coverage, controller input and actual frame pacing with the UI. Rerun on all three browser engines, separate real-time performance from accelerated tests and report any unsupported hardware honestly.
+- The private GitHub remote is configured. Push, create the separate Vercel project `krishvmehta-squad-battle`, verify anonymous access, capture live baseline before any scoped router change, test and publish through the existing router, compare the homepage and all game routes again. No router changes yet. Preserve other working trees. Finish player and release documentation and keep final captures outside Git.
