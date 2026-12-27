@@ -1,13 +1,13 @@
 import type { RiderPose } from '../../rider';
 import type { Point } from '../../sim/course';
 import { head } from '../motion';
-import { warMap } from '../intelligence';
 import { floorY } from '../plan';
 import { angle, distance, heading, limit } from '../space';
 import { intel, type Cadet } from '../squad';
 import type { Operation } from '../state';
 import type { Guard } from '../watch';
 import type { Actor } from './actor';
+import type { Brace } from './brace';
 import type { Step } from './track';
 
 const { sin, cos } = Math;
@@ -71,11 +71,10 @@ function signet(actor: Actor, c: Cadet, pose: RiderPose, t: number, weight: numb
   }
 }
 
-export function companion(actor: Actor, c: Cadet, i: number, s: Operation, dt: number, time: number) {
-  const pose = walking(actor.track.pose, c.crouch);
+export function companion(actor: Actor, c: Cadet, i: number, s: Operation, dt: number, time: number, brace?: Brace) {
+  const pose = walking(actor.track.pose, c.crouch && !brace);
   const player = head(s.player);
-  const helping = c.order === 'brace';
-  const active = !helping && (c.focus > 0 || c.gesture > 0.2);
+  const active = c.focus > 0 || c.gesture > 0.2;
   const projection = c.name === 'Quinn' && !!s.decoy;
   const talks = s.line.by.startsWith(c.name) && s.line.age < s.line.hold;
   const thinking = s.stage === 'planning' && !s.plan.set;
@@ -113,8 +112,8 @@ export function companion(actor: Actor, c: Cadet, i: number, s: Operation, dt: n
     } else if (i === 5) {
       actor.hand(pose, -1, -0.076, 1.461, -0.188, 0.82, [0.59, 1, 0.34], [0.76, 0, 1], 0.367);
     }
-  } else if (helping) {
-    target = warMap;
+  } else if (brace) {
+    target = brace.edge;
   } else if (active || projection) {
     const nearGuard = c.aim.guard ? s.guards.find(g => g.name === c.aim.guard) : undefined;
     if (c.name !== 'Liam') target = nearGuard ? focus(nearGuard) : c.aim.point;
@@ -123,18 +122,14 @@ export function companion(actor: Actor, c: Cadet, i: number, s: Operation, dt: n
     pose.gazePitch = -0.106;
   } else if (close && forward && (!c.speed || c.nod > 0 || talks)) target = player;
 
-  const power = helping ? 0 : c.focus > 0 ? limit(c.focus / (0.33 * intel[c.name].time)) :
+  const power = brace ? 0 : c.focus > 0 ? limit(c.focus / (0.33 * intel[c.name].time)) :
     projection ? 0.863 : limit((c.gesture - 0.112) / 0.553);
   actor.signal += (power - actor.signal) * (1 - Math.exp(-dt * 15));
-  if (actor.signal > 0.013) signet(actor, c, pose, t, actor.signal);
+  if (brace) brace.grip(pose);
+  else if (actor.signal > 0.013) signet(actor, c, pose, t, actor.signal);
   else if (c.nod > 0 && !thinking) {
     actor.hand(pose, 1, 0.143, c.crouch ? 0.826 : 1.292, -0.215, Math.sin(c.nod * Math.PI),
       [-1, 0.68, 0], [0.12, 0, 1], 0.435);
-  } else if (helping) {
-    const rolled = limit(1 - s.folding / 2.6);
-    const reach = limit((2.65 - s.folding) * 2.6) * limit(1.9 - distance(c, warMap) * 0.56);
-    for (const k of [-1, 1]) actor.hand(pose, k, k * 0.134, 1.55 - 0.276 * rolled + k * 0.179, -0.548, reach,
-      [0, 1, 0], [-k * 0.61, 0, -1], 0.46);
   }
   actor.pose(dt, pose, target, talks, talks && c.name === 'Ridoc' ? 0.22 : 0);
 }

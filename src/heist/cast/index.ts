@@ -9,6 +9,7 @@ import type { Operation } from '../state';
 import { watch } from '../watch';
 import { Actor, Contacts, person, View, type Identity } from './actor';
 import { assembly } from './audience';
+import { Brace } from './brace';
 import { companion, focus, onWatch } from './gestures';
 import { Wardrobe } from './livery';
 import { display, judge, leaders, reserve, rivals, speaker } from './presentation';
@@ -63,6 +64,7 @@ export async function createCast(env: Interior, setup: Setup) {
   root.name = 'Watch and squad';
   const dress = new Wardrobe(env.art.kit);
   const contacts = new Contacts(root);
+  const brace = new Brace(env.root.getObjectByName('Military map')!.position);
   const signets = new Signets(root);
   const view = new View();
   const quality = engine.prefs.quality;
@@ -119,8 +121,10 @@ export async function createCast(env: Interior, setup: Setup) {
         const c = s.mates[i];
         const lean = s.plan.set ? 0 : i === 0 ? 0.263 : i === 3 || i === 4 ? 0.206 : 0;
         const p = actor.track.sample(c, s.time, s.aiTime, dt, lean);
+        const help = c.order === 'brace' && s.folding ? brace : undefined;
+        help?.approach(p, c, s);
         const step = actor.place(view, p, p.yaw, dt, contacts);
-        if (step >= 0) companion(actor, c, i, s, step, view.now);
+        if (step >= 0) companion(actor, c, i, s, step, view.now, help);
         signets.hand(actor, c.name, view.now);
       }
       for (const [i, actor] of sentries.entries()) {
