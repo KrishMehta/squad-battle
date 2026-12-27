@@ -96,7 +96,7 @@ function office(root: T.Group, b: Batch, art: Atelier) {
   }
   const drawer = new T.Group();
   drawer.name = 'Map drawer';
-  const batch = new Batch(), board = new Frame(batch, -5.19, 12.56, -112.29);
+  const batch = new Batch(), board = new Frame(batch, -5.72, 12.56, -112.29);
   board.box('timber', 0, 0, 0, 0.86, 0.24, 0.26, walnut, 0.009);
   board.box('brass', 0, 0, 0.14, 0.26, 0.074, 0.04, gold);
   board.ring('brass', 0, -0.037, 0.185, 0.074, 0.011, gold);

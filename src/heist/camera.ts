@@ -27,7 +27,7 @@ export class Eyes {
     direction.copy(target).sub(pos);
     let hide = prefs.first;
     if (prefs.first) {
-      const front = relative(pos, p.yaw, 0.092 + 0.05 * p.low, 0.012 * movement * Math.sin(p.gait));
+      const front = relative(pos, p.yaw, 0.092 + 0.103 * p.low + 0.177 * limit((-p.pitch - 0.72) / 0.72), 0.012 * movement * Math.sin(p.gait));
       camera.position.copy(pos).lerp(front, trace(pos, front, leaves, 0.074));
     } else {
       // Clip the entire shoulder offset against the same physical volumes

@@ -312,6 +312,11 @@ export class Motion {
     const wind = clamp(pose.wind ?? 0.36);
     return {
       riding: pose.riding,
+      leftGrip: pose.leftGrip,
+      rightGrip: pose.rightGrip,
+      peek: pose.lean ?? 0,
+      gazePitch: pose.gazePitch ?? 0,
+      gazeYaw: pose.gazeYaw ?? 0,
       portrait: pose.portrait && state === 'idle' ? postures[this.index] : undefined,
       t,
       w,
@@ -549,7 +554,7 @@ export class Motion {
       hipHeight = mix(hipHeight, min(hipHeight, foot.ankle.y * ct + foot.ankle.z * st + reachY), planted);
     }
     const pelvis = b.Pelvis;
-    pelvis.bone.position.set(sway, hipHeight * ct - off * st, off * ct + hipHeight * st);
+    pelvis.bone.position.set(sway + c.peek * 0.118, hipHeight * ct - off * st, off * ct + hipHeight * st);
     // The side ropes, rescue lines and trailing ropes hang at different
     // offsets. Keep enough room between the cord and the upper chest.
     if (c.state === 'rope' && c.inputL && c.inputR) pelvis.bone.position.z += max(0, bar.z + 0.255);
@@ -598,14 +603,14 @@ export class Motion {
       0.266 * c.slope * walk;
     const twist = 0.066 * sin(c.climbing) * (w.climb + w.rope + w.brace);
     const quake = (0.002 + c.gripStress * 0.014) * sin(t * 24.3) * ascent;
-    b.Spine.local(-forward * 0.46 + breathe + quake, -yaw * 0.91 - twist, -0.14 * lean + 0.055 * w.fall * sin(4.7 * t));
+    b.Spine.local(-forward * 0.46 + breathe + quake, -yaw * 0.91 - twist, -0.14 * lean - c.peek * 0.31 + 0.055 * w.fall * sin(4.7 * t));
     b.Chest.local(
       -forward * 0.67 + breathe * 1.61 + quake,
       -yaw * 1.48 - twist + 0.01 * cos(t * 1.22),
-      -0.13 * lean + 0.027 * w.balance * sin(t * 3.4) + 0.1 * w.pull * press
+      -0.13 * lean - c.peek * 0.173 + 0.027 * w.balance * sin(t * 3.4) + 0.1 * w.pull * press
     );
     const lookUp =
-      (0.038 + 0.026 * cos(0.51 * t)) * w.idle +
+      c.gazePitch + (0.038 + 0.026 * cos(0.51 * t)) * w.idle +
       0.213 * ascent +
       0.134 * w.swing -
       0.27 * w.fall +
@@ -627,8 +632,8 @@ export class Motion {
       b.Neck.local(forward * 0.39 - 0.022 + 0.012 * cos(t) + lookUp * 0.4, 0.022 * sin(t * 0.82), 0.07 * lean);
       b.Head.local(
         forward * 0.36 + 0.018 * sin(t * 0.85) + lookUp * 0.6,
-        yaw * 0.62 + 0.054 * sin(t * 0.74),
-        0.066 * lean + 0.011 * sin(0.59 * t)
+        yaw * 0.62 + 0.054 * sin(t * 0.74) + c.gazeYaw,
+        0.066 * lean + c.peek * 0.2 + 0.011 * sin(0.59 * t)
       );
     }
   }
@@ -648,6 +653,12 @@ export class Motion {
       };
     }
     let target = side === 1 ? c.inputR : c.inputL;
+    const custom = side > 0 ? c.rightGrip : c.leftGrip;
+    if (target && custom) {
+      return { target, rotation: gripFrame(side, vec(...custom.fingers), vec(...custom.palm)),
+        amount: custom.curl, span: 0.088, inset: 0.025, weight: custom.weight,
+        thumb: custom.thumb ? vec(...custom.thumb) : undefined };
+    }
     const arm = side > 0 ? c.portrait?.right : c.portrait?.left;
     if (!target && arm) {
       const point = vec(...arm.wrist);

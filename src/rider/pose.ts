@@ -41,7 +41,22 @@ export interface RidingPose {
   boots: [Vector3, Vector3];
 }
 
+/** Orientation and closure of a hand touching a surface or holding a prop.
+ * Finger and palm directions are in the rider's local frame. */
+export interface Grasp {
+  fingers: [number, number, number];
+  palm: [number, number, number];
+  curl: number;
+  weight: number;
+  thumb?: [number, number, number];
+}
+
 export interface RiderPose {
+  leftGrip?: Grasp;
+  rightGrip?: Grasp;
+  lean?: number;
+  gazePitch?: number;
+  gazeYaw?: number;
   riding?: RidingPose;
   state?: RiderState;
   /** Use the rider's individual resting stance in the character viewer. */
