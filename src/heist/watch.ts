@@ -3,6 +3,7 @@ import type { Point } from '../sim/course';
 import { exposure } from './lights';
 import { avoid, eyeHeight, head, type Player } from './motion';
 import { coords, face, mobile, stop, travel, type Field, type Mobile } from './movement';
+import { patrolVoice } from './overheard';
 import { chamber, spot, type PlanPoint } from './plan';
 import { angle, distance, heading, limit, obstruction, relative, trace, type Leaves } from './space';
 
@@ -171,7 +172,8 @@ function discover(s: Patrol, g: Guard, field: Field, expert: boolean) {
   s.marked = 5;
   if (s.time - s.lastAlarm > 3) {
     field.cue('danger', g);
-    field.say(g.name, s.carrying ? 'Stop! Put down that chart!' : 'Cadet! You have no business up here.');
+    const line = s.carrying ? 'Stop! Put down that chart!' : 'Cadet! You have no business up here.';
+    field.say(g.name, line, 4.63, patrolVoice(g.name, s.carrying ? 'chart' : 'alarm'));
     s.lastAlarm = s.time;
   }
   for (const h of s.guards) {

@@ -1,5 +1,6 @@
 import { beds, decoderLead } from './clips';
 import { movements } from './score';
+import { seconds as voiceLength } from './voices';
 
 import standards from './standards.mp3?url';
 import highwall from './highwall.mp3?url';
@@ -12,9 +13,10 @@ import foley from './foley.mp3?url';
 import night from './night.mp3?url';
 import ridge from './ridge.mp3?url';
 import stands from './stands.mp3?url';
+import voices from './voices.mp3?url';
 
-const files = { standards, highwall, chalk, ledger, watch, postern, departure, foley, night, ridge, stands };
-const seconds = { ...movements, ...beds };
+const files = { standards, highwall, chalk, ledger, watch, postern, departure, foley, night, ridge, stands, voices };
+const seconds = { ...movements, ...beds, voices: voiceLength };
 export type Track = keyof typeof files;
 export type Bed = Exclude<keyof typeof beds, 'foley'>;
 

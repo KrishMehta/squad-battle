@@ -134,7 +134,7 @@ export function companion(actor: Actor, c: Cadet, i: number, s: Operation, dt: n
   actor.pose(dt, pose, target, talks, talks && c.name === 'Ridoc' ? 0.22 : 0);
 }
 
-export function onWatch(actor: Actor, g: Guard, s: Operation, dt: number, t: number) {
+export function onWatch(actor: Actor, g: Guard, s: Operation, dt: number, t: number, mouth?: number) {
   const pose = walking(actor.track.pose);
   const alert = g.mode === 'listen' || g.mode === 'search';
   const chase = g.mode === 'chase';
@@ -159,5 +159,5 @@ export function onWatch(actor: Actor, g: Guard, s: Operation, dt: number, t: num
   } else if (g.speed < 2.61) {
     actor.hand(pose, 1, 0.164, 1.016, -0.115, 0.777, [0.181, -0.965, -0.055], [-1, 0, 0.27], 0.451);
   }
-  actor.pose(dt, pose, target, g.suspicion > 0.81);
+  actor.pose(dt, pose, target, dazed ? false : mouth ?? g.suspicion > 0.81);
 }

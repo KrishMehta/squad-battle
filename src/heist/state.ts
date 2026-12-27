@@ -1,3 +1,4 @@
+import type { Voice } from '../audio/voices';
 import type { Mode, Setup } from '../contracts';
 import type { Point } from '../sim/course';
 import { hasAll, preparations, reliefFiles, type Recon } from './brief';
@@ -12,7 +13,16 @@ export type Page = 'plan' | 'assign' | 'map' | 'notes' | 'members' | 'orders' | 
   | 'lectern' | 'show' | 'case' | 'proof' | 'offer' | 'answer' | 'judgement' | 'evidence'
   | 'shutters' | 'council' | 'leads' | 'relief' | 'mount' | 'compare' | 'deduce' | 'witness' | 'replace' | '';
 export interface Ward { ticks: number[]; targets: number[]; ring: number; errors: number; help: number }
-export interface Message { by: string; line: string; age: number; hold: number }
+interface Remark {
+  by: string;
+  line: string;
+  hold: number;
+  spoken?: Exclude<Voice, 'cadet' | 'well'>;
+}
+export interface Message extends Remark {
+  age: number;
+  next?: Remark;
+}
 export interface Operation extends Squad {
   schema: 1;
   navVersion?: number;
@@ -116,9 +126,20 @@ export function start(setup: Setup): Operation {
 export function record(list: string[], key: string) {
   if (!list.includes(key)) list.push(key);
 }
-export function caption(s: Operation, by: string, line: string, hold = 4.63) {
+export function caption(s: Operation, by: string, line: string, hold = 4.63, spoken?: Message['spoken']) {
   s.line = { by, line, hold, age: 0 };
+  if (spoken) s.line.spoken = spoken;
 }
+// A room hint can wait for someone to finish. A warning, a direct order
+// or a capture still replaces the conversation immediately.
+export function afterSpeech(s: Operation, by: string, line: string, hold: number, spoken?: Remark['spoken']) {
+  const current = s.line;
+  if (!current.spoken || current.age >= current.hold) return caption(s, by, line, hold, spoken);
+  if (current.next?.spoken || spoken === current.spoken) return;
+  current.next = { by, line, hold };
+  if (spoken) current.next.spoken = spoken;
+}
+
 export function tip(s: Operation, line: string, seconds = 6) {
   s.tip = line;
   s.tipTime = seconds;

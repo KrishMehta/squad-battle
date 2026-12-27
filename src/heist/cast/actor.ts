@@ -222,7 +222,7 @@ export class Actor {
     }
   }
 
-  pose(dt: number, pose: RiderPose, target?: Point, speaking = false, smile = 0) {
+  pose(dt: number, pose: RiderPose, target?: Point, speaking: boolean | number = false, smile = 0) {
     const pos = this.group.position;
     this.time += dt;
     const time = 14.9 * this.time;
@@ -237,7 +237,8 @@ export class Actor {
     const ease = 1 - Math.exp(-dt * 7.92);
     this.gaze += (yaw - this.gaze) * ease;
     this.pitch += (pitch - this.pitch) * ease;
-    this.speech += (Number(speaking) - this.speech) * ease;
+    const voiced = typeof speaking === 'number';
+    this.speech += (Number(speaking) - this.speech) * (voiced ? 1 - Math.exp(-dt * 32) : ease);
     pose.gazeYaw = (pose.gazeYaw ?? 0) + this.gaze * 0.81;
     pose.gazePitch = (pose.gazePitch ?? 0) + this.pitch * 0.87 + this.nod;
     this.rider.update(dt, pose);
@@ -246,7 +247,7 @@ export class Actor {
       if (ids.Glance != null && target) values[ids.Glance] = -0.42 * this.gaze;
       if (ids.Look != null && target) values[ids.Look] = this.pitch * 0.51;
       if (ids.Smile != null && smile > 0) values[ids.Smile] = Math.max(values[ids.Smile], smile);
-      if (ids.Breathe != null) values[ids.Breathe] = Math.max(values[ids.Breathe], this.speech * (0.66 + 0.27 * Math.sin(time)));
+      if (ids.Breathe != null) values[ids.Breathe] = Math.max(values[ids.Breathe], this.speech * (voiced ? 0.95 : 0.66 + 0.27 * Math.sin(time)));
     }
   }
 

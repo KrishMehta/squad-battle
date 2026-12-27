@@ -5,9 +5,9 @@ import { chromium, firefox, webkit } from 'playwright';
 import { createServer } from 'vite';
 
 const phone = process.argv.includes('--phone');
-const name = ['webkit', 'firefox', 'chromium'].find(n => process.argv.includes('--' + n)) ?? 'chrome';
+const name = ['webkit', 'firefox', 'chromium', 'msedge'].find(n => process.argv.includes('--' + n)) ?? 'chrome';
 const root = '.work/sound/' + name + (phone ? '-touch' : '');
-const engine = { chrome: chromium, chromium, firefox, webkit }[name];
+const engine = { chrome: chromium, msedge: chromium, chromium, firefox, webkit }[name];
 const html = String.raw`<!doctype html>
 <meta name="viewport" content="width=device-width">
 <button id="unlock">Sound</button>
@@ -29,6 +29,7 @@ const html = String.raw`<!doctype html>
     const dt = Math.min(100, t - (previous ?? t)) / 1000;
     previous = t;
     if (frame.scene === 'race') frame.beat = (frame.beat ?? 0) + dt * 3.97;
+    if (frame.speech && !sound.paused) frame.speech.age += dt;
     const start = performance.now();
     sound.update(dt, camera, frame);
     costs.push(performance.now() - start);
@@ -79,6 +80,7 @@ async function run(browser, url) {
     if (r.url().endsWith('.mp3')) requests.push(new URL(r.url()).pathname.split('/').at(-1));
   });
   await page.route('**/foley.mp3', route => route.abort(), { times: 1 });
+  await page.route('**/voices.mp3', route => route.abort(), { times: 1 });
   await page.route('**/highwall.mp3', async route => {
     const response = await route.fetch();
     const bytes = (await response.body()).subarray(0, 90000);
@@ -91,7 +93,7 @@ async function run(browser, url) {
   const scene = (mode, values = {}) => page.evaluate(([mode, values]) => {
     Object.assign(lab.frame, {
       scene: mode, tension: 0, speed: 0, light: false, first: false, carrying: false,
-      beat: undefined, study: undefined, ...values
+      beat: undefined, study: undefined, speech: undefined, ...values
     });
   }, [mode, values]);
   const heard = () => page.evaluate(() => lab.peaks.slice());
@@ -126,6 +128,7 @@ async function run(browser, url) {
     await wait('[...lab.sound.mixer.voices].filter(v => v.range === 11).length === 2');
     await wait("lab.sound.bed?.name === 'stands' && lab.sound.bed.level.gain.value > 0.47");
 
+    assert.ok(!requests.includes('voices.mp3'), 'the watch is only loaded for the heist');
     // The briefing has no automatic steps or breathing. Isolate the real effects channel.
     await scene('briefing', { room: 'office' });
     await expectMusic('watch');
@@ -135,6 +138,48 @@ async function run(browser, url) {
     await page.evaluate(() => lab.clear());
     await page.waitForTimeout(220);
     assert.ok(Math.max(...await heard()) < 0.001, 'music and room tone off');
+    // Turn one guard's head, pass behind a door, pause and resume mid-line.
+    await wait("lab.sound.library.decoded.has('voices')");
+    assert.equal(requests.filter(n => n === 'voices.mp3').length, 2);
+    await page.evaluate(() => {
+      lab.clear();
+      lab.frame.speech = { voice: 'well', age: 0, blocked: 0, point: { x: 3, y: 0, z: 0 } };
+    });
+    await wait('lab.sound.mixer.speaker?.anchor.pan.pan.value > 0.7 && lab.peaks[1] > 0.01');
+    const talking = await heard();
+    assert.ok(talking[1] > 2 * talking[0], JSON.stringify(talking));
+    await page.evaluate(() => {
+      lab.original = lab.sound.mixer.speaker.node;
+      lab.frame.speech.point = { x: -3, y: 0, z: 0 };
+    });
+    await wait('lab.sound.mixer.speaker?.anchor.pan.pan.value < -0.8');
+    await page.evaluate(() => {
+      lab.frame.first = true;
+      lab.frame.speech.blocked = 0.9;
+    });
+    await wait('lab.sound.mixer.speaker?.anchor.air.frequency.value < 1000');
+    assert.ok(await page.evaluate('lab.original === lab.sound.mixer.speaker.node'));
+    assert.ok(await page.evaluate('lab.sound.mixer.speaker.anchor.gain.gain.value < 0.39'));
+    await page.evaluate(() => lab.sound.pause(true));
+    await wait("lab.sound.ctx.state === 'suspended' && !lab.sound.mixer.speaker");
+    await page.evaluate(() => {
+      lab.clear();
+      lab.frame.speech.age = 2.5;
+      lab.frame.speech.blocked = 0;
+      lab.sound.pause(false);
+    });
+    await press();
+    await wait('lab.sound.mixer.speaker?.anchor.pan.pan.value < -0.8 && lab.peaks[0] > 0.01');
+    const resumed = await heard();
+    assert.ok(resumed[0] > 2 * resumed[1], JSON.stringify(resumed));
+    assert.ok(await page.evaluate('lab.sound.mixer.speaker.started < lab.sound.ctx.currentTime - 2.4'));
+    await page.evaluate(() => {
+      lab.frame.first = false;
+      lab.frame.speech = undefined;
+    });
+    await wait('!lab.sound.mixer.speaker && !lab.sound.mixer.voices.size');
+    await page.waitForTimeout(360);
+
     const step = async (angle, obstruction = 0) => {
       await page.evaluate(angle => { lab.camera.rotation.y = angle; }, angle);
       await page.waitForTimeout(130);
@@ -183,6 +228,7 @@ async function run(browser, url) {
     await expectMusic('postern');
     await scene('presentation', { room: 'hall' });
     await expectMusic('standards');
+    await wait("!lab.sound.library.decoded.has('voices')");
     await scene('victory', { room: 'open' });
     await expectMusic('departure');
     assert.equal(await page.evaluate('lab.sound.music.node.loop'), false);
@@ -209,7 +255,7 @@ async function run(browser, url) {
     await page.evaluate(() => lab.sound.dispose());
     await wait('!lab.sound.ctx && !lab.sound.library');
     assert.deepEqual(errors, []);
-    const summary = { engine: name, version: browser.version(), phone, rate, lead, right, left, blocked, ...stats, requests };
+    const summary = { engine: name, version: browser.version(), phone, rate, lead, right, left, blocked, talking, resumed, ...stats, requests };
     await mkdir(root, { recursive: true });
     await writeFile(root + '/check.json', JSON.stringify(summary, null, 2));
     console.log(summary);
@@ -235,7 +281,11 @@ const server = await createServer({
 });
 await server.listen();
 try {
-  const launch = name === 'chrome' ? { channel: 'chrome' } : {};
+  const launch = name === 'chrome' || name === 'msedge' ? { channel: name } : {};
+  if (name === 'msedge' && process.env.EDGE_PATH) {
+    delete launch.channel;
+    launch.executablePath = process.env.EDGE_PATH;
+  }
   if (name === 'chromium' && process.env.CHROMIUM_PATH) launch.executablePath = process.env.CHROMIUM_PATH;
   const browser = await engine.launch(launch);
   try {

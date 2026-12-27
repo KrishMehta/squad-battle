@@ -2,7 +2,8 @@ import { clamp, impulse, placement, rooms } from './acoustics';
 import { clips } from './clips';
 import { Variations, type Layer } from './cues';
 import type { Library, Track } from './library';
-import type { Room, SoundPoint, Volumes } from './types';
+import type { Room, SoundPoint, Speech, Volumes } from './types';
+import { voices, type Voice } from './voices';
 
 function gain(ctx: AudioContext, to: AudioNode, value = 0) {
   const node = ctx.createGain();
@@ -45,6 +46,7 @@ export class Mixer {
   private impulses = new Map<Room, AudioBuffer>();
   private reflection?: { send: GainNode; wet: GainNode };
   private onsets = 0;
+  private speaker?: { voice: Voice; started: number; node: AudioBufferSourceNode; anchor: LocalVoice; fade: GainNode };
 
   constructor(readonly ctx: AudioContext, readonly library: Library) {
     const limiter = ctx.createDynamicsCompressor();
@@ -145,6 +147,54 @@ export class Mixer {
     }
   }
 
+  private anchor(node: AudioBufferSourceNode, point: SoundPoint, space: ReturnType<typeof placement>,
+    output: GainNode, level: number, range: number, blocked: number, side = 0) {
+    const pan = this.ctx.createStereoPanner();
+    const air = this.ctx.createBiquadFilter();
+    air.Q.value = -2;
+    const anchor = { point, side, range, blocked, level, gain: output, pan, air };
+    this.locate(anchor, space, true);
+    this.voices.add(anchor);
+    node.connect(air).connect(pan).connect(output);
+    return anchor;
+  }
+
+  // A spoken line follows its speaker, unlike a footfall left on the floor.
+  // The caption clock also lets a restored save enter partway through a line.
+  speech(camera: ArrayLike<number>, line?: Speech) {
+    if (!line && !this.speaker) return;
+    const { ctx, speaker } = this;
+    const now = ctx.currentTime;
+    if (speaker) {
+      if (line && speaker.voice === line.voice && Math.abs(line.age - (now - speaker.started)) < 0.2) {
+        speaker.anchor.point = line.point;
+        speaker.anchor.blocked = line.blocked;
+        return;
+      }
+      ramp(speaker.fade.gain, 0, now, 0.009);
+      speaker.node.stop(now + 0.05);
+      this.speaker = undefined;
+    }
+    if (!line) return;
+    const buffer = this.library.decoded.get('voices');
+    const [start, length] = voices[line.voice];
+    if (!buffer || line.age >= length - 0.03) return;
+    const node = ctx.createBufferSource();
+    node.buffer = buffer;
+    const range = 6.8;
+    const space = placement(camera, line.point, line.blocked, range);
+    const fade = gain(ctx, this.air);
+    ramp(fade.gain, 1, now, 0.007);
+    const level = line.voice.endsWith('Search') ? 0.74 : 1.12;
+    const anchor = this.anchor(node, line.point, space, gain(ctx, fade), level, range, line.blocked);
+    this.speaker = { voice: line.voice, started: now - line.age, node, anchor, fade };
+    node.onended = () => {
+      this.voices.delete(anchor);
+      if (this.speaker?.node === node) this.speaker = undefined;
+    };
+    node.start(now + Math.min(0.085, space.distance / 343), start + line.age, length - line.age);
+  }
+
   play(layer: Layer, camera: ArrayLike<number>, boost: number, position?: SoundPoint, blocked = 0,
     range = 4, dry = false) {
     const { ctx } = this;
@@ -163,15 +213,9 @@ export class Mixer {
     let anchor: LocalVoice | undefined;
     let travel = 0;
     if (position && space) {
-      const pan = ctx.createStereoPanner();
-      const air = ctx.createBiquadFilter();
-      air.Q.value = -2;
       const point = { x: position.x, y: position.y, z: position.z };
-      anchor = { point, side, range, blocked, level, gain: gainNode, pan, air };
-      this.locate(anchor, space, true);
-      this.voices.add(anchor);
+      anchor = this.anchor(node, point, space, gainNode, level, range, blocked, side);
       travel = Math.min(space.distance / 343, 0.38);
-      node.connect(air).connect(pan).connect(gainNode);
     } else if (side) {
       const pan = ctx.createStereoPanner();
       pan.pan.value = clamp(side, -1, 1);

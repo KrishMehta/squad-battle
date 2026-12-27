@@ -1,5 +1,6 @@
 import type { PlayCue } from '../audio/types';
 import type { Point } from '../sim/course';
+import type { Message } from './state';
 import { Navigator, straight } from './navigation';
 import { doors, spot, surfaceAt, type Opening, type PlanPoint } from './plan';
 import { againstDoor, angle, distance, heading, hinge, limit, openFloor, pushSide, slide, swing, type Leaves } from './space';
@@ -9,7 +10,7 @@ export function mobile(x: number, z: number, yaw = 0) {
     path: [] as Point[], destination: spot(x, z), blocked: false, gesture: 0 };
 }
 export type Mobile = ReturnType<typeof mobile>;
-export type Voice = (name: string, line: string, seconds?: number) => void;
+export type Voice = (name: string, line: string, seconds?: number, spoken?: Message['spoken']) => void;
 export interface Field {
   nav: Navigator;
   cue: PlayCue;

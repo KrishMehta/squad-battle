@@ -4,13 +4,14 @@ import test from 'node:test';
 
 import { beds, clips, decoderLead } from '../src/audio/clips';
 import { cues, Variations } from '../src/audio/cues';
+import { articulation, seconds as voiceLength, voices, type Voice } from '../src/audio/voices';
 
-test('the mono cue bank and three stereo rooms decode with their expected sample counts', () => {
-  for (const [name, seconds] of Object.entries(beds)) {
+test('the two mono banks and three stereo rooms have their expected sample counts', () => {
+  for (const [name, seconds] of Object.entries({ ...beds, voices: voiceLength })) {
     const mp3 = readFileSync('src/audio/' + name + '.mp3');
     const frame = mp3.indexOf(Buffer.from([0xff, 0xfb]));
     const mono = mp3[frame + 3] >> 6 === 3;
-    assert.equal(name === 'foley', mono);
+    assert.equal(name === 'foley' || name === 'voices', mono);
     assert.equal((mp3[frame + 2] >> 2) & 3, 2);
     const index = frame + (mono ? 21 : 36);
     assert.match(mp3.toString('ascii', index, index + 4), /^(Xing|Info)$/);
@@ -23,6 +24,20 @@ test('the mono cue bank and three stereo rooms decode with their expected sample
     end = at + seconds;
   }
   assert.ok(end < beds.foley);
+});
+
+test('The watch recordings have safe gaps and speech envelopes that end with their lines', () => {
+  let end = 0;
+  for (const name of Object.keys(voices) as Voice[]) {
+    const [start, length, levels] = voices[name];
+    assert.ok(start - end >= 0.1 && length > 0.5, name);
+    assert.equal(levels.length, Math.ceil(length * 25));
+    assert.match(levels, /^[0-9a-z]*z[0-9a-z]*$/);
+    assert.equal(articulation(name, -0.1), 0);
+    assert.equal(articulation(name, length + 0.04), 0);
+    end = start + length;
+  }
+  assert.ok(end < voiceLength);
 });
 
 test('WebKit encoder delay is measured on the first transient', () => {

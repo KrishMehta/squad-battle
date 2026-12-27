@@ -10,6 +10,7 @@ import { heistHud, suspicion } from './hud';
 import { dossier, pins } from './intelligence';
 import { Interior } from './interior';
 import { Mission } from './mission';
+import { overheard } from './overheard';
 import { vellum } from './paper';
 import { chamber } from './plan';
 import { outcome } from './presentation';
@@ -176,6 +177,7 @@ export async function createHeist(engine: Engine, setup: Setup, progress: (p: nu
       const r = chamber(s.player.x, s.player.z)!;
       return {
         scene: s.stage === 'present' ? 'presentation' : s.carrying ? 'escape' : s.stage === 'planning' ? 'briefing' : 'heist',
+        speech: overheard(s),
         room: r.room, first: prefs.first, speed: s.player.speed, study: r.id === 'office', light: s.player.flame,
         carrying: s.carrying, effort: 1 - s.player.stamina, tension: Math.max(suspicion(s), s.alarm > 0 ? 0.58 : 0)
       };

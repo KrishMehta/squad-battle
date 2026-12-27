@@ -9,7 +9,7 @@ import { darken, openBox } from './shutters';
 import { bearer, instruct } from './squad';
 import { distance } from './space';
 import { rollTime } from './staves';
-import { ask, caption, close, record, tip, type Operation } from './state';
+import { afterSpeech, ask, caption, close, record, tip, type Operation } from './state';
 import { distract } from './watch';
 
 export const lineOfSupply = [8, 7, 6];
@@ -70,10 +70,11 @@ function handle(s: Operation, f: File, field: Field) {
       break;
     }
     case 'tip': {
-      field.cue('murmur', f);
       record(s.items, f.id);
       record(s.read, f.id);
-      caption(s, f.author, f.text, 10.5);
+      record(s.whispers, 'mess');
+      afterSpeech(s, f.author, f.text, 10.5, 'relief');
+      if (s.line.next?.spoken === 'relief') tip(s, 'Listening · The conversation is in Evidence', 2.1);
       break;
     }
     case 'paper': case 'object': {

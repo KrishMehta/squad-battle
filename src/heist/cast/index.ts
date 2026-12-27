@@ -3,6 +3,7 @@ import * as T from 'three';
 import type { RiderPose } from '../../rider';
 import type { Setup } from '../../contracts';
 import type { Interior } from '../interior';
+import { messGuards, speaking } from '../overheard';
 import { heading } from '../space';
 import { intel, team, type Name } from '../squad';
 import type { Operation } from '../state';
@@ -35,25 +36,20 @@ function uniform(name: string, i: number): Identity {
     height: captain ? 1.071 : 1.021 + Math.sin(i * 5.781) * 0.032 };
 }
 
-const officers = [
-  { x: 55.316, y: 0, z: 9.492 },
-  { x: 56.774, y: 0, z: 9.493 }
-];
-
-function inMess(actor: Actor, i: number, view: View, contacts: Contacts, dt: number) {
-  const pos = officers[i];
-  const target = focus(officers[1 - i]);
+function inMess(actor: Actor, i: number, view: View, contacts: Contacts, dt: number, mouth?: number | false) {
+  const pos = messGuards[i];
+  const target = focus(messGuards[1 - i]);
   const yaw = heading(pos, target) + (i ? -1 : 1) * 0.435;
   const next = actor.place(view, pos, yaw, dt, contacts);
   if (next < 0) return;
   const t = view.now + i * 3.94;
-  const speaks = Math.sin(t * 0.79) > 0.11;
+  const speaks = mouth === undefined ? Math.sin(t * 0.79) > 0.11 : mouth !== false;
   const pose: RiderPose = { state: 'idle' };
   const side = i ? 1 : -1;
   actor.nod = (speaks ? 0.041 : 0.094) * Math.sin(t * 2.1);
   actor.hand(pose, side, side * 0.098, 1.181 + 0.134 * Math.sin(4.1 * t), -0.278, speaks ? 0.792 : 0.352,
     [-side * 0.5, 0.07, -0.74], [0, 1, 0.35], 0.218);
-  actor.pose(next, pose, target, speaks, 0.126);
+  actor.pose(next, pose, target, mouth ?? speaks, 0.126);
 }
 
 /** This layer only reads Operation. The patrol, squad orders, detection
@@ -89,7 +85,7 @@ export async function createCast(env: Interior, setup: Setup) {
   const watchmen = roster.map((guard, i) => make(uniform(guard.name, i)));
   const officials = leaders.map(make);
   const competitors = rivals.map(make);
-  const mess = officers.map((_, i) => make({ name: 'Off duty ' + i, model: i ? 3 : 4, portrait: i + 6, style: 'mess' }));
+  const mess = messGuards.map((_, i) => make({ name: 'Off duty ' + i, model: i ? 3 : 4, portrait: i + 6, style: 'mess' }));
   const echo = make({ ...support.Quinn, name: 'Projection', ghost: true });
   const jobs = [...companions, ...watchmen, ...officials, ...competitors, ...mess, echo,
     assembly(root, quality).then(value => audience = value)];
@@ -127,6 +123,7 @@ export async function createCast(env: Interior, setup: Setup) {
         if (step >= 0) companion(actor, c, i, s, step, view.now, help);
         signets.hand(actor, c.name, view.now);
       }
+      const voice = speaking(s.line);
       for (const [i, actor] of sentries.entries()) {
         const guard = s.guards[i];
         if (presenting || !guard) {
@@ -135,13 +132,18 @@ export async function createCast(env: Interior, setup: Setup) {
         }
         const p = actor.track.sample(guard, s.time, s.aiTime, dt);
         const step = actor.place(view, p, p.yaw, dt, contacts);
-        if (step >= 0) onWatch(actor, guard, s, step, view.now + 13.9 * i);
+        if (step >= 0) onWatch(actor, guard, s, step, view.now + 13.9 * i,
+          voice?.speaker === guard.name ? voice.mouth : undefined);
       }
       if (presenting) shade.hide();
       else projection(shade, s, view, dt);
       for (const [i, actor] of panel.entries()) judge(actor, i, s, view, contacts, dt);
       for (const [i, actor] of speakers.entries()) speaker(actor, props[i], i, s, view, contacts, dt);
-      for (const [i, actor] of pair.entries()) inMess(actor, i, view, contacts, dt);
+      const talking = s.line.by === 'Off-duty guards' && s.line.age < s.line.hold;
+      for (const [i, actor] of pair.entries()) {
+        const mouth = voice?.speaker === 'Off duty ' + i ? voice.mouth : false;
+        inMess(actor, i, view, contacts, dt, talking ? mouth : undefined);
+      }
       audience.update(view, contacts, s, dt);
     },
     dispose

@@ -34,7 +34,7 @@ export class Mission {
     // Earlier saves could reopen the initial roster after the squad set out.
     if (s.plan.set && s.page === 'assign') ask(s, 'plan');
     this.field = {
-      nav: new Navigator(s.leaves, s.navVersion), say: (by, line, duration) => caption(s, by, line, duration),
+      nav: new Navigator(s.leaves, s.navVersion), say: (by, line, duration, spoken) => caption(s, by, line, duration, spoken),
       noise: (at, n, why) => disturb(s, at, n, why),
       cue: (name, point, strength) => {
         if (!point) return cue(name, point, strength);
@@ -218,6 +218,7 @@ export class Mission {
     s.elapsed += raw;
     s.pageTurn += raw;
     s.line.age += raw;
+    if (s.line.next && s.line.age >= s.line.hold) s.line = { ...s.line.next, age: 0 };
     s.tipTime = Math.max(0, s.tipTime - raw);
     if (s.stage === 'present') {
       s.show += raw;

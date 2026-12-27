@@ -1,3 +1,5 @@
+import type { Voice } from './voices';
+
 export type Cue =
   | 'click' | 'back' | 'checkpoint' | 'victory' | 'loss'
   | 'mount' | 'takeoff' | 'wing' | 'call' | 'flag' | 'gate' | 'fall' | 'catch' | 'land' | 'horn' | 'strain'
@@ -24,7 +26,15 @@ export interface Volumes {
 export type Room = 'open' | 'court' | 'hall' | 'corridor' | 'stairs' | 'office' | 'gym';
 export type SoundScene = 'title' | 'race' | 'mats' | 'briefing' | 'heist' | 'escape' | 'presentation' | 'victory' | 'loss';
 
+export interface Speech {
+  voice: Voice;
+  age: number;
+  point: SoundPoint;
+  blocked: number;
+}
+
 export interface SoundFrame {
+  speech?: Speech;
   scene: SoundScene;
   room?: Room;
   first?: boolean;

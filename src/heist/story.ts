@@ -2,8 +2,9 @@ import { returning } from './directions';
 import { dossier } from './intelligence';
 import { head, type Player } from './motion';
 import { coords, type Field } from './movement';
+import { patrolVoice } from './overheard';
 import { chamber, spot, type Chamber } from './plan';
-import { close, caption, record, tip, type Operation } from './state';
+import { afterSpeech, caption, close, record, tip, type Operation } from './state';
 import { mate, ready, sight } from './squad';
 import { distance } from './space';
 import { distract, forget } from './watch';
@@ -53,7 +54,7 @@ export function enterRoom(s: Operation, r: Chamber, checkpoint: () => void) {
     s.stage = 'infiltration';
     checkpoint();
   }
-  if (!s.carrying && details[r.id] && s.line.age >= 1.5) caption(s, ...details[r.id], 5);
+  if (!s.carrying && details[r.id] && (s.line.age >= 1.5 || s.line.spoken)) afterSpeech(s, ...details[r.id], 5);
 }
 
 export function encounter(s: Operation, field: Field) {
@@ -133,25 +134,49 @@ export function encounter(s: Operation, field: Field) {
   }
 }
 
+const reports: Record<string, string> = {
+  Bel: 'Mind the west stair. You can’t see the turn from here.',
+  Orr: 'I want the whole flight clear when the officers come down.',
+  Dale: 'If that bell rings again, send someone down to Dispatch.',
+  Nell: 'Have the scribes left the seal out again?',
+  Ward: 'Straight up to Command. No stopping on the stair.',
+  Venn: 'There’s a runner due from the tower. Listen for the bell.',
+  Enna: 'One more round past the aides. Then I’m off.',
+  Captain: 'The General took the field return. Keep an eye on the door.',
+  Kerr: 'I’ll take the far end of the gallery.',
+  Hale: 'No lamps by the shutters. They’ll read it as a signal.',
+  Cairn: 'Someone tell the aides to keep their voices down.'
+};
+
 export function whisper(s: Operation, field: Field) {
-  if (s.time < s.reminder || s.line.age < s.line.hold || s.page || s.stage === 'present') return;
-  s.reminder = s.time + 6;
-  const p = s.player;
-  const g = s.guards.find(g => distance(g, p) < 10 && g.mode !== 'dazed');
-  if (g && !s.whispers.includes(g.name)) {
-    const room = chamber(g.x, g.z);
-    const line = g.mode === 'search' || g.mode === 'listen' ? 'I heard it too. Check the other side.' :
-      room?.id === 'gallery' ? 'The General took the field return. Keep an eye on the door.' :
-        room?.id === 'walk' ? 'If that bell rings again, send someone down to Dispatch.' :
-          'Change of watch at the next bell. Keep this way clear.';
-    caption(s, 'Watch · ' + g.name, line, 3.2);
-    field.cue('murmur', g, 0.7);
-    record(s.whispers, g.name);
+  // A sudden break in the watch's chatter gives a listener a final
+  // chance to retreat before the alarm. A lost sightline stays quiet.
+  if (s.line.age < s.line.hold) {
+    if (s.line.by.startsWith('Watch · ')) {
+      const speaker = s.guards.find(g => 'Watch · ' + g.name === s.line.by);
+      if (speaker && (speaker.mode === 'dazed' || speaker.visible && speaker.suspicion >= 0.76)) {
+        s.line.hold = s.line.age;
+      }
+    }
     return;
   }
-  if (distance(p, dossier.rumour) < 5.7 && !s.whispers.includes('mess')) {
+  if (s.page || s.stage === 'present') return;
+  const p = s.player;
+  if (distance(p, dossier.rumour) < 14 && !s.whispers.includes('mess') && chamber(p.x, p.z)?.id === 'watch') {
     record(s.whispers, 'mess');
-    caption(s, 'Off-duty guards', 'Who was that down by the landing? Another cadet looking for a way up?');
-    field.cue('murmur', dossier.rumour, 0.96);
+    caption(s, 'Off-duty guards', '“Who was that down by the landing?” “Another cadet looking for a way up?”', 5.4, 'landing');
+    return;
+  }
+  if (s.time < s.reminder) return;
+  s.reminder = s.time + 6;
+  const g = s.guards.find(g => distance(g, p) < 10 && Math.abs(g.y - p.y) < 3.6 &&
+    g.mode !== 'dazed' && g.mode !== 'chase' && !(g.visible && g.suspicion >= 0.76) && !s.whispers.includes(g.name));
+  if (g) {
+    const searching = g.mode === 'search' || g.mode === 'listen';
+    const line = searching ? 'I heard it too. Check the other side.' : reports[g.name] ?? 'Keep this way clear.';
+    const spoken = patrolVoice(g.name, searching ? 'search' : 'report');
+    caption(s, 'Watch · ' + g.name, line, spoken ? 4.6 : 3.2, spoken);
+    if (!spoken) field.cue('murmur', g, 0.7);
+    record(s.whispers, g.name);
   }
 }

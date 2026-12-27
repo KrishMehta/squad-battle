@@ -64,6 +64,7 @@ export class Sound {
   private tack = 1.3;
   private call = 11;
   private heldBreath = 0;
+  private speechFocus = 0;
   private fall = 0;
   private body = 0;
 
@@ -131,6 +132,7 @@ export class Sound {
   private volume() {
     if (!this.mixer) return;
     this.mixer.volumes(this.levels, this.silent);
+    if (this.silent || !this.levels.effects) this.mixer.speech(this.listener);
     if (this.silent) {
       this.queue.length = 0;
       // Ramp down first. Freezing the audio clock keeps the same bar on resume.
@@ -146,7 +148,11 @@ export class Sound {
   private request() {
     if (!this.library || this.silent) return;
     const wanted: Track[] = [];
-    if (this.levels.effects) wanted.push('foley');
+    if (this.levels.effects) {
+      wanted.push('foley');
+      const { scene } = this.frame;
+      if (scene === 'briefing' || scene === 'heist' || scene === 'escape') wanted.push('voices');
+    }
     if (this.levels.music) wanted.push(this.score.movement);
     if (this.levels.ambience) wanted.push(atmosphere(this.frame));
     this.library.request(wanted);
@@ -207,7 +213,7 @@ export class Sound {
     if (this.music) {
       // Make room for warnings and nearby boots. Leave the breath and contact
       // sounds audible even at the most exposed point of a fall.
-      const hush = this.fall > 0 ? 0.12 : listening ? 0.16 : 1;
+      const hush = this.fall > 0 ? 0.12 : listening ? 0.16 : this.levels.effects && f.speech ? 0.39 : 1;
       const gain = f.scene === 'escape' ? 0.89 + 0.18 * tension :
         f.scene === 'heist' ? 0.81 - 0.16 * tension : f.scene === 'mats' ? 0.78 + 0.14 * tension :
         f.scene === 'loss' ? 0.57 : f.scene === 'race' ? 0.96 : 1;
@@ -257,7 +263,11 @@ export class Sound {
     if (now - last < (cooldown[name] ?? (at ? stride ? 0 : 0.014 : 0.044))) return;
     recent.set(name, now);
     let range = distant.has(name) ? 62 : name === 'murmur' ? 6.4 : stride ? 3.85 : 4.7;
-    const boost = clamp(strength, 0, 2);
+    // Let a shouted warning cut through a running squad. Keep the
+    // sentry’s heavy boots distinct, especially through a closed door.
+    const fabric = name === 'leather' || name === 'armour';
+    const duck = stride || fabric ? !at ? 0.68 : strength >= 0.72 ? 0.28 : 0.59 : 0;
+    const boost = clamp(strength, 0, 2) * (1 - duck * this.speechFocus);
     if (!at && this.frame.scene === 'mats' && (name === 'cheer' || name === 'gasp' || name === 'crowd')) {
       // One knot of spectators reacts first. The opposing stand follows.
       const a = audience[this.stand];
@@ -354,6 +364,9 @@ export class Sound {
       if (frame.scene !== 'escape') this.body = 0;
     }
     if (changed || score !== before || frame.light !== previous.light || performance.now() > this.checkAt) this.request();
+    if (this.levels.effects) this.mixer!.speech(this.listener, frame.speech);
+    const audible = !!frame.speech && !!this.library?.decoded.has('voices');
+    this.speechFocus += (Number(audible) - this.speechFocus) * (1 - Math.exp(-elapsed * (audible ? 24 : 4)));
     this.bodySounds(elapsed);
     if (this.ctx.currentTime >= this.adjustAt || previous.first !== frame.first) this.balance();
   }
