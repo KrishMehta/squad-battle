@@ -8,6 +8,7 @@ import { matched, ward, wrap } from '../src/heist/locks';
 import { Mission } from '../src/heist/mission';
 import { entrant } from '../src/heist/motion';
 import { mobile } from '../src/heist/movement';
+import { pageFor } from '../src/heist/pages';
 import { byDoor, doors, spot } from '../src/heist/plan';
 import { close, remaining } from '../src/heist/state';
 import { distance, heading, openFloor } from '../src/heist/space';
@@ -84,6 +85,28 @@ test('A reload preserves which patrol routes were planned before the door moved'
   assert.equal(restored.field.nav.version, game.field.nav.version);
   assert.equal(restored.s.guards[0].version, restored.field.nav.version);
   assert.notEqual(restored.s.guards[1].version, restored.field.nav.version);
+});
+
+test('Returning to the table gives live orders instead of changing roles that were already deployed', () => {
+  const { game, s, tap, choose } = play();
+  const choices = () => pageFor(s)!.choices.map(c => c.key);
+  tap('use');
+  assert.ok(choices().includes('roster'));
+  choose('deploy');
+  assert.equal(mate(s, 'Imogen').order, 'follow');
+  assert.equal(target(s)?.kind, 'table');
+  tap('use');
+  assert.equal(s.page, 'plan');
+  assert.ok(!choices().includes('roster') && choices().includes('signal'));
+  const oldSave = { ...game.save(), page: 'assign' };
+  const resumed = new Mission({ ...setup, restored: oldSave });
+  assert.equal(resumed.s.page, 'plan');
+  assert.ok(pageFor(resumed.s)!.choices.some(c => c.key === 'signal'));
+  choose('signal');
+  choose('select/Imogen');
+  choose('order/wait');
+  assert.equal(mate(s, 'Imogen').order, 'wait');
+  assert.equal(s.page, '');
 });
 
 test('Planning affects assignments and slow orders, inspection and the deadline use the same clock', () => {

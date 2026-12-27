@@ -40,7 +40,8 @@ export function pageFor(s: Operation, first = true, read = false): Prompt | unde
         choices: [
           action('target', 'Objective', prizes[plan.target].title), search,
           action('entry', 'Way in', plan.entry), action('exit', 'Way out', plan.exit),
-          action('backup', 'If caught', plan.backup), action('roster', 'Assign the squad', '9 cadets'),
+          action('backup', 'If caught', plan.backup),
+          plan.set ? action('signal', 'Squad orders') : action('roster', 'Assign the squad', '9 cadets'),
           action('map', 'Study the plan'), plan.set ? resume : action('deploy', 'Give the signal', undefined, true)
         ], hint: approach[plan.entry] + ' ' + backup[plan.backup]
       };

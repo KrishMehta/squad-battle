@@ -31,6 +31,8 @@ export class Mission {
     const s = this.s = old?.schema === 1 && old.mode === setup.mode ? structuredClone(old) : start(setup);
     s.recon ??= preparations(s.seed);
     s.shutters ??= shutters();
+    // Earlier saves could reopen the initial roster after the squad set out.
+    if (s.plan.set && s.page === 'assign') ask(s, 'plan');
     this.field = {
       nav: new Navigator(s.leaves, s.navVersion), say: (by, line, duration) => caption(s, by, line, duration),
       noise: (at, n, why) => disturb(s, at, n, why),
@@ -88,7 +90,7 @@ export class Mission {
     if (key === 'notes') return ask(s, 'notes', 'map');
     if (key === 'signal') return this.signal();
     if (key === 'plan' && !s.plan.set) return ask(s, 'plan');
-    if (key === 'roster') return ask(s, 'assign', 'plan');
+    if (key === 'roster' && !s.plan.set) return ask(s, 'assign', 'plan');
     if (key === 'deploy' && !s.plan.set) return this.begin();
     if (key === 'entry') s.plan.entry = next(routes, s.plan.entry);
     if (key === 'exit') s.plan.exit = next(routes, s.plan.exit);
@@ -111,7 +113,7 @@ export class Mission {
       if (wing) { s.plan.entry = wing; field.cue('paper'); }
       return;
     }
-    if ((type === 'select' || type === 'role') && team.includes(val as Name)) {
+    if ((type === 'select' || type === 'role' && !s.plan.set) && team.includes(val as Name)) {
       s.selected = val as Name;
       if (type === 'role') {
         const c = mate(s, s.selected);
