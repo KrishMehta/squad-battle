@@ -9,6 +9,7 @@ import { cradle, cup, pickup, pinch, reach } from './hand-contact';
 import { Hardware } from './hand-props';
 import { dossier, files } from './intelligence';
 import type { Interior } from './interior';
+import { magelight } from './magelight';
 import { eyeHeight, type Player } from './motion';
 import { dispatch, stamp, vellum } from './paper';
 import { chamber, floorY } from './plan';
@@ -33,46 +34,6 @@ export interface Hold {
   drawer?: number;
   collected?: string[];
   shutters?: { rows: number[]; active: boolean };
-}
-
-function lantern() {
-  const material = new T.ShaderMaterial({
-    uniforms: { time: { value: 0 } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    vertexShader: `
-      varying vec2 p;
-      void main(){
-        vec4 center = modelViewMatrix * vec4(0.,0.,0.,1.);
-        p=uv;
-        center.xy+=position.xy;
-        gl_Position=projectionMatrix*center;
-      }`,
-    fragmentShader: `
-      varying vec2 p;
-      uniform float time;
-      float random(vec2 uv){return fract(sin(dot(uv,vec2(23.95,77.11)))*3548.45);}
-      float swirl(vec2 uv){
-        vec2 a=floor(uv), f=fract(uv); f=f*f*(3.-2.*f);
-        return mix(mix(random(a),random(a+vec2(1.,0.)),f.x),mix(random(a+vec2(0.,1.)),random(a+1.),f.x),f.y);
-      }
-      void main(){
-        vec2 u=(p-vec2(.5,.38))*vec2(4.3,2.4);
-        float base=u.y+.24;
-        float s=time*2.4;
-        float n=swirl(u*vec2(4.,3.)-vec2(.1,s))*.5+swirl(u*8.-vec2(.8,2.4*s))*.15;
-        float outer=length(u*vec2(.84,.74));
-        u.x+=base*.1*sin(8.*base-s)+base*.21*sin(4.*base-.75*s);
-        float width=max(.03,.194-.19*base+.073*sin(base*5.-s*.69));
-        float d=length(vec2(u.x/width,(base-.316)/(.412+n*.71)));
-        float f=(1.-smoothstep(.68,1.15,d+n*.59))*smoothstep(-.22,.16,base);
-        float core=(1.-smoothstep(.1,.84,d))*(1.-smoothstep(.13,.52,base));
-        vec3 rgb=vec3(.02,.27,1.47)*exp(-outer*3.3)*.43+vec3(.03,.7,2.5)*f+vec3(1.24,2.4,3.9)*core;
-        float cutoff=1.-smoothstep(.61,1.16,outer);
-        gl_FragColor=vec4(rgb*cutoff,cutoff);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`
-  });
-  return new T.Mesh(new T.PlaneGeometry(0.39, 0.398), material);
 }
 
 function parcel(art: Atelier, hardware: Hardware) {
@@ -125,7 +86,7 @@ const grip = (side: number, weight = 1): Grasp => ({
 
 export class Hands {
   readonly root = new T.Group();
-  readonly flame = lantern();
+  readonly flame = magelight();
   readonly roll: T.Group;
   readonly paper: T.Mesh<T.PlaneGeometry, T.MeshStandardMaterial>;
   private readonly reverse: T.MeshStandardMaterial;
@@ -466,6 +427,7 @@ export class Hands {
       if (carrying) this.flame.position.copy(relative(this.flame.position, p.yaw, -0.019));
       this.flame.position.y += (carrying ? 0.143 : 0.099) + 0.008 * Math.cos(4.9 * clock);
       this.flame.material.uniforms.time.value = clock;
+      this.flame.material.uniforms.power.value = this.glow;
       env.hand.position.copy(this.flame.position);
       env.hand.position.y += 0.074;
       env.hand.color.set(0x3387ff);
