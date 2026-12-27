@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PerspectiveCamera } from 'three';
 
-import { downstroke, impulse, placement, rooms, windAt } from '../src/audio/acoustics';
+import { downstroke, impulse, nightAir, patrol, placement, rooms, windAt } from '../src/audio/acoustics';
+import { shutDoors, obstruction } from '../src/heist/space';
 import type { Room } from '../src/audio/types';
 
 test('a footstep stays in the world through camera rotation and is muffled by a door', () => {
@@ -22,6 +23,41 @@ test('a footstep stays in the world through camera rotation and is muffled by a 
   eye.updateMatrixWorld();
   assert.equal(placement(eye.matrixWorld.elements, guard, 0, 3).gain, 1);
   assert.equal(placement(eye.matrixWorld.elements, { x: 40, y: 0, z: -2 }, 0, 3).gain, 0);
+});
+
+test('the desk hears the patrol through the door without reacting to a quiet companion', () => {
+  const eye = new PerspectiveCamera();
+  eye.position.set(0, 13.6, -118.5);
+  eye.updateMatrixWorld();
+  const m = eye.matrixWorld.elements;
+  const boot = { x: 0, y: 12.1, z: -101.2 };
+  const doors = shutDoors();
+  const shut = obstruction(eye.position, boot, doors);
+  doors.office.open = 1;
+  const open = obstruction(eye.position, boot, doors);
+  assert.ok(shut > open);
+  const frame = { scene: 'heist', study: true } as const;
+  const guard = patrol(m, boot, frame, 1.16, shut);
+  assert.ok(guard.hush);
+  const echo = placement(m, boot, shut, guard.range);
+  assert.ok(echo.gain > 0.1 && echo.cutoff < placement(m, boot, open, guard.range).cutoff);
+  assert.ok(!patrol(m, boot, frame, 0.51, shut).hush);
+  assert.ok(!patrol(m, { ...boot, y: 6 }, frame, 1.16, shut).hush);
+  assert.ok(!patrol(m, boot, { ...frame, speed: 1.1 }, 1.16, shut).hush);
+});
+
+test('the draft follows the north windows when the rider approaches or turns', () => {
+  const eye = new PerspectiveCamera();
+  eye.position.set(3, 13.7, -109);
+  eye.updateMatrixWorld();
+  const far = nightAir(eye.matrixWorld.elements, 'office', true);
+  eye.position.z = -126;
+  eye.updateMatrixWorld();
+  const near = nightAir(eye.matrixWorld.elements, 'office', true);
+  assert.ok(near.level > far.level && near.pan < 0);
+  eye.rotation.y = Math.PI;
+  eye.updateMatrixWorld();
+  assert.ok(nightAir(eye.matrixWorld.elements, 'office', true).pan > 0);
 });
 
 test('the spiral stair returns sound earlier than the office and the hall holds the longest tail', () => {

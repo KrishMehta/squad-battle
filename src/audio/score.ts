@@ -48,7 +48,8 @@ export class Score {
     if (scene === 'heist') {
       if (tension > 0.68) this.pursuit = 12;
       else if (tension < 0.4) this.pursuit = Math.max(0, this.pursuit - seconds);
-      this.inside = room === 'office' ? this.inside + seconds : 0;
+      const inStudy = frame.study ?? room === 'office';
+      this.inside = inStudy ? this.inside + seconds : 0;
       this.study = this.inside > 0.55 ? 4 : Math.max(0, this.study - seconds);
       if (this.pursuit) next = 'postern';
       else {

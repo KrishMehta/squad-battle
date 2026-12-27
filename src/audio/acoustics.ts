@@ -71,6 +71,32 @@ export function placement(m: ArrayLike<number>, at: SoundPoint, obstruction: num
   };
 }
 
+// Patrol boots are heavier than the squad's soft shoes. In the study the
+// desk is over 17 m from the patrol route. Let the stone gallery carry sound
+// to a motionless listener even while the squad remains undetected.
+export function patrol(m: ArrayLike<number>, at: SoundPoint, frame: SoundFrame, strength: number, blocked: number) {
+  const level = Math.abs(at.y - m[13]) < 3.8;
+  const sentry = strength >= 0.72 && level;
+  const distance = Math.hypot(at.x - m[12], at.z - m[14]);
+  const listening = sentry && frame.study && (frame.speed ?? 0) < 0.65 && blocked < 0.91;
+  const close = distance < 5.8 && (frame.tension ?? 0) > 0.12;
+  return {
+    range: listening ? 7.4 : 3.85,
+    hush: sentry && (close || (listening && distance < 21.5))
+  };
+}
+
+// Wind enters the study through the north windows. Outside, the same
+// north wind spreads across the courtyard and follows the camera's yaw.
+export function nightAir(m: ArrayLike<number>, room: Room, study = false) {
+  if (study) {
+    const window = placement(m, { x: 0, y: 15, z: -128 }, 0, 8);
+    return { level: 0.057 + window.gain * 0.16, pan: window.pan * 0.58 };
+  }
+  const outside = room === 'court' || room === 'open';
+  return { level: outside ? 0.23 : room === 'office' ? 0.09 : 0.061, pan: -m[2] * (outside ? 0.38 : 0.15) };
+}
+
 export function windAt({ scene, speed = 0, bank = 0 }: SoundFrame) {
   const gust = scene === 'race' ? clamp(speed / 56) : 0;
   const lean = scene === 'race' ? clamp(bank, -1.2, 1.2) : 0;

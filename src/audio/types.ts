@@ -34,6 +34,10 @@ export interface SoundFrame {
   effort?: number;
   speed?: number; // m/s
   light?: boolean;
+  /** A roll of parchment in the rider's arms. */
+  carrying?: boolean;
+  /** True inside the General's office. Other wood-lined rooms share its acoustics. */
+  study?: boolean;
   /** Continuous wing phase in radians. Omit when grounded. */
   beat?: number;
   bank?: number; // radians

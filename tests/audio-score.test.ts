@@ -23,6 +23,7 @@ test('night music responds to the study, pursuit, relief and the final escape', 
   assert.equal(score.advance(0, { scene: 'race' }), 'highwall');
   assert.equal(score.advance(0, { scene: 'mats' }), 'chalk');
   assert.equal(score.advance(0, { scene: 'heist' }), 'ledger');
+  assert.equal(score.advance(7, { scene: 'heist', room: 'office', study: false }), 'ledger');
   assert.equal(score.advance(0.35, { scene: 'heist', room: 'office' }), 'ledger');
   assert.equal(score.advance(0.35, { scene: 'heist', room: 'office' }), 'watch');
   assert.equal(score.advance(0.2, { scene: 'heist', tension: 0.72 }), 'postern');
