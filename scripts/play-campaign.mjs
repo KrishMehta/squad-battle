@@ -19,6 +19,10 @@ const lose = env.ENTRY === 'steel' && !recon;
 const frames = env.PROFILE ?? '';
 assert(!frames || ['sample', 'all'].includes(frames));
 assert(!out || !frames, 'Measure frames in a separate run without screenshots');
+const deviceScaleFactor = Number(env.DPR ?? 1);
+const slowdown = Number(env.SLOWDOWN ?? 1);
+assert.ok(Number.isFinite(deviceScaleFactor) && deviceScaleFactor > 0);
+assert.ok(Number.isFinite(slowdown) && slowdown >= 1);
 const viewport = touch ? { width: 844, height: 390 } : { width: 1440, height: 900 };
 const kernel = name === 'webkit' ? webkit : name === 'firefox' ? firefox : chromium;
 const browser = await kernel.launch(kernel === chromium ? {
@@ -29,8 +33,13 @@ try {
   assert.ok(['first', 'third', 'switch'].includes(view));
   if (out) await mkdir(out, { recursive: true });
   const errors = [];
-  const page = await browser.newPage({ viewport, hasTouch: touch, isMobile: touch && kernel !== firefox });
-  page.setDefaultTimeout(30000);
+  const page = await browser.newPage({ viewport, deviceScaleFactor, hasTouch: touch, isMobile: touch && kernel !== firefox });
+  if (slowdown > 1) {
+    assert.equal(kernel, chromium, 'CPU slowdown requires a Chromium browser');
+    const client = await page.context().newCDPSession(page);
+    await client.send('Emulation.setCPUThrottlingRate', { rate: slowdown });
+  }
+  page.setDefaultTimeout(30000 * slowdown);
   page.on('pageerror', msg => { errors.push(msg.toString()); console.log(msg); });
   page.on('console', msg => {
     if (msg.type() === 'error') errors.push(msg.text().slice(0, 500));
@@ -68,7 +77,7 @@ try {
     await choose('back');
   }
   await choose('begin');
-  const report = { browser: name, view, viewport, recon, frames, line: env.LINE ?? 'red' };
+  const report = { browser: name, view, viewport, deviceScaleFactor, slowdown, recon, frames, line: env.LINE ?? 'red' };
   for (const stage of ['race', 'mats', 'heist']) {
     await page.waitForSelector('#hud.stage-' + stage + ':not([hidden])');
     const result = await page.evaluate(async params => {

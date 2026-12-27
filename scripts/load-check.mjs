@@ -9,13 +9,18 @@ import { serve } from './serve.mjs';
 const name = process.env.BROWSER ?? 'chrome';
 const touch = process.env.PHONE === '1';
 const kernel = name === 'webkit' ? webkit : name === 'firefox' ? firefox : chromium;
-const browser = await kernel.launch(kernel === chromium ? {
+const launch = kernel === chromium ? {
   channel: name === 'chromium' ? undefined : name, args: process.platform === 'darwin' ? ['--use-angle=metal'] : []
-} : {});
-const { server, url } = process.argv[2] ? { url: process.argv[2] } : await serve();
+} : {};
 const viewport = touch ? { width: 844, height: 390 } : { width: 1440, height: 900 };
-const page = await browser.newPage({ viewport, hasTouch: touch, isMobile: touch && kernel !== firefox,
-  deviceScaleFactor: touch ? 3 : 1 });
+const device = { viewport, hasTouch: touch, isMobile: touch && kernel !== firefox, deviceScaleFactor: touch ? 3 : 1 };
+// Playwright WebKit's temporary private contexts can request the art again.
+// An empty profile path gives us an isolated, disposable disk cache.
+const disk = process.env.DISK_CACHE === '1';
+const session = disk ? await kernel.launchPersistentContext('', { ...launch, ...device }) : await kernel.launch(launch);
+const browser = disk ? session.browser() : session;
+const page = disk ? session.pages()[0] ?? await session.newPage() : await session.newPage(device);
+const { server, url } = process.argv[2] ? { url: process.argv[2] } : await serve();
 const errors = [], report = {};
 page.setDefaultTimeout(60000);
 page.on('pageerror', error => errors.push(error.message));
@@ -69,8 +74,8 @@ try {
     await wait('#menu.title');
   }
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ url, browser: browser.version(), viewport, ...report }));
+  console.log(JSON.stringify({ url, browser: browser.version(), viewport, disk, ...report }));
 } finally {
-  await browser.close();
+  await session.close();
   server?.close();
 }

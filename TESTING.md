@@ -80,6 +80,30 @@ node scripts/play-live.mjs http://127.0.0.1:5173/ third
 
 The report includes elapsed wall time, simulation steps, frame count, median, 95th and 99th percentiles, worst frame, frames over 34 ms, GPU, resolution and graphics quality. It checks the final standings and result history. For shorter samples set `PROFILE=sample` on a campaign run. Exclude screenshots from frame measurements.
 
+## Landscape Touch
+
+Use an 844 × 390 viewport and a pixel ratio of 3. The game caps the drawing buffer for the selected graphics level. Repeat with `third` in place of `first`.
+
+```bash
+url=http://127.0.0.1:5173/
+DPR=3 PHONE=1 PROFILE=sample RECON=1 LAMPS=1 WPM=150 LINE=ivory node scripts/play-campaign.mjs "$url" first
+BROWSER=webkit DPR=3 PHONE=1 PROFILE=sample RECON=1 LAMPS=1 WPM=150 LINE=ivory node scripts/play-campaign.mjs "$url" first
+SLOWDOWN=4 DPR=3 PHONE=1 PROFILE=sample RECON=1 LAMPS=1 WPM=150 LINE=ivory node scripts/play-campaign.mjs "$url" first
+```
+
+Each sample uses the browser clock for five seconds at selected gates, bouts and locations during the heist. The Chromium slowdown applies to the test page's CPU work. The desktop GPU still draws each scene. These runs check layout, responsiveness and the effect of reduced CPU time. They cannot measure a phone's sustained performance or thermal limits.
+
+On the test Mac, each run sampled three flight gates, three bouts and eight parts of the night assignment (70 seconds in total). The drawing buffer stayed at 1240 × 572. The game produced the same times, choices and scores as the desktop runs. No sampled interval exceeded 34 ms.
+
+| Browser | Camera | CPU slowdown | Flight FPS | Mat FPS | Heist FPS |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Chrome 159 | First | 1× | 59.94 | 60.00 | 60.00 |
+| Chrome 159 | Third | 1× | 60.00 | 60.00 | 60.00 |
+| WebKit 26.5 | First | 1× | 60.03 | 60.09 | 60.11 |
+| WebKit 26.5 | Third | 1× | 60.27 | 60.02 | 60.06 |
+| Chrome 159 | First | 4× | 60.00 | 60.00 | 59.93 |
+| Chrome 159 | Third | 4× | 59.94 | 60.00 | 59.95 |
+
 ## Cameras And Input
 
 ```bash
@@ -105,14 +129,30 @@ The input check includes a simulated standard Gamepad API device and simultaneou
 
 ## Release
 
-Run the following after building. The first three commands serve the production files on a temporary loopback port.
+Run the following after building. The first three commands serve the production files on a temporary loopback port. The fourth uses a temporary browser profile with a disk cache.
 
 ```bash
 node scripts/recovery-check.mjs
 node scripts/gallery-check.mjs
 node scripts/load-check.mjs
+DISK_CACHE=1 PHONE=1 BROWSER=webkit node scripts/load-check.mjs https://krishvmehta.com/squad-battle
 node scripts/release-check.mjs https://krishvmehta.com/squad-battle
 node scripts/input-check.mjs https://krishvmehta.com/squad-battle
 ```
 
 Recovery checks include a partial pack, missing fonts, a missing stylesheet or entry script, repeated network errors, a failed event import, a lost graphics context and blocked storage. The gallery checks every portrait, mount and pairing. The load check measures fresh and cached starts and each event's first use. Supply a public game URL to the gallery or load checker to exercise a deployed version. See [deployment](DEPLOYMENT.md) for the domain checks.
+
+### Public Load Times
+
+A clean browser profile opened [the game](https://krishvmehta.com/squad-battle), then opened the trailing slash URL. Each measurement ends two animation frames after the title menu or event HUD becomes available. Event times start when the pilot selects the event. These individual samples depend on the connection, device and browser cache.
+
+| Browser | CSS viewport | First title | Return | Race | Mat | Heist |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Chrome 159 | 1440 × 900 | 2.39 s | 1.28 s | 1.35 s | 1.35 s | 1.93 s |
+| Edge 159 | 1440 × 900 | 2.33 s | 1.38 s | 1.27 s | 1.06 s | 2.20 s |
+| Firefox 153 | 1440 × 900 | 2.46 s | 1.48 s | 1.17 s | 1.91 s | 2.78 s |
+| Chrome 159 | 844 × 390 | 1.64 s | 0.95 s | 1.02 s | 1.08 s | 1.78 s |
+| WebKit 26.5 (private) | 844 × 390 | 2.73 s | 1.83 s | 0.95 s | 2.05 s | 1.72 s |
+| WebKit 26.5 (disk cache) | 844 × 390 | 3.36 s | 1.24 s | 0.94 s | 1.45 s | 1.66 s |
+
+By the time the title was usable, the browsers had recorded about 17 MB of completed resource transfers on desktop and 11.4 MB with phone emulation. More art streams in the background. Playwright WebKit requested art again in a private browsing context. With a disk cache, it reused the art even after closing and reopening the browser. The public return visit reported zero transferred asset bytes in that profile. The game waited for a user gesture before loading sound. The complete release contained 86 versioned assets and one HTML page (57,061,384 bytes before HTTP compression).
