@@ -275,6 +275,61 @@ test('The chart clears the wall from either side and can be recovered mid-roll',
   }
 });
 
+test('Both hands stay on the chart while a retrieval arrives, including across a reload', () => {
+  const { game, s, choose, tap, tick } = play();
+  s.stage = 'study';
+  s.plan.set = true;
+  s.intro = 30;
+  s.guards = [];
+  s.engaged.push(0, 1);
+  s.trace.push(8, 7, 6);
+  const p = s.player = entrant(7.01, warMap.z);
+  Object.assign(mate(s, 'Sawyer'), mobile(6.4, warMap.z + 1));
+  Object.assign(mate(s, 'Rhiannon'), mobile(0.28, -117.82));
+  const letter = dossier.sealed;
+  p.yaw = heading(p, letter);
+  p.pitch = Math.atan2(letter.y - p.y - 1.63, distance(p, letter));
+  tap('signal');
+  assert.equal(s.command.file, 'sealed');
+  choose('select/Rhiannon');
+  choose('order/cast');
+  p.yaw = Math.PI / 2;
+  p.pitch = 0;
+  tap('use');
+  assert.equal(s.support, 'Sawyer');
+  tap('signal');
+  assert.equal(s.page, '');
+  tap('plan');
+  assert.equal(s.page, '');
+  tick(190);
+  assert.equal(mate(s, 'Sawyer').order, 'brace');
+  assert.equal(s.pending, 'sealed');
+  assert.equal(s.page, '');
+
+  const copy = JSON.parse(JSON.stringify(game.save()));
+  // Earlier saves could include open orders and a slower reach clock mid-roll.
+  const previous = { ...copy, page: 'orders', lift: 2.22 };
+  for (const restored of [copy, previous]) {
+    const resumed = new Mission({ ...setup, restored });
+    const r = resumed.s;
+    assert.equal(r.page, '');
+    assert.equal(r.lift, r.folding);
+    const input = idleInput();
+    for (let i = 0; i < 142; i++) {
+      resumed.step(1 / 120, input);
+      if (r.folding > 0) assert.equal(r.page, '');
+    }
+    assert.ok(r.carrying && !r.reach);
+    assert.equal(r.page, 'inspect');
+    assert.equal(r.file, 'sealed');
+    assert.equal(r.pending, '');
+    resumed.choose('back');
+    input.pressed.add('signal');
+    resumed.step(1 / 120, input);
+    assert.ok(pageFor(r)?.choices.length);
+  }
+});
+
 for (const [submission, answers, win] of [
   ['map', [1, 0, 2], true], ['map', [0, 0, 2], false], ['steel', [1], false],
   ['convoy', [2, 1], false], ['garrison', [1, 0], true]

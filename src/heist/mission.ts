@@ -33,6 +33,11 @@ export class Mission {
     s.shutters ??= shutters();
     // Earlier saves could reopen the initial roster after the squad set out.
     if (s.plan.set && s.page === 'assign') ask(s, 'plan');
+    // Older saves could open orders mid-roll and slow only the reaching arm.
+    if (s.folding > 0) {
+      if (s.page) ask(s, '');
+      s.lift = s.folding;
+    }
     this.field = {
       nav: new Navigator(s.leaves, s.navVersion), say: (by, line, duration, spoken) => caption(s, by, line, duration, spoken),
       noise: (at, n, why) => disturb(s, at, n, why),
@@ -170,6 +175,8 @@ export class Mission {
 
   private interact(input: Input) {
     const { s, field } = this;
+    // Both cadets have their hands on the staves until the roll clears the wall.
+    if (s.folding > 0) return;
     const keys = input.pressed;
     if (keys.has('back') && s.page) return close(s);
     if (keys.has('plan')) {
@@ -194,7 +201,6 @@ export class Mission {
       if (s.page === 'inspect' && keys.has('use')) close(s);
       return;
     }
-    if (s.folding > 0) return;
     if (keys.has('light')) {
       s.player.flame = !s.player.flame;
       field.cue(s.player.flame ? 'flame' : 'wind', undefined, 0.62);
@@ -283,7 +289,7 @@ export class Mission {
       else if (s.lastDoor && !sheet) s.reach = latch(byDoor[s.lastDoor], s.leaves[s.lastDoor].open);
     }
     if (s.folding > 0) {
-      s.folding = Math.max(0, s.folding - raw);
+      s.folding = Math.max(0, s.folding - dt);
       if (s.folding === 0) {
         extract(s, field);
         this.checkpoint();
@@ -308,7 +314,7 @@ export class Mission {
       patrol(s, tick, field);
       encounter(s, field);
       whisper(s, field);
-      if (s.pending && !s.page) {
+      if (s.pending && !s.page && !s.folding) {
         const file = dossier[s.pending];
         s.pending = '';
         if (file && !s.items.includes(file.id)) inspect(s, file, field);
