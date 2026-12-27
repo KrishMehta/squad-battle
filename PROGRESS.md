@@ -11,3 +11,10 @@ The working tree is an independent Node 24, Three.js and Vite project. Reference
 ## Release
 
 Test the private game origin before changing the router. Capture the live homepage and legacy routes first. Verify the public paths, headers and homepage again after deployment.
+
+## Current State
+
+- Verified private GitHub remote `KrishMehta/squad-game`. Push, Vercel project, baseline and router release are still pending. Production will use `krishvmehta-squad-battle`. No existing game or router files changed.
+- Use `export PATH="$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin:$PATH"` on this Mac. Shared contracts live in `src/contracts.ts`. A local Vite test instance listens on 5201. `.work/views/show.mjs` captures Chrome studies.
+- Heist first. All 26 rooms, three ascents, doors, physical camera sweep and grid pathfinding are in `src/heist/`. Nine sightline, path, motion and camera tests pass. Both parchment maps were checked in Chrome. Next steps are the furnished interiors, rigged hand poses, patrols, signets, investigation and presentation.
+- Flight and mat stages, stage tests and sound are in development in their own modules. Integration, UI, checkpoints, cross-browser journeys and measured durations remain open. Inspect current commits and the original brief before continuing.
