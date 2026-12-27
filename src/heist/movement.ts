@@ -2,7 +2,7 @@ import type { PlayCue } from '../audio/types';
 import type { Point } from '../sim/course';
 import { Navigator, straight } from './navigation';
 import { doors, spot, surfaceAt, type Opening, type PlanPoint } from './plan';
-import { againstDoor, angle, distance, heading, limit, openFloor, pushSide, slide, type Leaves } from './space';
+import { againstDoor, angle, distance, heading, hinge, limit, openFloor, pushSide, slide, swing, type Leaves } from './space';
 
 export function mobile(x: number, z: number, yaw = 0) {
   return { ...spot(x, z), yaw, gait: 0, speed: 0, pace: 0, step: 0, retry: 0, stalled: 0, version: -1,
@@ -31,7 +31,7 @@ export function stop(a: Mobile) {
 function operate(o: Opening, a: Mobile, field: Field, officer: boolean) {
   const d = field.nav.leaves[o.id];
   if (Math.abs(d.goal) === 1) return;
-  if (!d.released && (!officer || d.frozen > 0)) return;
+  if (d.frozen > 0 || !d.released && !officer) return;
   d.goal = Math.sign(d.open) || pushSide(a, o);
   if (officer) {
     d.released = true;
@@ -40,8 +40,29 @@ function operate(o: Opening, a: Mobile, field: Field, officer: boolean) {
   field.cue('door', o, 0.65);
 }
 
-// Stop a moving edge just short of any occupant. Reversing the hinge
-// must always let someone stepping through the opening retreat.
+// When two people meet at a doorway, an approaching guard or cadet must
+// give the leaf room to swing. Never displace the player or cross a wall.
+function obstructed(person: Point | Mobile, o: Opening, next: number, leaves: Leaves) {
+  const canYield = 'path' in person;
+  if (!againstDoor(person.x, person.z, o, next, canYield ? 0.29 : 0.31)) return false;
+  if (!canYield) return true;
+  const pivot = hinge(o), a = swing(o, next);
+  const nx = Math.sin(a), nz = Math.cos(a);
+  const x = person.x, z = person.z;
+  const gap = (x - pivot.x) * nx + (z - pivot.z) * nz;
+  const reach = (x - pivot.x) * nz - (z - pivot.z) * nx;
+  // Step diagonally until clear of the face or free end, away from the hinge.
+  const along = Math.min(0.42 - Math.abs(gap), o.width + 0.31 - reach);
+  const shift = Math.sign(gap) * along;
+  slide(person, nx * shift + nz * along, nz * shift - nx * along, leaves, 0.29);
+  // A nearby column can block the latch side.
+  if (againstDoor(person.x, person.z, o, next, 0.29)) {
+    slide(person, nx * shift - nz * along, nz * shift + nx * along, leaves, 0.29);
+  }
+  person.gait += Math.PI * Math.hypot(person.x - x, person.z - z) / 0.63;
+  return againstDoor(person.x, person.z, o, next, 0.29);
+}
+
 export function swingDoors(dt: number, leaves: Leaves, people: Point[]) {
   let dirty = false;
   for (const o of doors) {
@@ -50,8 +71,7 @@ export function swingDoors(dt: number, leaves: Leaves, people: Point[]) {
     if (d.goal === d.open) continue;
     const step = dt * (Math.abs(d.goal) === 0.16 ? 0.33 : d.goal ? 1.15 : 0.92);
     const next = d.open + limit(d.goal - d.open, -step, step);
-    const blocked = people.some(person => againstDoor(person.x, person.z, o, next, 0.324) &&
-      !againstDoor(person.x, person.z, o, d.open, 0.318));
+    const blocked = people.some(person => obstructed(person, o, next, leaves));
     if (blocked) continue;
     if (Math.round(d.open * 12) !== Math.round(next * 12)) dirty = true;
     d.open = Math.abs(next - d.goal) < 1e-6 ? d.goal : next;

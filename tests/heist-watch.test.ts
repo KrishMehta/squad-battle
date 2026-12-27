@@ -4,7 +4,7 @@ import test from 'node:test';
 import { entrant } from '../src/heist/motion';
 import { mobile, swingDoors, travel, type Field } from '../src/heist/movement';
 import { Navigator } from '../src/heist/navigation';
-import { spot } from '../src/heist/plan';
+import { byDoor, spot } from '../src/heist/plan';
 import { distance, heading, openFloor, shutDoors } from '../src/heist/space';
 import { disturb, forget, observe, patrol, watch, type Patrol } from '../src/heist/watch';
 
@@ -111,6 +111,67 @@ test('A companion waits outside a locked door, then opens it and enters without 
   }
   assert.ok(distance(mate, destination) < 0.5, JSON.stringify(mate));
   assert.equal(s.leaves.office.open, 1);
+});
+
+test('A guard and a cadet meeting at a cracked door yield to the swing from either side', () => {
+  for (const o of [byDoor.office, byDoor.private, byDoor.armoury]) {
+    for (const sign of [-1, 1]) {
+      const { s, field } = scenario();
+      const door = s.leaves[o.id];
+      door.released = true;
+      door.open = sign * 0.0055;
+      door.goal = sign;
+      field.nav.refresh();
+      const point = (depth: number, along = 0) => o.side ?
+        spot(o.x + sign * depth, o.z + along) : spot(o.x + along, o.z - sign * depth);
+      const guard = { ...mobile(0, 0), ...point(0.434, 0.53) };
+      const cadet = { ...mobile(0, 0), ...point(-0.49) };
+      const inside = point(-3.2), outside = point(3.2);
+      for (let i = 0; i < 480; i++) {
+        if (swingDoors(1 / 120, s.leaves, [guard, cadet])) field.nav.refresh();
+        if (i % 6 === 0) {
+          travel(guard, inside, 2.9, 0.05, field, { officer: true });
+          travel(cadet, outside, 6.57, 0.05, field);
+        }
+        assert.ok(openFloor(guard.x, guard.z, s.leaves, 0.285));
+        assert.ok(openFloor(cadet.x, cadet.z, s.leaves, 0.285));
+      }
+      assert.equal(door.open, sign);
+      assert.ok(distance(guard, inside) < 0.5);
+      assert.ok(distance(cadet, outside) < 0.5);
+    }
+  }
+});
+
+test('An occupied threshold stops the door without moving the player and allows reversal', () => {
+  const { s } = scenario();
+  const p = entrant(0, -104.91);
+  const door = s.leaves.office;
+  door.goal = -1;
+  for (let i = 0; i < 120; i++) swingDoors(1 / 120, s.leaves, [p]);
+  assert.ok(door.open > -1 && door.open < 0);
+  assert.ok(openFloor(p.x, p.z, s.leaves));
+  door.goal = 0;
+  for (let i = 0; i < 120; i++) swingDoors(1 / 120, s.leaves, [p]);
+  assert.equal(door.open, 0);
+  assert.deepEqual(p, entrant(0, -104.91));
+});
+
+test('Even an officer has to wait for ice on an unlocked latch to thaw', () => {
+  const { s, field } = scenario();
+  const door = s.leaves.office;
+  door.released = true;
+  door.frozen = 2;
+  field.nav.refresh();
+  const guard = mobile(0, -105.05);
+  const destination = spot(0, -110);
+  for (let i = 0; i < 100; i++) {
+    travel(guard, destination, 2.9, 0.05, field, { officer: true });
+    if (door.frozen > 0) assert.equal(door.goal, 0);
+    if (swingDoors(0.05, s.leaves, [guard])) field.nav.refresh();
+  }
+  assert.equal(door.open, 1);
+  assert.ok(distance(guard, destination) < 0.5);
 });
 
 test('Every watch circuit runs in both directions without a wall collision', () => {
