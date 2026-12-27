@@ -1,9 +1,8 @@
 import type { Heist } from '../heist';
+import { mapPoint, rallyPoint, routeKey } from '../heist/campus';
 import { dossier, posts } from '../heist/intelligence';
 import { matched, ward } from '../heist/locks';
 import { pageFor, type Prompt } from '../heist/pages';
-import { chamber, spot } from '../heist/plan';
-import { openFloor } from '../heist/space';
 import { ask, type Operation } from '../heist/state';
 import type { Preferences } from '../contracts';
 import { button, el, escape, kbd, register, setContents } from './dom';
@@ -138,15 +137,17 @@ export class TacticalUI {
         const ring = Math.round((257 - Math.hypot(x - 0.5, y - 0.5) * 720) / 72);
         if (ring >= 0 && ring <= 2) onSelect('ring' + ring);
       } else if (s.page === 'map') {
-        const px = (x * 1400 - 700) / 7, pz = (y * 920 - 530) / 2.86;
-        const room = chamber(px, pz);
-        if (!room) return;
+        const route = routeKey(x, y);
+        if (route) return onSelect(route);
+        const mark = mapPoint(x, y);
+        if (!mark) return;
         if (!s.plan.set) {
-          onSelect('wing/' + (px < -21 ? 'West' : px > 21 ? 'East' : 'Centre'));
+          onSelect('wing/' + (mark.x < -21 ? 'West' : mark.x > 21 ? 'East' : 'Centre'));
           return;
         }
-        if (!openFloor(px, pz, s.leaves)) return;
-        s.command = { point: spot(px, pz) };
+        const point = rallyPoint(mark.x, mark.z, s.leaves);
+        if (!point) return;
+        s.command = { point };
         ask(s, 'members', 'map');
         this.previous = '';
       }

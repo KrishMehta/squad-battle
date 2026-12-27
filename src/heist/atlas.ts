@@ -1,5 +1,6 @@
 import { Raycaster, Vector2, type Mesh, type PerspectiveCamera } from 'three';
 
+import { annotate, mapX, mapY } from './campus';
 import type { Atelier } from './craft';
 import { course } from './directions';
 import type { Hands } from './hands';
@@ -33,9 +34,10 @@ function mark(c: Pen, art: Atelier, s: Operation, floor: boolean) {
     }
     return;
   }
+  annotate(c, s.plan.entry, s.plan.exit, s.leaves);
   const pin = (p: { x: number; z: number }, colour: string, r: number, yaw?: number) => {
     c.save();
-    c.translate(700 + p.x * 7, 530 + p.z * 2.86);
+    c.translate(mapX(p.x), mapY(p.z));
     c.fillStyle = colour; c.strokeStyle = '#fff0c8'; c.lineWidth = 2.5;
     if (yaw != null) {
       c.rotate(yaw);
@@ -53,13 +55,13 @@ function mark(c: Pen, art: Atelier, s: Operation, floor: boolean) {
     c.strokeStyle = '#184975ad';
     c.lineWidth = 3.4;
     c.setLineDash([9, 6]);
-    for (const p of [s.player, ...path.map(link => link.gate), goal]) c.lineTo(700 + p.x * 7, 530 + p.z * 2.86);
+    for (const p of [s.player, ...path.map(link => link.gate), goal]) c.lineTo(mapX(p.x), mapY(p.z));
     c.stroke();
     c.restore();
   }
   c.strokeStyle = '#622f25';
   c.lineWidth = 4;
-  circle(c, 700 + goal.x * 7, 530 + goal.z * 2.86, 20);
+  circle(c, mapX(goal.x), mapY(goal.z), 20);
   c.stroke();
   c.restore();
   for (const m of s.mates) pin(m, '#ab7928', 6.4);
@@ -73,7 +75,7 @@ function mark(c: Pen, art: Atelier, s: Operation, floor: boolean) {
       c.beginPath();
       c.strokeStyle = '#95391f9d';
       c.lineWidth = 3; c.setLineDash([5, 8]);
-      for (const p of g.patrol) c.lineTo(700 + p.x * 7, 530 + p.z * 2.86);
+      for (const p of g.patrol) c.lineTo(mapX(p.x), mapY(p.z));
       c.closePath(); c.stroke(); c.restore();
     }
     if (tracked) pin(g, '#9c2924', 9, g.yaw);
@@ -129,6 +131,7 @@ export class Atlas {
   }
 
   update(s: Operation) {
+    this.art.setCounters?.(s.plan.entry, s.plan.exit);
     if (s.trace.length && !s.carrying) this.wall.material = this.frontier(s);
     if (s.page !== 'map' && !(s.stage === 'present' && s.selection === 'map')) return;
     const texture = (s.page === 'map' ? this.campus(s) : this.frontier(s)).map;

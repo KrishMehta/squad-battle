@@ -3,6 +3,7 @@ import * as T from 'three';
 import { random, type Batch, type XYZ } from '../scene/kit';
 import { archive } from './bindings';
 import { brazier } from './brazier';
+import { placeCounters } from './counters';
 import { Atelier, Frame, gold, half, oak, pale, smoke, stone, walnut } from './craft';
 import type { Prop } from './plan';
 import { mapCabinet, studyDesk } from './study';
@@ -97,6 +98,7 @@ export function placeProp(art: Atelier, root: T.Group, b: Batch, prop: Prop) {
         studyDesk(root, art, new Frame(b, ...f.at(0, h, 0)), kind === 'table');
       } else if (kind === 'plan') {
         art.panel(root, art.scroll, f.at(0, h + 0.012, 0), 3.13, 2.06, 0, -half);
+        art.setCounters = placeCounters(art, root, f, h);
         for (const side of [-1, 1]) {
           f.rod('timber', [side * 1.61, h + 0.064, -1.09], [side * 1.61, h + 0.064, 1.09], 0.061, walnut, 16);
           for (const k of [-1, 1]) {

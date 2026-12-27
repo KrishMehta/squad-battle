@@ -3,7 +3,6 @@ import * as T from 'three';
 import { blade, wing } from '../emblem';
 import { random } from '../scene/kit';
 import { posts } from './intelligence';
-import { chambers, openings } from './plan';
 
 export type Pen = CanvasRenderingContext2D;
 export function sheet(w: number, h: number) {
@@ -242,53 +241,6 @@ export function campaignMap(classroom = false) {
   c.fillText('• • •     Provision route', 86, 1154);
   c.fillStyle = '#972b18';
   c.fillText(classroom ? '        For instruction only' : '   ×       Confirmed skirmish', 86, 1189);
-  return c;
-}
-
-export function floorPlan() {
-  const w = 1400, h = 920;
-  const c = vellum(w, h, 869);
-  c.textAlign = 'center';
-  c.fillStyle = '#322318';
-  c.font = 'bold 36px Georgia';
-  c.fillText('B A S G I A T H', 700, 88);
-  c.font = '24px Georgia';
-  c.fillText('The command levels', 700, 118);
-  stamp(c, 146, 127, 115);
-  rose(c, 1240, 126, 61);
-  c.translate(700, 530);
-  c.scale(7, 2.86);
-  for (const r of chambers) {
-    c.fillStyle = r.base > 9 ? '#73251849' : r.base ? '#79502344' : r.id === 'court' ? '#41522545' : '#70492e12';
-    c.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0);
-    c.strokeStyle = '#3a241d';
-    c.lineWidth = 0.53;
-    c.strokeRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0);
-    if (r.room === 'stairs') {
-      for (let z = r.z0 + 2; z < r.z1; z += 1.8) c.strokeRect(r.x0 + 0.5, z, r.x1 - r.x0 - 1, 0.16);
-    }
-    const name: Record<string, string> = {
-      muster: 'Flame', gym: 'Mats', lecture: 'Tactics', brief: 'Battle Brief', court: 'Court', guard: 'Officers',
-      records: 'Registry', dispatch: 'Dispatch', gallery: 'Command gallery', aides: 'Aides', office: 'General',
-      signal: 'Signals', armoury: 'Stores', watch: 'Watch', lamps: 'Lamps', library: 'Stacks', walk: 'Walk', academic: 'Arcade'
-    };
-    if (!name[r.id]) continue;
-    c.save();
-    c.translate((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2);
-    c.scale(1 / 7, 1 / 2.86);
-    c.font = 'bold 22px Georgia';
-    c.fillStyle = r.id === 'office' ? '#89250e' : '#402e22';
-    c.fillText(name[r.id], 0, 7);
-    c.restore();
-  }
-  for (const o of openings) {
-    c.fillStyle = o.lock ? '#802615' : '#e0bd8d';
-    c.fillRect(o.x - (o.side ? 0.8 : o.width / 2), o.z - (o.side ? 2.5 : 1.1), o.side ? 1.6 : o.width, o.side ? 5 : 2.2);
-  }
-  c.setTransform(1, 0, 0, 1, 0, 0);
-  c.fillStyle = '#553326';
-  c.font = 'italic 23px Georgia';
-  for (const [label, y] of [['III    Command', 217], ['II    Administration', 352], ['I    Quadrant', 590]] as const) c.fillText(label, 164, y);
   return c;
 }
 

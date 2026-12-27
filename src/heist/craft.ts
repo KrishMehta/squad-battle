@@ -1,7 +1,9 @@
 import * as T from 'three';
 
 import { Batch, random, type Kit, type Swatch, type XYZ } from '../scene/kit';
-import { campaignMap, dispatch, floorPlan, sheet, stamp, texture, type Pen } from './paper';
+import { floorPlan } from './campus';
+import type { placeCounters } from './counters';
+import { campaignMap, dispatch, sheet, stamp, texture, type Pen } from './paper';
 
 export const half = Math.PI / 2;
 export const gold = 0xffcf79, walnut = 0x99604a, oak = 0xc99366, smoke = 0x65504a;
@@ -103,6 +105,7 @@ export function falloff(warm = false) {
 }
 
 export class Atelier {
+  setCounters?: ReturnType<typeof placeCounters>;
   private readonly prints = new Map<string, T.Material>();
   readonly geometry = new T.PlaneGeometry();
   readonly shade = new T.MeshBasicMaterial({ color: 0x120c10, map: falloff(), opacity: 0.72,
