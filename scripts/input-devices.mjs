@@ -40,13 +40,14 @@ export async function gamepad(page) {
 }
 
 // Recreate the space left by a landscape phone's tab bar and safe area.
+export const shortScreen = { width: 874, height: 292 };
+export const shortInsets = '#game { --left: 62px; --right: 62px; --top: 11px; --bottom: 21px; }';
+
 export async function checkShortScreen(page, panel) {
   const viewport = page.viewportSize();
-  const insets = await page.addStyleTag({
-    content: '#game { --left: 62px; --right: 62px; --top: 11px; --bottom: 21px; }'
-  });
+  const insets = await page.addStyleTag({ content: shortInsets });
   try {
-    await page.setViewportSize({ width: 874, height: 292 });
+    await page.setViewportSize(shortScreen);
     await frames(page, 4);
     const buttons = page.locator(panel + ' button');
     assert.ok(await buttons.count(), 'Missing buttons on ' + panel);

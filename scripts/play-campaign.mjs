@@ -6,14 +6,15 @@ import { join } from 'node:path';
 
 import { chromium, firefox, webkit } from 'playwright';
 
-import { touchPoint } from './input-devices.mjs';
+import { shortInsets, shortScreen, touchPoint } from './input-devices.mjs';
 
 const url = process.argv[2] ?? 'http://127.0.0.1:5173/';
 const view = process.argv[3] ?? 'switch';
 const env = process.env;
 const name = env.BROWSER ?? 'chrome';
 const out = env.CAPTURES;
-const touch = env.PHONE === '1';
+const compact = env.SHORT_SCREEN === '1';
+const touch = compact || env.PHONE === '1';
 const recon = env.RECON === 'private' ? 'private' : env.RECON === '1';
 const lose = env.ENTRY === 'steel' && !recon;
 const frames = env.PROFILE ?? '';
@@ -23,7 +24,7 @@ const deviceScaleFactor = Number(env.DPR ?? 1);
 const slowdown = Number(env.SLOWDOWN ?? 1);
 assert.ok(Number.isFinite(deviceScaleFactor) && deviceScaleFactor > 0);
 assert.ok(Number.isFinite(slowdown) && slowdown >= 1);
-const viewport = touch ? { width: 844, height: 390 } : { width: 1440, height: 900 };
+const viewport = compact ? shortScreen : touch ? { width: 844, height: 390 } : { width: 1440, height: 900 };
 const kernel = name === 'webkit' ? webkit : name === 'firefox' ? firefox : chromium;
 const browser = await kernel.launch(kernel === chromium ? {
   channel: name === 'chromium' ? undefined : name, args: process.platform === 'darwin' ? ['--use-angle=metal'] : []
@@ -50,6 +51,7 @@ try {
     if (out) await page.screenshot({ path: join(out, id + '.jpg'), type: 'jpeg', quality: 95, scale: 'css' });
   };
   await page.exposeFunction('saveImage', capture);
+  if (touch) await page.exposeFunction('tapChoice', (x, y) => page.touchscreen.tap(x, y));
   await page.exposeFunction('tapCamera', async () => {
     const { x, y } = await touchPoint(page, 'view');
     await page.touchscreen.tap(x, y);
@@ -59,6 +61,7 @@ try {
     await (touch ? button.tap() : button.click());
   };
   await page.goto(url);
+  if (compact) await page.addStyleTag({ content: shortInsets });
   await page.waitForSelector('#menu.title:not([hidden])');
   await page.waitForTimeout(645);
   await capture('title');
@@ -155,8 +158,24 @@ try {
           if (take && !['inspect', 'compare'].includes(operation.page)) await snap('page-' + operation.page);
           const button = document.querySelector('#dialog:not([hidden]) [data-key="' + cmd.choose + '"]');
           check(button && !button.disabled && button.offsetHeight, 'missing choice ' + cmd.choose + ' in ' + operation.page);
-          button.scrollIntoView({ block: 'nearest' });
-          button.click();
+          if (touch) {
+            // A DOM click can reach a button that is covered by a sticky row or a browser toolbar.
+            const centre = () => {
+              const { x, y, width, height } = button.getBoundingClientRect();
+              return [x + width / 2, y + height / 2];
+            };
+            if (!button.contains(document.elementFromPoint(...centre()))) {
+              check(['notes', 'compare'].includes(operation.page), 'Clipped ' + cmd.choose + ' in ' + operation.page);
+              button.scrollIntoView({ block: 'center' });
+              await frame();
+            }
+            const point = centre();
+            check(button.contains(document.elementFromPoint(...point)), 'Covered ' + cmd.choose);
+            await window.tapChoice(...point);
+          } else {
+            button.scrollIntoView({ block: 'nearest' });
+            button.click();
+          }
           selections++;
         }
         const input = { x: cmd.x ?? 0, y: cmd.y ?? 0, held: new Set(cmd.held), pressed: new Set(cmd.pressed),
