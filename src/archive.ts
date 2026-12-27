@@ -1,6 +1,7 @@
 import type { Difficulty, Leg, Mode, Outcome, Preferences } from './contracts';
-import type { Run } from './campaign';
-import { legs, modes } from './campaign';
+import { guides, legs, modes, orderBoard, type Run } from './campaign';
+import type { Operation } from './heist/state';
+import { presets } from './rider/pose';
 
 export const namespace = 'squad-battle.v1';
 export interface Options {
@@ -54,6 +55,85 @@ interface Book {
   best: Partial<Record<Mode, Attempt>>;
   history: Attempt[];
 }
+
+// Use the same bounds as the sliders. Ignore invalid fields independently.
+const ranges: Record<string, [number, number]> = {
+  fov: [52, 88], distance: [0.7, 1.5], sensitivity: [0.2, 2.6], padSpeed: [0.25, 2.5], touchSpeed: [0.2, 2.5]
+};
+const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const keyOf = (table: object, key: unknown) => typeof key === 'string' && Object.hasOwn(table, key);
+const rider = (n: number) => Number.isInteger(n) && n >= 0 && n < presets.length;
+const elapsed = (n: number) => Number.isFinite(n) && n >= 0;
+
+function validSetting(key: string, value: unknown) {
+  if (key === 'difficulty') return keyOf(guides, value);
+  if (typeof value !== 'number') return typeof value === 'boolean';
+  if (key === 'quality') return Number.isInteger(value) && value >= 0 && value <= 3;
+  if (key === 'shoulder') return value === -1 || value === 1;
+  const [min, max] = ranges[key] ?? [0, 1];
+  return value >= min && value <= max;
+}
+
+function validScore(result: Outcome | Attempt) {
+  return object(result) && typeof result.won === 'boolean' && elapsed(result.seconds) &&
+    (result.rank === undefined || Number.isInteger(result.rank) && result.rank >= 1 && result.rank <= 24) &&
+    (result.stats === undefined || Array.isArray(result.stats) && result.stats.every(row =>
+      Array.isArray(row) && row.length === 2 && row.every(v => typeof v === 'string')));
+}
+
+function validAttempt(item: Attempt) {
+  return validScore(item) && keyOf(modes, item.mode) && legs.includes(item.leg) &&
+    keyOf(guides, item.difficulty) && rider(item.rider);
+}
+
+// Check the structures used on resume without loading the activity modules
+// on the title screen. Leave version migrations to the individual stages.
+function usableSnapshot(value: unknown, run: Run) {
+  if (!object(value)) return false;
+  if (run.leg === 'race' && ('f' in value || 'gate' in value)) {
+    return object(value.f) && value.f.index === run.rider && typeof value.gate === 'number' &&
+      Number.isInteger(value.gate) && value.gate >= 1 && Number.isFinite(value.time);
+  }
+  if (run.leg === 'mats' && value.revision === 1) {
+    return value.chosen === run.rider && Number.isInteger(value.bout) && Array.isArray(value.results) &&
+      value.results.every(r => r?.winner === 0 || r?.winner === 1) &&
+      Array.isArray(value.players) && value.players.length === 2 && value.players.every(object);
+  }
+  if (run.leg !== 'heist') return true;
+  const s = value as unknown as Operation;
+  if (s.schema !== 1 || s.mode !== run.mode || !elapsed(s.time) || !elapsed(s.elapsed)) return false;
+  const p = s.player;
+  if (!object(p) || ![p.x, p.y, p.z, p.yaw, p.pitch].every(Number.isFinite)) return false;
+  if (![s.line, s.plan, s.command, s.wards, s.markedGuards, s.slack].every(object)) return false;
+  if (![s.items, s.read, s.prizes, s.insights, s.whispers, s.actions, s.opened, s.trace, s.engaged,
+    s.extinguished, s.proof].every(Array.isArray)) return false;
+
+  // The v1 map has twenty swinging doors and nine companions.
+  if (!object(s.leaves) || Object.keys(s.leaves).length < 20 ||
+      !Object.values(s.leaves).every(d => object(d) && Number.isFinite(d.open))) return false;
+  const actor = (a: Operation['mates'][number] | Operation['guards'][number]) =>
+    object(a) && typeof a.name === 'string' && Array.isArray(a.path) && [a.x, a.y, a.z, a.yaw].every(Number.isFinite);
+  if (!Array.isArray(s.mates) || s.mates.length !== 9 || !s.mates.every(c => actor(c) && object(c.aim))) return false;
+  if (!Array.isArray(s.guards) || !s.guards.length || !s.guards.every(g => actor(g) && Array.isArray(g.patrol) &&
+      Number.isInteger(g.waypoint) && object(g.patrol[g.waypoint]) && Array.isArray(g.memory))) return false;
+  const q = s.recon;
+  return q == null || object(q) &&
+    [q.consulted, q.watched, q.taken, q.offset, q.documents, q.proven, q.witnesses].every(Array.isArray);
+}
+
+function validRun(run: Run) {
+  if (!legs.includes(run.leg) || !rider(run.rider) || !keyOf(guides, run.difficulty) ||
+      !Number.isSafeInteger(run.seed) || run.seed < 0 || !object(run.events) || !Array.isArray(run.standings) ||
+      run.finished !== undefined && typeof run.finished !== 'boolean') return false;
+  for (const [leg, result] of Object.entries(run.events)) {
+    if (!legs.includes(leg as Leg) || !validScore(result) ||
+        typeof result.title !== 'string' || typeof result.description !== 'string') return false;
+    // orderBoard reads the first statistic as a count of mat victories.
+    if (leg === 'mats' && result.stats && !/^[0-4](?: |$)/.test(result.stats[0]?.[1] ?? '')) return false;
+  }
+  return true;
+}
+
 export class Archive {
   book: Book;
   failed = false;
@@ -64,26 +144,38 @@ export class Archive {
       const raw = disk.getItem(namespace);
       if (!raw) return;
       const data = JSON.parse(raw);
+      if (!object(data)) { this.failed = true; return; }
+      const saved = object(data.options) ? data.options : {};
       const settings = this.book.options;
       for (const [key, value] of Object.entries(settings)) {
-        const v = data.options?.[key];
+        const v = saved[key];
         if (key === 'views') {
-          for (const leg of legs) if (typeof v?.[leg] === 'boolean') settings.views[leg] = v[leg];
-        } else if (typeof value === typeof v && (typeof v !== 'number' || Number.isFinite(v))) {
+          if (object(v)) for (const leg of legs) if (typeof v[leg] === 'boolean') settings.views[leg] = v[leg];
+        } else if (typeof value === typeof v && validSetting(key, v)) {
           Object.assign(settings, { [key]: v });
         }
       }
-      if (Array.isArray(data.history)) this.book.history = data.history.filter((h: Attempt) =>
-        h && h.mode in modes && legs.includes(h.leg) && Number.isFinite(h.seconds)).slice(0, 60);
+      if (Array.isArray(data.history)) this.book.history = data.history.filter(validAttempt).slice(0, 60);
+      const slots = object(data.slots) ? data.slots : {};
+      const best = object(data.best) ? data.best : {};
       for (const mode of Object.keys(modes) as Mode[]) {
-        const r = data.slots?.[mode];
-        if (r?.mode === mode && legs.includes(r.leg) && Array.isArray(r.standings) && r.events && Number.isInteger(r.seed)) {
-          this.book.slots[mode] = r;
+        const run = slots[mode] as Run | undefined;
+        if (run?.mode === mode && validRun(run)) {
+          // Standings are derived from the results, including on a restart.
+          if (run.standings.length || Object.keys(run.events).length) run.standings = orderBoard(run);
+          if (!usableSnapshot(run.checkpoint, run)) delete run.checkpoint;
+          if (!usableSnapshot(run.resume, run)) {
+            if (run.checkpoint) run.resume = structuredClone(run.checkpoint);
+            else delete run.resume;
+          }
+          this.book.slots[mode] = run;
+          if (data.last === mode) this.book.last = mode;
         }
-        const b = data.best?.[mode];
-        if (b?.mode === mode && Number.isFinite(b.seconds)) this.book.best[mode] = b;
+        const record = best[mode] as Attempt | undefined;
+        if (record?.mode === mode && validAttempt(record) && record.won && record.leg === 'heist') {
+          this.book.best[mode] = record;
+        }
       }
-      if (this.book.slots[data.last as Mode]) this.book.last = data.last;
     } catch {
       this.failed = true;
     }
