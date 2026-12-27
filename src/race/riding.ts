@@ -1,5 +1,6 @@
 import { Group, Mesh, Quaternion, SkinnedMesh, Vector3, type Object3D } from 'three';
 
+import type { Beast } from '../drake/anatomy';
 import { maskHead } from '../eyes';
 import { presets, type RidingPose } from '../rider/pose';
 import type { Mount } from '../scene/flock';
@@ -12,7 +13,7 @@ import type { RaceState } from './race';
 type Dive = ReturnType<typeof motion>;
 
 const sides = [-1, 1];
-const gripY = 0.503, gripZ = 0.633, gripX = 0.219;
+const gripY = 0.58, gripZ = 0.645, gripX = 0.219;
 
 // Narrow leather loops rise from the saddle's existing pair of handles.
 // The rider can lean through them, or lose a hand as the seat slips.
@@ -42,6 +43,21 @@ function eyeOffset(eyes: SkinnedMesh) {
   const middle = eyes.geometry.boundingBox!.getCenter(V());
   const head = eyes.skeleton.bones.findIndex(bone => bone.name === 'Head');
   return middle.applyMatrix4(eyes.bindMatrix).applyMatrix4(eyes.skeleton.boneInverses[head]);
+}
+
+export function racingPose(beast: Beast, f: Pick<Flight, 'pitch' | 'power'>, away: number) {
+  // The nearest spines move with the chest. Settle it into the airstream
+  // and absorb part of the upstroke before reaching with the neck.
+  const { bones, core, neck, throat, atlas, head, tail } = beast;
+  const bow = (0.15 - 0.6 * bones[core].rotation.x) * (1 - away);
+  const reach = (0.25 + 0.057 * f.power + Math.max(0, -f.pitch) * 0.064) * (1 - away);
+  bones[core].rotation.x += bow;
+  bones[neck].rotation.x += reach;
+  bones[throat].rotation.x += reach * 0.21;
+  // Keep the gaze and trailing tail aligned with the flight path.
+  bones[atlas].rotation.x -= reach * 0.28;
+  bones[head].rotation.x -= reach * 0.64 + bow * 0.62;
+  bones[tail[0]].rotation.x -= bow * 0.8;
 }
 
 export class Riding {
@@ -100,14 +116,7 @@ export class Riding {
       (1 - ease(((s.fall?.time ?? 0) - landingTime) / (recoveryTime - landingTime)));
     const lean = Math.tanh(turn * 5);
     const side = s.fall ? mix(lean, s.fall.side, ease(s.fall.time / 0.28)) : lean;
-    // Reach forward into the slipstream. Keep the crest below the flight
-    // line as the rider leans lower into a dive or surges up a pass.
-    const { bones, neck, head, throat, atlas } = mount.beast;
-    const reach = (0.15 + 0.057 * f.power + Math.max(0, -f.pitch) * 0.064) * (1 - away);
-    bones[neck].rotation.x += reach;
-    bones[throat].rotation.x += reach * 0.21;
-    bones[atlas].rotation.x -= reach * 0.28;
-    bones[head].rotation.x -= reach * 0.64;
+    racingPose(mount.beast, f, away);
     const shudder = stress * Math.sin(time * 12.2);
     const slip = 0.119 * side * stress;
     pose.tuck = (presets[f.index].body === 'm' ? 0.326 : 0.29) +
