@@ -1,0 +1,76 @@
+// Measure the clean title, its cached return, and the first use of every
+// stage in an empty profile. Use a local build when no URL is supplied.
+import assert from 'node:assert/strict';
+
+import { chromium, firefox, webkit } from 'playwright';
+
+import { serve } from './serve.mjs';
+
+const name = process.env.BROWSER ?? 'chrome';
+const touch = process.env.PHONE === '1';
+const kernel = name === 'webkit' ? webkit : name === 'firefox' ? firefox : chromium;
+const browser = await kernel.launch(kernel === chromium ? {
+  channel: name === 'chromium' ? undefined : name, args: process.platform === 'darwin' ? ['--use-angle=metal'] : []
+} : {});
+const { server, url } = process.argv[2] ? { url: process.argv[2] } : await serve();
+const viewport = touch ? { width: 844, height: 390 } : { width: 1440, height: 900 };
+const page = await browser.newPage({ viewport, hasTouch: touch, isMobile: touch && kernel !== firefox,
+  deviceScaleFactor: touch ? 3 : 1 });
+const errors = [], report = {};
+page.setDefaultTimeout(60000);
+page.on('pageerror', error => errors.push(error.message));
+page.on('response', r => { if (r.status() >= 400) errors.push([r.status(), r.url()]); });
+page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 220)); });
+const wait = selector => page.locator(selector).waitFor();
+const click = key => {
+  const button = page.locator('#menu [data-key="' + key + '"]');
+  return touch ? button.tap() : button.click();
+};
+
+async function measure(id, selector, start = 0) {
+  await wait(selector);
+  const sample = await page.evaluate(async start => {
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    const ms = Math.round(performance.now() - start);
+    const files = performance.getEntriesByType('resource').filter(r =>
+      r.startTime >= start && r.name.startsWith(location.origin + '/assets/squad-battle/'));
+    const bytes = key => files.reduce((n, f) => n + (f[key] || 0), 0);
+    const canvas = document.querySelector('#world');
+    return { ms, requests: files.length, transferred: bytes('transferSize'), encoded: bytes('encodedBodySize'),
+      artwork: files.filter(r => r.name.endsWith('.bin')).length, audio: files.filter(r => r.name.endsWith('.mp3')).length,
+      resolution: [canvas.width, canvas.height] };
+  }, start);
+  report[id] = sample;
+  console.log(id, sample.ms + ' ms', sample.transferred + ' B', sample.requests + ' resources', sample.resolution.join('x'));
+}
+
+try {
+  for (const [label, href] of [['cold', url], ['warm', url + '/']]) {
+    const response = await page.goto(href, { waitUntil: 'domcontentloaded' });
+    assert.equal(response.status(), 200);
+    assert.equal(response.request().redirectedFrom(), null);
+    assert.equal(page.url(), href);
+    await measure(label, '#menu.title:not([hidden])');
+    assert.equal(report[label].audio, 0, 'Wait for a user action before loading audio');
+    assert.ok(report[label].artwork > 0);
+  }
+  for (const leg of ['race', 'mats', 'heist']) {
+    if (leg === 'mats') {
+      await click('practice');
+      await click('event/mats');
+    } else if (leg === 'heist') await click('challenges');
+    const start = await page.evaluate(() => performance.now());
+    await click({ race: 'begin', mats: 'start/practice', heist: 'start/trial' }[leg]);
+    await measure(leg, '#hud.stage-' + leg + ':not([hidden])', start);
+    await page.keyboard.press('p');
+    await wait('#menu.pause');
+    await click('home');
+    await wait('#menu.title');
+  }
+  assert.deepEqual(errors, []);
+  console.log(JSON.stringify({ url, browser: browser.version(), viewport, ...report }));
+} finally {
+  await browser.close();
+  server?.close();
+}
