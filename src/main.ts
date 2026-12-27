@@ -77,7 +77,7 @@ class Competition {
   private toast = 0;
   private finish = 0;
   private best = false;
-  private checkpoint = false;
+  private pendingCheckpoint?: 'quiet' | 'announce';
   private loading = false;
   private scene: 'title' | 'gallery' | 'activity' | 'departure' = 'title';
 
@@ -155,7 +155,7 @@ class Competition {
         document.fonts.load('400 22px "Crimson Pro Variable"')]);
       this.engine = await createEngine(world, this.prefs, this.progress);
       this.engine.cue = this.sound.cue;
-      this.engine.checkpoint = () => { this.checkpoint = true; };
+      this.engine.checkpoint = (announce = true) => { this.pendingCheckpoint = announce ? 'announce' : 'quiet'; };
       this.cinema = new Cinema(this.engine);
       this.resolution = new Resolution(this.engine, cadence);
       await this.cinema.title();
@@ -297,7 +297,7 @@ class Competition {
       this.selection.help = leg;
       this.scene = 'activity';
       this.configure(false, true);
-      this.checkpoint = false;
+      this.pendingCheckpoint = undefined;
       if (entry && !run.finished && leg === 'mats') {
         advance(run);
         this.loading = false;
@@ -539,11 +539,13 @@ class Competition {
     if (!this.activity || this.page !== 'active') return;
     this.activity.step(delta, input);
     this.sinceSave += delta;
-    if (this.checkpoint && !this.activity.result) {
+    if (this.pendingCheckpoint && !this.activity.result) {
       this.save(true);
-      this.checkpoint = false;
-      this.sound.cue('checkpoint');
-      if (!this.prefs.immersive) this.notice('Checkpoint saved', 1.4);
+      if (this.pendingCheckpoint === 'announce' && !this.archive.failed) {
+        this.sound.cue('checkpoint');
+        if (!this.prefs.immersive) this.notice('Checkpoint saved', 1.4);
+      }
+      this.pendingCheckpoint = undefined;
     } else if (this.sinceSave > 9.5) this.save();
   }
 

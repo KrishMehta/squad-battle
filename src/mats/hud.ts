@@ -79,7 +79,7 @@ export function matHud(s: Match, prefs: Pick<Preferences, 'tutorials' | 'immersi
     };
   }
   if (s.phase === 'entry') return {
-    title: bout.title, objective: hero + '  ·  ' + bout.wing + '  ·  ' + bout.style,
+    title: bout.title, objective: hero + ' vs ' + bout.wing + '  ·  ' + bout.style,
     stat: final ? '7th / 24' : 'Bout ' + (s.bout + 1) + ' / 4',
     detail: final ? 'Second Squad' : 'First to four',
     speaker: s.practice ? undefined : 'Violet',

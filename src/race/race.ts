@@ -105,7 +105,7 @@ export class Race {
   private seed: number;
 
   constructor(readonly land: RaceTerrain, setup: Setup, private cue: PlayCue = () => {},
-    private checkpoint: () => void = () => {}) {
+    private checkpoint: (announce?: boolean) => void = () => {}) {
     this.mode = setup.mode;
     this.difficulty = setup.mode === 'challenge' ? 1 : setup.difficulty === 'guided' ? -1 :
       setup.difficulty === 'expert' ? 0.7 : 0;
@@ -315,12 +315,13 @@ export class Race {
     s.start = s.time;
     s.previousCut = !!passed?.inside;
     s.cut = false;
-    if (legs[s.gate].sector !== leg.sector) {
+    const newSector = legs[s.gate].sector !== leg.sector;
+    if (newSector) {
       this.cue('horn', undefined, 0.46);
       const nearby = this.heat.positions.find(p => p.active && distance(p, f) < 75);
       if (nearby && s.gate % 2) this.cue('call', nearby, 0.68);
     }
-    if (!s.fall && !s.warning && f.clearance > 16) this.checkpoint();
+    if (!s.fall && !s.warning && f.clearance > 16) this.checkpoint(newSector);
   }
 
   private conclude(won: boolean, title: string, description: string) {

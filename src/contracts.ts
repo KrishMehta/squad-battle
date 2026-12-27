@@ -40,7 +40,7 @@ export interface Engine {
   land: Ground;
   prefs: Preferences; // live
   cue(name: Cue, at?: Point, strength?: number, occlusion?: number): void;
-  checkpoint(): void; // main snapshots after the current step
+  checkpoint(announce?: boolean): void; // main snapshots after the current step
 }
 export type Action = 'surge' | 'brake' | 'follow' | 'brace' | 'strike' | 'heavy' | 'guard' | 'evade' | 'grapple'
   | 'run' | 'crouch' | 'use' | 'peek' | 'left' | 'right' | 'light' | 'throw' | 'signal' | 'plan' | 'focus'

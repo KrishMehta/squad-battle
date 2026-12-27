@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { idleInput, type Setup } from '../src/contracts';
 import { Race, takeoff } from '../src/race/race';
 import { landingTime, motion, recoveryTime } from '../src/race/recovery';
-import { finish, legs } from '../src/race/route';
+import { finish, legs, sectors } from '../src/race/route';
 import { bridgeHit, RaceTerrain, span, towers } from '../src/race/terrain';
 import { wrap } from '../src/sim/course';
 import { STEP } from '../src/sim/flight';
@@ -17,8 +17,11 @@ const setup: Setup = { mode: 'story', rider: 0, seed: 145, difficulty: 'standard
 
 function fly(opts: Setup, cuts: boolean, pace: boolean) {
   const events: string[] = [];
-  let saves = 0;
-  const race = new Race(land, opts, cue => events.push(cue), () => saves++);
+  const saves: number[] = [], announced: number[] = [];
+  const race = new Race(land, opts, cue => events.push(cue), (announce = true) => {
+    saves.push(race.s.gate);
+    if (announce) announced.push(race.s.gate);
+  });
   const input = idleInput();
   input.held.add('follow');
   let previous = 0;
@@ -37,7 +40,9 @@ function fly(opts: Setup, cuts: boolean, pace: boolean) {
   }
   assert.ok(race.result?.won, 'Failed at ' + race.s.gate + ' ' + race.result?.title);
   assert.equal(race.s.gate, finish);
-  assert.ok(saves >= 40);
+  assert.ok(saves.length >= 40);
+  assert.ok(announced.length > 1 && announced.length < saves.length / 2);
+  assert.deepEqual(announced, saves.filter(gate => sectors.some(s => s.from === gate)));
   return { race, events };
 }
 

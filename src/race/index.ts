@@ -18,7 +18,7 @@ export async function createRace(engine: Engine, setup: Setup): Promise<Activity
   const { camera } = lens;
   const data = await artBuffer(asset('relief.bin'));
   const land = new RaceTerrain(engine.land, new Int16Array(data));
-  const run = new Race(land, setup, (...args) => engine.cue(...args), () => engine.checkpoint());
+  const run = new Race(land, setup, (...args) => engine.cue(...args), announce => engine.checkpoint(announce));
   const { s, heat } = run;
   await flock.prepare(heat.positions.map(p => p.model));
   const passes = buildPasses(stage.scene, stage.world.flow, land, stage.kit);
