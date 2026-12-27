@@ -26,7 +26,8 @@ const next = <T>(options: readonly T[], val: T) => options[(options.indexOf(val)
 export class Mission {
   readonly s: Operation;
   readonly field: Field;
-  constructor(setup: Setup, cue: PlayCue = () => {}, readonly checkpoint = () => {}) {
+  constructor(setup: Setup, cue: PlayCue = () => {}, readonly checkpoint = () => {},
+    private readonly firstPerson = () => true) {
     const old = setup.restored as Operation;
     const s = this.s = old?.schema === 1 && old.mode === setup.mode ? structuredClone(old) : start(setup);
     s.recon ??= preparations(s.seed);
@@ -139,7 +140,11 @@ export class Mission {
       return;
     }
     if (s.page === 'inspect') {
-      if (key === 'text') s.text = !s.text;
+      if (key === 'text') {
+        // Use the same default for the rest of this inspection, even after a camera change.
+        s.readingFirst ??= this.firstPerson();
+        s.text = !s.text;
+      }
       if (key === 'zoom') s.zoom = s.zoom ? 0 : 1;
       if (key === 'spin') s.angle = angle(s.angle + 0.34);
     } else if (s.page === 'notes' && type === 'read' && s.items.includes(val)) {
@@ -197,7 +202,7 @@ export class Mission {
       return this.signal();
     }
     if (s.page) {
-      if (s.page === 'inspect' && keys.has('focus')) s.text = !s.text;
+      if (s.page === 'inspect' && keys.has('focus')) this.choose('text');
       if (s.page === 'inspect' && keys.has('use')) close(s);
       return;
     }

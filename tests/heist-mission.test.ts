@@ -399,6 +399,31 @@ test('The lamp key, officer’s pass and cooling valve give independent routes t
   }
 });
 
+test('An explicit document text choice survives both views and ends with the inspection', () => {
+  for (const first of [true, false]) {
+    let camera = first;
+    const game = new Mission(setup, undefined, undefined, () => camera);
+    const { s } = game;
+    s.items.push('sealed');
+    s.page = 'notes';
+    game.choose('read/sealed');
+    const text = dossier.sealed.text;
+    assert.equal(pageFor(s, first)?.body, first ? undefined : text);
+    game.choose('text');
+    camera = !first;
+    assert.equal(pageFor(s, camera)?.body, first ? text : undefined);
+    const restored = new Mission({ ...setup, restored: game.save() }, undefined, undefined, () => camera);
+    assert.equal(pageFor(restored.s, camera)?.body, first ? text : undefined);
+    const input = idleInput();
+    input.pressed.add('focus');
+    restored.step(1 / 120, input);
+    assert.equal(pageFor(restored.s, camera)?.body, first ? undefined : text);
+    restored.choose('back');
+    restored.choose('read/sealed');
+    assert.equal(pageFor(restored.s, camera)?.body, first ? text : undefined);
+  }
+});
+
 test('A sentry can interrupt reading without losing the report or its text on a reload', () => {
   const { game, s, tick, tap } = play();
   game.begin();

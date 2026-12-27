@@ -58,6 +58,7 @@ export interface Operation extends Squad {
   tilt: number;
   zoom: number;
   text: boolean;
+  readingFirst?: boolean;
   wards: Record<string, Ward>;
   opened: string[];
   pinned: string;
@@ -154,6 +155,7 @@ export function ask(s: Operation, id: Page, returnPage: Page = '') {
   s.pageTurn = 0;
   s.angle = s.tilt = s.zoom = 0;
   s.text = false;
+  delete s.readingFirst;
 }
 
 export function close(s: Operation) {

@@ -33,7 +33,7 @@ async function inspect(touch) {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(({ key, run }) => {
-      localStorage.setItem(key, JSON.stringify({ slots: { story: run }, last: 'story' }));
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ slots: { story: run }, last: 'story' }));
     }, { key: namespace, run });
     const pad = touch ? null : await gamepad(page);
     const choose = async key => {
@@ -46,6 +46,12 @@ async function inspect(touch) {
       await page.touchscreen.tap(p.x, p.y);
     };
     const panel = page.locator('#dialog.pg-inspect:not([hidden])');
+    const transcript = panel.locator('.decisions p');
+    const checkText = async expected => {
+      await frames(page, 4);
+      assert.equal(await transcript.isVisible(), expected, 'Explicit text choice changed with the camera');
+      if (expected) assert.match(await transcript.innerText(), /Glass Ford|wagons as ordered/i);
+    };
     const verify = async (label, predicate) => {
       await frames(page, 4);
       if (touch) await tap('pause');
@@ -71,7 +77,19 @@ async function inspect(touch) {
       await verify('Rotate on touch', turned);
       await tap('centre');
       await verify('Centre returns the letter to its starting angle', reset);
+      await choose('text');
+      await checkText(true);
       await tap('view');
+      await checkText(true);
+      await tap('pause');
+      await page.locator('#menu.pause').waitFor();
+      await page.reload();
+      await choose('slots');
+      await choose('load/story');
+      await panel.waitFor();
+      await checkText(true);
+      await choose('text');
+      await checkText(false);
       await choose('spin');
       await tap('centre');
       await verify('Third person touch reset', reset);
@@ -82,12 +100,15 @@ async function inspect(touch) {
       await verify('Keyboard rotation', turned);
       await page.keyboard.press('z');
       await verify('Keyboard reset', reset);
+      await page.keyboard.press('t');
+      await checkText(true);
       await pad.hold([], [0.9, 0, 0, 0]);
       await frames(page, 6);
       await pad.hold();
       await verify('Navigating choices must leave the letter still', reset);
       for (const view of ['first', 'third']) {
         if (view === 'third') await pad.tap(12);
+        await checkText(true);
         await pad.hold([], [0, 0, 0.95, -0.75]);
         await frames(page, 6);
         await pad.hold();
@@ -98,7 +119,7 @@ async function inspect(touch) {
       }
     }
     assert.deepEqual(errors, []);
-    console.log(name, touch ? 'touch' : 'keyboard and controller', 'document rotation, reset and both views passed');
+    console.log(name, touch ? 'touch' : 'keyboard and controller', 'document rotation, reset, explicit text choice and both views passed');
   } finally {
     await page.close();
   }

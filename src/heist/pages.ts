@@ -97,7 +97,8 @@ export function pageFor(s: Operation, first = true, read = false): Prompt | unde
     }
     case 'inspect': {
       const f = dossier[s.file];
-      const readable = s.text !== (!first || read || f.kind !== 'paper');
+      const showByDefault = !(s.readingFirst ?? first) || read || f.kind !== 'paper';
+      const readable = s.text !== showByDefault;
       return {
         tag: f.author, heading: f.name, body: readable ? f.text : undefined,
         choices: [action('back', s.returnPage ? 'Put away' : 'Keep in notes', undefined, true),

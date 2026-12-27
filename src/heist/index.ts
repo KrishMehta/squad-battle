@@ -111,7 +111,7 @@ function props(s: Operation): Hold {
 }
 
 export async function createHeist(engine: Engine, setup: Setup, progress: (p: number) => void = () => {}): Promise<Heist> {
-  const mission = new Mission(setup, engine.cue, () => engine.checkpoint());
+  const mission = new Mission(setup, engine.cue, () => engine.checkpoint(), () => engine.prefs.first);
   const { s } = mission;
   const env = new Interior(engine);
   const eyes = new Eyes();
