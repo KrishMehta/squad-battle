@@ -13,6 +13,7 @@ import { byDoor, doors, spot } from '../src/heist/plan';
 import { close, remaining } from '../src/heist/state';
 import { distance, heading, openFloor } from '../src/heist/space';
 import { mate } from '../src/heist/squad';
+import { forget } from '../src/heist/watch';
 
 const setup = { seed: 8, mode: 'story', rider: 0, difficulty: 'standard' } as const;
 function play() {
@@ -429,6 +430,51 @@ test('A sentry can interrupt reading without losing the report or its text on a 
   assert.equal(resumed.s.page, 'inspect');
   assert.equal(pageFor(resumed.s, true, true)?.body, dossier.shift.text);
   assert.deepEqual(resumed.s.read, ['shift']);
+});
+
+test('A retrieval during pursuit goes into Evidence without stopping the sprint', () => {
+  const { game, s, tap, choose } = play();
+  s.stage = 'study';
+  s.plan.set = true;
+  s.intro = 30;
+  s.drawer = 1;
+  s.drawerOpen = true;
+  const p = s.player = entrant(-0.68, warMap.z);
+  const report = dossier.field;
+  p.yaw = heading(p, report);
+  p.pitch = Math.atan2(report.y - p.y - 1.63, distance(p, report));
+  Object.assign(mate(s, 'Rhiannon'), mobile(-5.5, -110.25));
+  tap('signal');
+  assert.equal(s.command.file, 'field');
+  choose('select/Rhiannon');
+  choose('order/cast');
+  s.guards = s.guards.filter(g => g.name === 'Captain');
+  const captain = s.guards[0];
+  Object.assign(captain, mobile(3.59, warMap.z, -Math.PI / 2), { suspicion: 0.99 });
+  p.flame = true;
+  p.yaw = Math.PI;
+  const input = idleInput();
+  input.y = 1;
+  input.held.add('run');
+  for (let i = 0; i < 200; i++) game.step(1 / 120, input);
+  assert.ok(captain.pursuing);
+  assert.equal(s.page, '');
+  assert.ok(p.speed > 4.8);
+  assert.match(s.tip, /Evidence/);
+  assert.deepEqual(s.prizes, ['garrison']);
+  assert.deepEqual(s.read, ['field']);
+  assert.equal(s.pending, '');
+
+  forget(captain, 9);
+  const resumed = new Mission({ ...setup, restored: JSON.parse(JSON.stringify(game.save())) });
+  const plan = idleInput();
+  plan.pressed.add('plan');
+  resumed.step(1 / 120, plan);
+  resumed.choose('notes');
+  assert.ok(pageFor(resumed.s)?.choices.some(c => c.key === 'read/field'));
+  resumed.choose('read/field');
+  assert.equal(pageFor(resumed.s, true, true)?.body, report.text);
+  assert.deepEqual(resumed.s.prizes, ['garrison']);
 });
 
 test('An exhausted lookout and a single witness cannot silently end the whole mission on first contact', () => {

@@ -26,10 +26,22 @@ export function retain(s: Operation, prize: Submission) {
   s.selection = s.prizes[0];
 }
 
-export function inspect(s: Operation, f: File, field: Field, fromNotes = false) {
+function keepEvidence(s: Operation, f: File) {
   record(s.read, f.id);
   record(s.items, f.id);
   if (f.submit) retain(s, f.submit);
+}
+
+export function deliver(s: Operation, f: File, field: Field) {
+  if (!s.guards.some(g => g.pursuing)) return inspect(s, f, field);
+  // A late retrieval must not take the controls away during a pursuit.
+  keepEvidence(s, f);
+  if (s.line.by === 'Rhiannon') caption(s, 'Rhiannon', 'I have it. Keep moving!');
+  tip(s, f.name + ' saved · {plan}  Evidence', 6);
+}
+
+export function inspect(s: Operation, f: File, field: Field, fromNotes = false) {
+  keepEvidence(s, f);
   s.file = f.id;
   s.reach = undefined;
   s.lift = 0;

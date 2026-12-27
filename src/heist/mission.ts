@@ -3,7 +3,7 @@ import type { Input, Setup } from '../contracts';
 import { preparations } from './brief';
 import { aim, target } from './focus';
 import { dossier, prizes, type Submission } from './intelligence';
-import { chart, collect, discuss, extract, followRoad, inspect } from './investigation';
+import { chart, collect, deliver, discuss, extract, followRoad, inspect } from './investigation';
 import { exposure } from './lights';
 import { assistWards, rotateWard } from './locks';
 import { head, pointAlong, walk } from './motion';
@@ -317,7 +317,7 @@ export class Mission {
       if (s.pending && !s.page && !s.folding) {
         const file = dossier[s.pending];
         s.pending = '';
-        if (file && !s.items.includes(file.id)) inspect(s, file, field);
+        if (file && !s.items.includes(file.id)) deliver(s, file, field);
       }
     }
     for (const [at, message] of [[2 / 3, 'One hour left.'], [5 / 6, 'Thirty minutes. Head for Battle Brief.'],
