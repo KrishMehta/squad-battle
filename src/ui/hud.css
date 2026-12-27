@@ -16,6 +16,7 @@
 .time { right: var(--right); text-align: right; max-width: 32%; }
 .time svg { display: inline-block; vertical-align: -.12em; margin-right: .3em; width: .9em; height: .9em; color: var(--gold); filter: drop-shadow(0 1px 4px #000); }
 .time span { font-variant-numeric: tabular-nums; letter-spacing: .025em; }
+.stage-race .time small { white-space: nowrap; }
 .meters {
   position: absolute;
   bottom: var(--bottom);

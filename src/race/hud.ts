@@ -2,9 +2,11 @@ import type { Hud, Preferences } from '../contracts';
 import { bondFor } from '../drake/bonds';
 import { clamp, wrap } from '../sim/course';
 import { bearing, distance } from '../sim/land';
-import { duration, type Race } from './race';
+import { duration, takeoff, type Race } from './race';
 import { landingTime } from './recovery';
 import { finish, legs } from './route';
+
+type FlightDisplay = Pick<Preferences, 'tutorials' | 'immersive'>;
 
 const lines: Record<number, [string, string]> = {
   3: ['Tairn', 'My wings, your balance. Work with the turn.'],
@@ -23,7 +25,7 @@ const lines: Record<number, [string, string]> = {
   70: ['Tairn', 'Hold that line.']
 };
 
-function guidance(race: Race, prefs: Preferences) {
+function guidance(race: Race, prefs: FlightDisplay) {
   const { s } = race;
   if (s.fall) return s.fall.time < landingTime ? bondFor(s.f.index)[0].name + ' dives below you' : 'Back in the seat';
   if (s.warning) return 'Climb now  ·  {brake} brake';
@@ -45,14 +47,19 @@ function guidance(race: Race, prefs: Preferences) {
   return '';
 }
 
-export function raceHud(race: Race, prefs: Preferences): Hud {
+export function raceHud(race: Race, prefs: FlightDisplay): Hud {
   const { s } = race;
   const { f } = s;
+  const speed = Math.round(f.speed) + ' m/s';
   if (race.launching) {
+    const remaining = Math.ceil(takeoff - s.intro);
+    const ready = remaining <= 3 && !prefs.immersive;
     const story = f.index === 0 && race.mode !== 'practice';
     return {
       title: 'The Gauntlet Sky Race',
       objective: 'Summit flight field',
+      stat: ready ? 'Horn in ' + remaining : undefined,
+      detail: ready ? speed : undefined,
       speaker: story ? (s.intro < 4.85 ? 'Violet' : 'Tairn') : undefined,
       speech: story ? (s.intro < 4.85 ? 'No magic holding me up. I need to feel it when I slip.' :
         'Then use your knees. I have no intention of finishing alone.') : undefined,
@@ -65,7 +72,6 @@ export function raceHud(race: Race, prefs: Preferences): Hud {
   const line = f.index === 0 && race.mode !== 'practice' && !s.fall && !s.warning && time - s.start < 4.9 ?
     lines[gate] : undefined;
   const left = race.deadline - race.raceTime;
-  const speed = Math.round(f.speed) + ' m/s';
   const direction = Math.abs(turn) > 0.2 ? (turn < 0 ? 'Bank left' : 'Bank right') :
     target.y > f.y + 21 ? 'Climb' : target.y < f.y - 21 ? 'Dive' : 'Hold the line';
   return {

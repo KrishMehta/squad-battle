@@ -92,7 +92,8 @@ try {
         }
         return times;
       });
-      assert.match(await page.locator('#hud').textContent(), /m\/s/);
+      assert.match(await page.locator('#hud .time span').textContent(), /\/ 24$/);
+      assert.match(await page.locator('#hud .time small').textContent(), /m\/s/);
       report.takeoff = { view: takeoff, ...summarise(intervals) };
       console.log('takeoff', JSON.stringify(report.takeoff));
     }

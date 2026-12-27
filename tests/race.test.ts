@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { idleInput, type Setup } from '../src/contracts';
+import { raceHud } from '../src/race/hud';
 import { Race, takeoff } from '../src/race/race';
 import { landingTime, motion, recoveryTime } from '../src/race/recovery';
 import { finish, legs, sectors } from '../src/race/route';
@@ -66,6 +67,25 @@ test('The challenge and alternate mount both clear the narrower line', () => {
     assert.ok(race.s.cuts >= 6);
     assert.ok(race.raceTime < race.deadline);
   }
+});
+
+test('The horn counts down to control without starting the judges’ clock', () => {
+  const race = new Race(land, setup);
+  const prefs = { tutorials: true, immersive: false };
+  const input = idleInput();
+  const countdown = new Set<string>();
+  while (race.launching) {
+    const display = raceHud(race, prefs);
+    if (display.stat) {
+      countdown.add(display.stat);
+      assert.match(display.detail!, /m\/s$/);
+      assert.equal(raceHud(race, { ...prefs, immersive: true }).stat, undefined);
+    }
+    assert.equal(race.raceTime, 0);
+    race.step(input);
+  }
+  assert.deepEqual([...countdown], ['Horn in 3', 'Horn in 2', 'Horn in 1']);
+  assert.match(raceHud(race, prefs).stat!, /\/ 24$/);
 });
 
 test('Skipping the summit keeps exactly the same physical start', () => {
