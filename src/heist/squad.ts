@@ -4,7 +4,7 @@ import { dossier, pins, table, warMap, type Submission } from './intelligence';
 import { lamps } from './lights';
 import { avoid, head } from './motion';
 import { coords, face, mobile, stop, travel, type Field, type Mobile } from './movement';
-import { byDoor, chamber, spot } from './plan';
+import { byDoor, chamber, doors, inside, rooms, spot } from './plan';
 import { distance, limit, openFloor, pushSide, relative, trace } from './space';
 import { distract, forget, type Guard, type Patrol } from './watch';
 
@@ -113,11 +113,31 @@ export const sight = (p: Point, q: Point, s: Patrol, door = '') =>
 
 export const ready = (c: Cadet) => c.reserve + 1e-6 >= intel[c.name].cost && c.tired <= 0;
 export const waiting = (s: Squad) => s.mates.filter(c => c.order === 'stage');
+// Leave the search lanes open. Each post has a clear approach and looks
+// towards an entrance or the map. A small party can stay together instead.
+const posts: Record<Name, [Point, Point]> = {
+  Imogen: [spot(3.91, -113.61), byDoor.office],
+  Liam: [spot(-2.64, -109.14), byDoor.office],
+  Rhiannon: [spot(5.38, -118.16), warMap],
+  Nadine: [spot(-6.43, -116.21), byDoor.private],
+  Quinn: [spot(-4.19, -121.79), byDoor.private],
+  Sawyer: [spot(4.52, -121.71), warMap],
+  Ridoc: [spot(-3.42, -114.81), byDoor.private],
+  Emery: [spot(6.04, -108.31), byDoor.cloak],
+  Heaton: [spot(2.48, -109.45), byDoor.office]
+};
+
+function coverStudy(s: Squad) {
+  if (s.carrying || !inside(s.player.x, s.player.z, rooms.office)) return false;
+  return s.mates.filter(c => c.order === 'follow' && !(c.name === 'Quinn' && s.decoy)).length > 2;
+}
+
 export const info = (s: Squad, name: Name) => {
   const c = mate(s, name);
   return c.blocked ? 'Cut off' : c.tired > 0 ? 'Resting' : c.focus > 0 ? 'Concentrating' :
     c.order === 'stage' ? 'On signal' : c.order === 'brace' ? 'Holding' :
     c.order === 'cast' ? 'Moving in' : c.order === 'watch' ? 'Lookout' :
+    c.order === 'follow' && coverStudy(s) && inside(c.x, c.z, rooms.office) ? 'Covering' :
     c.order === 'follow' ? 'Following' : c.order === 'move' ? 'Moving' : 'Waiting';
 };
 export function join(s: Squad, field: Field, acknowledge = true) {
@@ -382,7 +402,7 @@ function perform(s: Squad, c: Cadet, field: Field, dt: number) {
       const side = pushSide(distance(o, s.player) < 3.2 ? s.player : c, o);
       approach = spot(o.x + (o.side ? -0.87 * side : 0.23), o.z + (o.side ? 0.23 : 0.87 * side));
     }
-    const stopped = travel(c, approach, c.name === 'Imogen' ? 6.57 : 3.33, dt, field, { quiet: true, stopAt: 0.52 });
+    const stopped = travel(c, approach, c.name === 'Imogen' ? 6.57 : 3.33, dt, field, { quiet: true, stopAt: 0.52, leader: s.player });
     if (stopped && !clear) c.blocked = true;
     return;
   }
@@ -399,10 +419,10 @@ function perform(s: Squad, c: Cadet, field: Field, dt: number) {
   c.aim.point = coords(c);
 }
 
-function position(s: Squad, c: Cadet, i: number, dt: number, field: Field) {
+function position(s: Squad, c: Cadet, i: number, dt: number, field: Field, cover: boolean, partner?: Cadet) {
   const player = s.player, follow = c.order === 'follow';
   const gap = distance(player, c);
-  const low = player.crouching && gap < 9;
+  const low = player.crouching && gap < 9 && c.order !== 'brace';
   c.crouch = low && c.speed < 2.52;
   const near = i % 2 === 0 ? -1 : 1;
   let target = c.aim.point;
@@ -421,6 +441,18 @@ function position(s: Squad, c: Cadet, i: number, dt: number, field: Field) {
     const alongside = c.x > player.x - 0.21 && Math.abs(c.z - player.z) < 1.32;
     target = alongside ? spot(c.x - 0.45, player.z + side * 2.13) :
       spot(warMap.x - 3.31, warMap.z + side * 1.89);
+  } else if (follow && cover) {
+    const [post, watch] = posts[c.name];
+    // One free cadet stands ready for the second stave. The others
+    // keep their posts even if Violet turns around to examine the room.
+    const assist = partner === c && atChart && player.x > 6.18;
+    target = assist ? spot(5.85, warMap.z + (player.z > warMap.z ? -0.89 : 0.89)) : post;
+    const nearPost = distance(c, target) < 1.8 && distance(player, target) < 1.38;
+    if (nearPost || travel(c, target, low ? 1.52 : gap > 16 ? 4.73 : 2.43, dt, field, { stopAt: 0.32, quiet: true })) {
+      if (nearPost) stop(c);
+      face(c, closestGuard(s, c, 10, true) ?? (assist ? warMap : watch), dt, 2.92);
+    }
+    return;
   } else if (follow) {
     const row = Math.floor(i / 2);
     const offset = relative(player, player.yaw, -1.58 - row * 0.92, (1.17 + 0.16 * row) * near);
@@ -435,7 +467,9 @@ function position(s: Squad, c: Cadet, i: number, dt: number, field: Field) {
     }
   }
   const pace = low && gap < 6 ? 1.44 : (follow && gap > 7 || player.speed > 3.6) ? 5.35 : 2.81;
-  const arrived = travel(c, target, pace, dt, field, { stopAt: follow ? 0.85 : 0.62, quiet: low || gap < 8 });
+  const arrived = travel(c, target, pace, dt, field, {
+    stopAt: follow ? 0.85 : 0.62, quiet: low || gap < 8, leader: follow ? undefined : player
+  });
   if (arrived && c.order === 'move') c.order = 'wait';
   if (!follow && arrived) {
     if (c.order === 'watch') {
@@ -459,6 +493,8 @@ export function coordinate(s: Squad, dt: number, field: Field) {
     s.decoy.life -= dt;
     if (s.decoy.life < 0) s.decoy = null;
   }
+  const cover = s.plan.set && coverStudy(s);
+  const partner = cover && s.player.x > 6.18 ? bearer(s) : undefined;
   for (const [i, c] of s.mates.entries()) {
     c.nod = Math.max(0, c.nod - dt);
     c.gesture = Math.max(0, c.gesture - dt);
@@ -468,7 +504,7 @@ export function coordinate(s: Squad, dt: number, field: Field) {
       if (c.order === 'cast' || c.order === 'stage') perform(s, c, field, dt);
       else {
         c.reserve = limit(c.reserve + (c.order === 'wait' ? 0.016 : 0.008) * dt * (s.difficulty === 'expert' ? 0.74 : 1));
-        position(s, c, i, dt, field);
+        position(s, c, i, dt, field, cover, partner);
       }
       if (c.blocked && !c.status && c.order !== 'wait') {
         c.status = 'Cut off';
@@ -480,6 +516,11 @@ export function coordinate(s: Squad, dt: number, field: Field) {
       stop(c);
       face(c, s.player, dt);
     }
-    avoid(c, [s.player], s.leaves, dt, s.plan.set ? 1.23 : 0.75);
+    // At a 2 m threshold, a full arm's length on each side would
+    // keep a cadet on an errand from ever passing a stationary player.
+    const passing = (c.order === 'cast' || c.order === 'stage' || c.order === 'move' || c.order === 'watch') &&
+      c.speed > 0 && distance(c, s.player) < 1.6 &&
+      doors.some(door => Math.abs(s.leaves[door.id].open) > 0.78 && distance(c, door) < 1.7);
+    avoid(c, [s.player], s.leaves, dt, !s.plan.set ? 0.75 : passing ? 0.7 : 1.23);
   }
 }

@@ -79,10 +79,31 @@ export function swingDoors(dt: number, leaves: Leaves, people: Point[]) {
   return dirty;
 }
 
+// Choose the open shoulder of a narrow doorway when a player is standing
+// in the path. Stop steering once the cadet has passed their shoulder.
+function passPlayer(a: Mobile, leader: Point, goal: PlanPoint, leaves: Leaves) {
+  if (distance(a, leader) > 2.13) return;
+  for (const o of doors) {
+    if (distance(o, leader) > 1.55 || distance(o, a) > 2.28 || Math.abs(leaves[o.id].open) < 0.88) continue;
+    const along = o.side ? 'x' : 'z', across = o.side ? 'z' : 'x';
+    const sign = Math.sign(goal[along] - leader[along]);
+    const ahead = (leader[along] - a[along]) * sign;
+    if (!sign || ahead < -0.49 || Math.abs(goal[along] - leader[along]) < 0.72) continue;
+    const side = leader[across] - o[across] > 0.061 ? -1 : 1;
+    const width = o.width / 2;
+    // Leave room for the hinge and for shelves beside the frame.
+    const mid = limit(leader[across] + side * 0.78, o[across] - width + 0.41, o[across] + width - 0.37);
+    const offset = Math.abs(a[across] - mid) > 0.12 && ahead > 0.49 ? -0.52 : 0.83;
+    const step = leader[along] + sign * offset;
+    const point = o.side ? { x: step, z: mid } : { x: mid, z: step };
+    if (openFloor(point.x, point.z, leaves, 0.29)) return point;
+  }
+}
+
 // Use full pathfinding only when the direct line is interrupted. Replan
 // slowly on a failed search and invalidate the route on a door change.
 export function travel(a: Mobile, goal: PlanPoint, pace: number, dt: number, field: Field,
-  options: { stopAt?: number; officer?: boolean; quiet?: boolean; guard?: boolean } = {}) {
+  options: { stopAt?: number; officer?: boolean; quiet?: boolean; guard?: boolean; leader?: Point } = {}) {
   const { nav, cue } = field;
   const d = distance(a, goal);
   if (d <= (options.stopAt ?? 0.33) && (d < 0.85 || straight(a, goal, nav.leaves, 0.13))) {
@@ -101,11 +122,12 @@ export function travel(a: Mobile, goal: PlanPoint, pace: number, dt: number, fie
     a.stalled = 0;
   } else if (a.version !== nav.version && a.blocked) a.retry = 0;
   while (a.path.length > 1 && distance(a, a.path[0]) < 0.19) a.path.shift();
-  const aim = a.path[0];
-  if (!aim || pace === 0) {
+  const next = a.path[0];
+  if (!next || pace === 0) {
     a.speed = a.pace = 0;
     return false;
   }
+  const aim = (options.leader && passPlayer(a, options.leader, goal, nav.leaves)) ?? next;
   const at = distance(a, aim);
   if (at < 0.082) {
     stop(a);
