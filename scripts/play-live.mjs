@@ -1,0 +1,141 @@
+// Drive a full campaign on the browser's own animation clock. Supply only
+// inputs and choices. Keep the production scheduling, drawing and saves.
+import assert from 'node:assert/strict';
+
+import { chromium, firefox, webkit } from 'playwright';
+
+const [url = 'http://127.0.0.1:5173/', view = 'first'] = process.argv.slice(2);
+const name = process.env.BROWSER ?? 'chrome';
+assert.ok(['first', 'third'].includes(view));
+const kernel = name === 'webkit' ? webkit : name === 'firefox' ? firefox : chromium;
+const browser = await kernel.launch(kernel === chromium ? {
+  channel: name === 'chromium' ? undefined : name, args: process.platform === 'darwin' ? ['--use-angle=metal'] : []
+} : {});
+
+try {
+  const viewport = { width: 1440, height: 900 };
+  const errors = [];
+  const page = await browser.newPage({ viewport });
+  page.on('pageerror', err => errors.push(err.message));
+  page.on('console', msg => {
+    if (msg.type() === 'error') errors.push(msg.text().slice(0, 300));
+    if (msg.type() === 'error' || msg.text().startsWith('QA ')) console.log(msg.text().slice(0, 500));
+  });
+  page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
+  await page.goto(url);
+  const click = key => page.locator('#menu [data-key="' + key + '"]').click();
+  await click('settings');
+  await click('tab/Camera');
+  for (const leg of view === 'first' ? ['race', 'mats'] : ['heist']) await click('view/' + leg);
+  await click('back');
+
+  await page.evaluate(async view => {
+    const [{ game }, { raceControls }, { matControls }, { heistPlayer }, { summarise }] = await Promise.all([
+      import('/src/main.ts'), import('/scripts/race-player.mjs'), import('/scripts/mats-player.mjs'),
+      import('/scripts/heist-player.ts'), import('/scripts/play-profile.mjs')
+    ]);
+    const renderer = game.engine.renderer;
+    const gl = renderer.getContext();
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const gpu = info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
+    const size = () => [gl.drawingBufferWidth, gl.drawingBufferHeight];
+    const draw = game.draw.bind(game);
+    const profile = window.runProfile = {};
+    const check = (ok, msg) => { if (!ok) throw Error(msg); };
+    let leg, pilot, input, left, previous, part, parts, ticks, selections, start, frames;
+    const nextStage = () => {
+      leg = game.run.leg;
+      ticks = left = selections = 0;
+      previous = 0;
+      start = performance.now();
+      frames = [];
+      parts = new Map();
+      pilot = leg === 'heist' ? heistPlayer(() => game.heist.mission.s,
+        { recon: true, lamps: true, readingWpm: 150 }) : null;
+      check(game.prefs.first === (view === 'first'), 'Unexpected view in ' + leg);
+      console.log('QA begin ' + leg + ' ' + view + ' ' + gpu);
+    };
+    game.controls.sample = () => {
+      if (leg !== game.run.leg) nextStage();
+      if (!left) {
+        const cmd = pilot ? pilot.next().value : { ticks: 20,
+          ...(leg === 'race' ? raceControls(game.activity.save(), 'ivory') : matControls(game.activity.save())) };
+        check(cmd, 'No controls before the end of ' + leg);
+        left = cmd.ticks;
+        if (cmd.choose) {
+          // Some prompts can open and receive a response in one animation frame.
+          game.drawGame();
+          const button = document.querySelector('#dialog:not([hidden]) [data-key="' + cmd.choose + '"]');
+          check(button && !button.disabled && button.offsetHeight, 'Missing choice ' + cmd.choose);
+          button.scrollIntoView({ block: 'nearest' });
+          button.click();
+          selections++;
+        }
+        input = { x: cmd.x ?? 0, y: cmd.y ?? 0, held: new Set(cmd.held), pressed: new Set(cmd.pressed),
+          lookX: cmd.dx ?? 0, lookY: cmd.dy ?? 0 };
+      } else input.pressed.clear();
+      left--;
+      ticks++;
+      if (ticks % 7200 === 0) {
+        const last = summarise(frames.slice(-900));
+        console.log('QA ' + leg + ' ' + (ticks / 120) + ' s · ' + last.fps + ' fps · p95 ' + last.p95 +
+          ' ms · quality ' + game.prefs.quality + ' · ' + size().join('x') + ' · ' +
+          (game.heist?.mission.s.stage ?? game.activity.bout ?? 'flight'));
+      }
+      return input;
+    };
+
+    game.draw = dt => {
+      if (!leg || game.page !== 'active' || game.run.leg !== leg) return draw(dt);
+      const now = game.framesAt;
+      const activity = game.activity;
+      const label = game.heist?.mission.s.stage ?? (leg === 'race' ? 'flight' : 'bout-' + activity.bout);
+      if (!parts.has(label)) parts.set(label, { data: [], quality: game.prefs.quality, resolution: size() });
+      part = parts.get(label);
+      if (previous && now > previous) {
+        frames.push(now - previous);
+        part.data.push(now - previous);
+      }
+      previous = now;
+      part.endQuality = game.prefs.quality;
+      part.endResolution = size();
+      draw(dt);
+      check(activity.camera.matrixWorld.elements.every(Number.isFinite), 'Invalid camera');
+      if (!activity.result) return;
+      const windows = {};
+      for (const [id, { data, ...rest }] of parts) {
+        if (data.length) windows[id] = { ...rest, ...summarise(data) };
+      }
+      const wall = (performance.now() - start) / 1000;
+      const result = { outcome: activity.result, ticks, selections, wall, performance: {
+        gpu, adaptive: game.options.adaptive, ...summarise(frames), windows } };
+      profile[leg] = result;
+      console.log('QA completed ' + leg + ' ' + result.performance.fps + ' fps · ' + wall.toFixed(2) +
+        ' s elapsed · ' + ticks + ' simulation ticks');
+    };
+  }, view);
+  const until = async selector => {
+    const state = await page.waitForSelector(selector + ', #menu.error, #menu.pause', { timeout: 3600000 });
+    assert.ok(await state.evaluate((element, sel) => element.matches(sel), selector), 'Unexpected interruption ' + errors.join(' '));
+  };
+  await click('begin');
+  await until('#menu.result');
+  await click('advance');
+  await until('#menu.departure');
+  await until('#menu.result');
+  await click('board');
+  const report = await page.evaluate(() => window.runProfile);
+  const book = await page.evaluate(() => JSON.parse(localStorage.getItem('squad-battle.v1')));
+  console.log(JSON.stringify({ browser: name, viewport, view, ...report }));
+  for (const leg of ['race', 'mats', 'heist']) {
+    assert.ok(report[leg].outcome.won);
+    assert.ok(report[leg].wall + 0.1 >= report[leg].ticks / 120);
+    assert.ok(report[leg].performance.frames > report[leg].wall * 10);
+  }
+  assert.equal(book.slots.story.standings[0].id, 19);
+  assert.ok(book.slots.story.finished);
+  assert.equal(book.history.length, 3);
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}

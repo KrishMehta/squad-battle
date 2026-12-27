@@ -1,7 +1,7 @@
 // Development-only measurements. The pilot and the game share the same
 // simulation clock, even during a profiled section of a faster run.
 const round = n => Math.round(n * 100) / 100;
-function summarise(times) {
+export function summarise(times) {
   const sorted = [...times].sort((a, b) => a - b);
   const seconds = times.reduce((a, b) => a + b, 0) / 1000;
   const percentile = n => round(sorted[Math.ceil(n * sorted.length) - 1]);
