@@ -70,3 +70,20 @@ test('Restore a full reconnaissance run during planning, research, the map switc
   assert.deepEqual(resumed.s.items, expected.s.items);
   assert.equal(resumed.s.score, expected.s.score);
 });
+
+// Changing reading pace changes where the patrols meet us. Use the private
+// entrance to avoid doubling back across the patrol in the command gallery.
+for (const readingWpm of [150, 165, 180, 195, 210]) {
+  test('Reach the tower through the private entrance while reading at ' + readingWpm + ' wpm', t => {
+    const { s } = journey(story, { recon: 'private', readingWpm });
+    assert.ok(s.won && s.carrying && s.recon.swapped);
+    assert.deepEqual(s.recon.proven, [0, 1, 2]);
+    assert.deepEqual(s.recon.witnesses, [2]);
+    assert.deepEqual(s.recon.taken, ['Dale', 'Venn']);
+    assert.ok(s.opened.includes('lobby') && s.opened.includes('private'));
+    assert.equal(s.wards.private.help, 2);
+    assert.equal(s.wards.cloak, undefined);
+    assert.ok(s.insights.indexOf('office') < s.insights.indexOf('signal'));
+    t.diagnostic('Private entrance · ' + s.elapsed.toFixed(1) + ' s · ' + s.detections + ' detections');
+  });
+}

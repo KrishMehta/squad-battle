@@ -20,13 +20,16 @@ export interface Journey {
   objective?: Submission;
   style?: 'quiet' | 'run' | 'scout';
   read?: boolean;
-  recon?: boolean; // Full reconnaissance preset with an eastern entry and extraction.
+  recon?: boolean | 'private'; // Cross the gallery, or take the private rooms on the top floor.
+  readingWpm?: number;
   diversion?: boolean;
   exit?: 'centre' | 'same' | 'east' | 'west';
 }
 
 export function* heistPlayer(get: () => Operation, options: Journey = {}): Generator<Pilot> {
-  const recon = !!options.recon;
+  const recon = options.recon;
+  const readingWpm = options.readingWpm ?? 180;
+  if (!Number.isFinite(readingWpm) || readingWpm <= 0) throw Error('Invalid reading speed');
   if (recon) options = { route: 'east', style: 'quiet', read: true, exit: 'east' };
   const objective = options.objective ?? (options.route === 'steel' ? 'steel' : 'map');
   const route = options.route ?? (objective === 'steel' || objective === 'convoy' ? 'east' : 'west');
@@ -44,8 +47,8 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     throw Error([issue, 'at', s.player.x.toFixed(1), s.player.z.toFixed(1), 'clock', s.time.toFixed(2),
       'page', s.page, 'target', target(s)?.id, s.line.line, s.tip, s.won === false ? s.end : ''].join(' '));
   };
-  // Read new text at 180 wpm. Consult repeated screens only for changed details.
-  const seconds = (text: string) => text.split(/\s+/).length / 3;
+  // Count the new text. Revisit a screen only to inspect changed information.
+  const seconds = (text: string) => text.split(/\s+/).length * 60 / readingWpm;
   const papers = (id: string) => study ? Math.max(4, seconds(dossier[id].text)) : 1.43;
   function consider(frame: string, controls = false, hint = false) {
     const page = pageFor(get());
@@ -214,12 +217,14 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     yield choose('regroup');
     yield* cool('east');
   }
+  function visible(g: Operation['guards'][number]) {
+    const p = player();
+    return Math.abs(angle(heading(p, g) - p.yaw)) < 0.8 &&
+      visibleToPlayer(p, { x: g.x, z: g.z, y: g.y + 1.35 }, get().leaves, 31);
+  }
   function* scan() {
     // Follow a sentry in sight until we have a sketch or the guard notices us.
     const p = player();
-    const visible = (g: Operation['guards'][number]) =>
-      Math.abs(angle(heading(p, g) - p.yaw)) < 0.8 &&
-      visibleToPlayer(p, { x: g.x, z: g.z, y: g.y + 1.35 }, get().leaves, 31);
     const guard = get().guards.find(g => !get().recon.watched.includes(g.name) && visible(g));
     if (!guard) return;
     for (let i = 0; i < 36 && visible(guard) && !get().recon.watched.includes(guard.name); i++) {
@@ -241,6 +246,24 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     yield choose('delay', 'sealed-relief');
     require(get().recon.relief === 'ready', 'Relief rejected');
   }
+  function* retrieveLedger() {
+    const near = get().guards.find(g => distance(g, player()) < 6 && visible(g));
+    if (near) {
+      yield* look(near.x, near.z);
+      yield* order('Imogen');
+    } else {
+      yield* look(51, -54, -0.08);
+      yield* order('Quinn');
+    }
+    yield* go(36, -48);
+    yield* read('convoy', true);
+    if (near) {
+      // Get behind the desk and send a projection back before the guard recovers.
+      yield* go(29, -56, true);
+      yield* look(45, -51);
+      yield* order('Quinn');
+    }
+  }
   function* crossWings() {
     // Search the other two rooms on this floor before climbing the west spiral.
     yield* go(23, -59);
@@ -261,14 +284,30 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     // Stay at the aisle mouth. Send Imogen into the patrol and retrieve across it.
     yield* go(-40.3, -55.6);
     yield* look(-48, -51);
-    yield* order('Imogen');
+    if (!get().graceUsed) yield* order('Imogen');
     yield* read('knots', true);
     yield* door('spiral');
     yield* go(-47, -84);
+    if (get().graceUsed) {
+      yield* look(-48, -99, 0.18);
+      yield* order('Quinn');
+    }
     yield* go(-38, -96.14);
     yield* scan();
     yield* door('aides');
     yield* read('stamp');
+    if (recon === 'private') {
+      // Bypass the gallery patrol. Cross the office to reach the signal tower.
+      yield* go(-21.46, -116);
+      yield* look(-20, -116);
+      yield* order('Sawyer');
+      for (let i = 0; i < 70 && !get().leaves.lobby.released; i++) yield delay(0.12);
+      yield* door('lobby', -1);
+      yield* door('private', -1);
+      yield* door('cloak', -1);
+      yield* door('passage', -1);
+      return;
+    }
     yield* door('aides', -1);
     yield* look(-4, -100);
     yield* scan();
@@ -448,12 +487,8 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     }
     yield* go(44, -34);
     yield* door('dispatch');
-    if (recon) {
-      yield* look(51, -54, -0.08);
-      yield* order('Quinn');
-      yield* go(36, -48);
-      yield* read('convoy', true);
-    } else yield* read('convoy');
+    if (recon) yield* retrieveLedger();
+    else yield* read('convoy');
     if (objective === 'convoy') {
       yield* door('dispatch', -1, true);
       yield* door('east', -1, true);
@@ -466,9 +501,9 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
       yield* door('servants');
       yield* go(40, -97);
     }
-    yield* door('signal');
+    if (recon !== 'private') yield* door('signal');
     yield* read('chimes');
-    if (recon) yield* cool('passage');
+    if (recon === true) yield* cool('passage');
     yield* door('passage');
     yield* door('cloak');
   } else {
