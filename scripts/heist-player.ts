@@ -78,18 +78,21 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     }
     yield delay(0.22);
   }
-  function* read(id: string) {
+  function* read(id: string, retrieve = false) {
     const file = dossier[id];
-    yield* go(file.x, file.z + 1.29);
+    if (!retrieve) yield* go(file.x, file.z + 1.29);
     if (player().crouching && file.y - player().y > 1.1) {
       yield key('crouch');
       yield delay(0.27);
     }
-    yield* look(file.x, file.z, -0.51);
-    yield key('use');
-    require(get().file === id, 'Could not read ' + id);
+    yield* look(file.x, file.z, retrieve ? -0.06 : -0.51);
+    if (retrieve) {
+      yield* order('Rhiannon');
+      for (let i = 0; i < 60 && !get().page; i++) yield delay(0.12);
+    } else yield key('use');
+    require(get().page === 'inspect' && get().file === id, 'Could not read ' + id);
     yield delay(papers(id), 'file-' + id);
-    yield choose('back');
+    if (get().page === 'inspect') yield choose('back');
   }
   function* members() {
     yield key('signal');
@@ -117,12 +120,11 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
       require(target(get())?.door === id, 'Missed ' + id);
       if (o.lock === 'ward' && !state().released && chamber(player().x, player().z)?.id !== 'office') {
         if (route === 'west' && id === 'private') {
-          yield key('signal');
+          yield* members();
           yield choose('regroup');
-          yield* order('Nadine', true);
-          yield key('signal');
-          yield choose('release');
-          yield delay(3);
+          yield* together('Nadine');
+          for (let i = 0; i < 80 && !get().slack[id]; i++) yield delay(0.12);
+          require(get().slack[id], 'Nadine missed the ' + id + ' ward');
         }
         yield key('use');
         require(get().page === 'ward', 'Expected ward at ' + id);
@@ -194,11 +196,19 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     yield* door('west');
     yield* go(-44, -29.22);
     yield* door('records');
-    yield* read('wax');
-    yield* read('knots');
-    yield* door('spiral');
+    yield* look(-52, -45.6, -0.06);
+    yield* order('Quinn');
+    yield* go(-35.5, -48.7);
+    yield* read('wax', true);
+    yield* go(-42.9, -55.6);
+    yield* look(-47, -51);
+    yield* order('Imogen');
+    yield* read('knots', true);
+    yield* door('spiral', 1, true);
     yield* go(-47, -84);
     yield* go(-38, -96.14);
+    yield* look(-52, -103, -0.045);
+    yield* order('Quinn');
     yield* door('aides');
     yield* read('stamp');
     yield* door('lobby', -1);
@@ -283,6 +293,9 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
   if (options.exit === 'west' || options.exit === 'same' && route === 'west') {
     yield* door('private', 1, true);
     yield* door('lobby', 1, true);
+    yield* look(-38, -106, -0.26);
+    yield* together('Rhiannon', 'Emery');
+    for (let i = 0; i < 32 && !get().assist; i++) yield delay(0.12);
     yield* door('aides', -1, true);
     yield* go(-38, -90, true);
     yield* door('spiral', -1, true);

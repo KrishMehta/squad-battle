@@ -36,6 +36,31 @@ test('Break pursuit with a reserve and still present the evidence', () => {
   assert.equal(s.verdict, 60);
 });
 
+test('Retrieve the warden’s notes and let Nadine unweave two rings at the private entrance', () => {
+  const { s } = journey(story, { route: 'west', exit: 'same', style: 'quiet', read: true });
+  assert.equal(s.won, true);
+  assert.equal(s.verdict, 60);
+  assert.equal(s.crossed, 'West staircase');
+  assert.equal(s.routeBack, s.crossed);
+  assert.ok(s.actions.includes('Nadine') && s.actions.includes('Rhiannon'));
+  assert.ok(s.items.includes('knots') && s.prizes.includes('seal'));
+  assert.equal(s.wards.private.help, 2);
+  assert.equal(s.wards.private.errors, 0);
+  assert.deepEqual(s.wards.private.ticks, s.wards.private.targets);
+  assert.ok(s.opened.includes('spiral') && s.opened.includes('lobby'));
+});
+
+test('Cross the office and bring the chart out through a different wing', () => {
+  const { s } = journey(story, { ...east, exit: 'west' });
+  assert.equal(s.won, true);
+  assert.equal(s.verdict, 60);
+  assert.equal(s.crossed, 'Service stair');
+  assert.equal(s.routeBack, 'West staircase');
+  assert.ok(s.opened.includes('cloak') && s.opened.includes('private'));
+  assert.ok(s.leaves.private.released);
+  assert.equal(s.wards.private, undefined);
+});
+
 test('Save, reload and finish a time trial at the same time with the same evidence and score', () => {
   const trial: Setup = { ...story, mode: 'trial' };
   const route = { ...east, diversion: true };
