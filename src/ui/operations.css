@@ -174,7 +174,6 @@
   background: radial-gradient(ellipse closest-side, #030812bd 49%, transparent);
 }
 #hud.stage-heist.dialogue .foot { left: var(--left); right: calc(var(--ops-panel) + 3vw); }
-#hud.stage-heist ~ #touch button[data-hold] { justify-content: center; align-content: center; }
 @media (orientation: landscape) and (max-height: 620px) {
   #game:has(#dialog:is(.pg-assign, .pg-members, .pg-orders, .pg-plan, .pg-leads, .pg-relief):not([hidden])) {
     --ops-panel: min(53vw, 29em);
@@ -234,15 +233,59 @@
   .decisions .eyebrow { margin-bottom: 0; }
   .decisions p, .pg-inspect .decisions p { margin-bottom: .25em; }
   .decisions footer { margin-top: .28em; }
+  /* Leave the orders on the right when browser tabs take up the top of the screen. */
+  #dialog:not(.with-art, .present, .pg-inspect) {
+    background: linear-gradient(90deg, #030810ad, #02050a75 41%, #040910a8 56%, #03070ef0 96%);
+  }
+  #dialog:not(.with-art, .present, .pg-inspect) header {
+    position: absolute;
+    left: var(--left);
+    right: calc(var(--right-panel) + 3vw);
+    top: max(24%, var(--top) + 3.6em);
+    text-shadow: 0 1px 5px #030408, 0 0 12px #030408cf;
+  }
+  #dialog:not(.with-art, .present, .pg-inspect) header p { margin: .48em 0 0; line-height: 1.2; }
+  #hud:has(~ #dialog:not([hidden], .with-art, .present, .pg-inspect)) :is(.foot, .time) { z-index: 1; }
+  .pg-map .choices button:is(:nth-child(1), :nth-child(2)) {
+    grid-column: auto;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    row-gap: .04em;
+    padding-block: .17em;
+  }
+  .pg-map .choices button:nth-child(-n + 2) small { text-align: left; }
 }
 @media (orientation: landscape) and (max-height: 345px) {
+  :is(.pg-ward, .pg-chart, .pg-mount, .pg-deduce) .decisions { position: relative; }
+  :is(.pg-ward, .pg-chart, .pg-mount, .pg-deduce) header :is(.eyebrow, h2) { padding-right: 75px; }
+  :is(.pg-ward, .pg-chart, .pg-mount, .pg-deduce) .choices button[data-key="back"] {
+    position: absolute;
+    top: 0;
+    right: var(--right);
+    width: auto;
+    min-height: 34px;
+    color: var(--gold);
+  }
   .pg-chart .choices { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: .5em; }
   .pg-chart .choices .outpost { flex-direction: column; justify-content: center; row-gap: 0; }
   .decisions .choices button { min-height: 31px; padding-block: .17em; }
   .pg-members .choices button, .pg-assign .choices button { min-height: 34px; }
   .pg-plan .choices button:has(small) { gap: .13em; }
   .pg-council .decisions p { font-size: 1em; }
+  .pg-ward .choices { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .pg-ward .choices button:nth-child(-n + 2) { grid-column: span 3; }
+  .pg-ward .choices button[data-key^="ring"] {
+    grid-column: span 2;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .12em;
+  }
   .pg-members .choices:has(button:nth-child(13)) button { min-height: 31px; padding-block: 0; row-gap: 0; }
+}
+@media (orientation: landscape) and (max-height: 298px) {
+  .pg-chart .choices { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: .3em; }
+  .pg-chart .choices .outpost { text-align: center; }
 }
 @media (orientation: landscape) and (max-width: 730px) {
   [data-input="touch"] #hud.stage-heist:not(.dialogue) .foot { font-size: .93em; }

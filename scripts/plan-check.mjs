@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { chromium, firefox, webkit } from 'playwright';
 
-import { touchPoint } from './input-devices.mjs';
+import { checkShortScreen, touchPoint } from './input-devices.mjs';
 
 const url = process.argv[2] ?? 'http://127.0.0.1:5173/';
 const out = process.env.CAPTURES;
@@ -67,8 +67,20 @@ try {
     };
     await (touch ? use('use') : page.keyboard.press('e'));
     await wait('#dialog.pg-plan');
+    if (touch) {
+      await checkShortScreen(page, '#dialog.pg-plan');
+      await click('roster');
+      await wait('#dialog.pg-assign');
+      await checkShortScreen(page, '#dialog.pg-assign');
+      await click('back');
+      await click('leads');
+      await wait('#dialog.pg-leads');
+      await checkShortScreen(page, '#dialog.pg-leads');
+      await click('back');
+    }
     await click('map');
     await wait('#dialog.pg-map');
+    if (touch) await checkShortScreen(page, '#dialog.pg-map');
     await page.waitForTimeout(750);
     await snap('plan');
     assert.equal(await page.locator('#dialog.held-map').count(), touch ? 0 : 1);
@@ -112,7 +124,10 @@ try {
       return { room: chamber(x, z)?.id, valid: openFloor(x, z, s.leaves) };
     });
     assert.deepEqual(dest, { room: 'office', valid: true });
+    if (touch) await checkShortScreen(page, '#dialog.pg-members');
     await click('select/Liam');
+    await wait('#dialog.pg-orders');
+    if (touch) await checkShortScreen(page, '#dialog.pg-orders');
     await click('order/watch');
     await page.locator('#dialog').waitFor({ state: 'hidden' });
     assert.deepEqual(errors, []);

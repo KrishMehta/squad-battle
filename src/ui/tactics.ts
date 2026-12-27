@@ -68,8 +68,8 @@ function markup(page: Prompt, prefs: Preferences) {
     (b.featured ? 'lit ' : '') + (b.key === page.initial ? 'default-action ' : '') +
     (b.key.startsWith('post/') ? 'outpost' : ''), b.disabled)).join('');
   const prompt = '<div class="decisions"><header><span class="eyebrow">' + escape(page.tag) +
-    '</span><h2>' + escape(page.heading) + '</h2></header>' +
-    (page.body ? '<p>' + escape(page.body) + '</p>' : '') +
+    '</span><h2>' + escape(page.heading) + '</h2>' +
+    (page.body ? '<p>' + escape(page.body) + '</p>' : '') + '</header>' +
     '<div class="choices scroll">' + choices + '</div>' +
     (page.hint ? '<footer>' + kbd(page.hint, 'heist', prefs.device) + '</footer>' : '') + '</div>';
   if (!page.art) return prompt;
