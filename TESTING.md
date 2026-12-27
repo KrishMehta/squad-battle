@@ -71,6 +71,7 @@ url=http://127.0.0.1:5173/
 node scripts/input-check.mjs "$url"
 node scripts/plan-check.mjs "$url"
 node --import tsx scripts/signal-check.mjs "$url"
+node --import tsx scripts/valve-check.mjs "$url"
 node --import tsx scripts/inspection-check.mjs "$url"
 node --import tsx scripts/brief-check.mjs "$url"
 node --import tsx scripts/results-check.mjs "$url"
@@ -81,7 +82,7 @@ node scripts/cinema-check.mjs "$url"
 node scripts/audio-check.mjs
 ```
 
-The signal check confirms the initially selected plan and contextual order. Inspection checks exercise physical and typeset documents. The hearing check reloads during an objection and tests the witness choice. The hand checks include the limits of the field of view, either shoulder at the hearing, mask visibility, grips, a crouched reach over the desk, paper corners, selecting points on the held plan and leaving a frozen valve behind before returning to it. The cast test samples the chart transfer in both views. For a touch layout use `HAND_BROWSER=webkit HAND_TOUCH=1`, `CAST_BROWSER=webkit CAST_TOUCH=1` or `INTERIOR_BROWSER=webkit INTERIOR_TOUCH=1` with the matching script.
+The signal check confirms the initially selected plan and contextual order. The valve check compares a silent release to a noisy one and checks the guard’s memory and the state after reloading. Inspection checks exercise physical and typeset documents. The hearing check reloads during an objection and tests the witness choice. The hand checks include the limits of the field of view, either shoulder at the hearing, mask visibility, grips, a crouched reach over the desk, paper corners, selecting points on the held plan and leaving a frozen valve behind before returning to it. The cast test samples the chart transfer in both views. For a touch layout use `HAND_BROWSER=webkit HAND_TOUCH=1`, `CAST_BROWSER=webkit CAST_TOUCH=1` or `INTERIOR_BROWSER=webkit INTERIOR_TOUCH=1` with the matching script.
 
 The input check includes a simulated standard Gamepad API device and simultaneous touch contacts. Touch emulation uses the host computer's GPU. WebKit exercises the rendering engine used by Safari. Chrome, Edge, Firefox and Playwright WebKit ran on macOS. Native Safari automation was disabled. No physical phone or gamepad was tested.
 
