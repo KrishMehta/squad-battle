@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+    <meta name="theme-color" content="#080c11">
+    <meta name="robots" content="noindex, nofollow, noarchive">
+    <meta name="googlebot" content="noindex, nofollow, noarchive">
+    <meta name="description" content="Squad Battle. An unofficial fan-made adventure at Basgiath War College.">
+    <title>Squad Battle</title>
+    <link rel="icon" href="/src/mark.svg" type="image/svg+xml">
+  </head>
+  <body>
+    <main id="game" aria-label="Squad Battle">
+      <canvas id="world" tabindex="-1" aria-label="The academy at Basgiath"></canvas>
+      <div id="edge"></div>
+      <section id="hud" hidden></section>
+      <section id="dialog" hidden></section>
+      <section id="touch" hidden></section>
+      <section id="menu" hidden></section>
+      <section id="curtain"><div class="fallback">Squad Battle</div></section>
+      <aside id="notice" role="status"></aside>
+      <aside id="turn">Turn your device sideways to play</aside>
+    </main>
+    <noscript>Squad Battle needs JavaScript and WebGL 2.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

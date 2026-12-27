@@ -186,7 +186,7 @@ export class Mission {
     }
   }
 
-step(raw: number, input: Input, recenter = false) {
+  step(raw: number, input: Input, recenter = false) {
     const { s, field } = this;
     if (s.won != null) return;
     s.elapsed += raw;
