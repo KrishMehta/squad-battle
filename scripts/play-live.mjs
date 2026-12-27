@@ -42,11 +42,13 @@ try {
     const draw = game.draw.bind(game);
     const profile = window.runProfile = {};
     const check = (ok, msg) => { if (!ok) throw Error(msg); };
-    let leg, pilot, input, left, previous, part, parts, ticks, selections, start, frames;
+    let leg, pilot, input, left, previous, part, parts, ticks, selections, start, frames, pageName, cpu;
     const nextStage = () => {
       leg = game.run.leg;
       ticks = left = selections = 0;
       previous = 0;
+      cpu = 0;
+      pageName = '';
       start = performance.now();
       frames = [];
       parts = new Map();
@@ -93,13 +95,21 @@ try {
       if (!parts.has(label)) parts.set(label, { data: [], quality: game.prefs.quality, resolution: size() });
       part = parts.get(label);
       if (previous && now > previous) {
+        if (now - previous > 34) {
+          console.log('QA slow ' + leg + ' ' + (ticks / 120).toFixed(2) + ' s · ' +
+            (now - previous).toFixed(1) + ' ms · last draw ' + cpu.toFixed(1) + ' ms · ' + pageName);
+        }
         frames.push(now - previous);
         part.data.push(now - previous);
       }
       previous = now;
       part.endQuality = game.prefs.quality;
       part.endResolution = size();
+      const s = game.heist?.mission.s;
+      pageName = [label, s?.page, s?.file].filter(Boolean).join(' ');
+      const frameStart = performance.now();
       draw(dt);
+      cpu = performance.now() - frameStart;
       check(activity.camera.matrixWorld.elements.every(Number.isFinite), 'Invalid camera');
       if (!activity.result) return;
       const windows = {};

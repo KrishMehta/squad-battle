@@ -133,6 +133,19 @@ export async function createHeist(engine: Engine, setup: Setup, progress: (p: nu
   const shade = env.art.shadow(hands.root, [0, 0, 0], 1.4, 1.29);
   const atlas = new Atlas(env.art, hands.paper, env.root.getObjectByName('Military map') as T.Mesh);
   const updateOffice = officeProps(env, atlas);
+  try {
+    const ready = engine.grade.prepare(env.scene, camera, prefs.quality);
+    // Ink the two comparison sheets while the GPU prepares the rooms.
+    atlas.classroom();
+    env.art.print('empty', () => vellum(774, 1000, 113));
+    progress(0.96);
+    await ready;
+  } catch (error) {
+    cast.dispose();
+    hands.dispose();
+    env.dispose();
+    throw error;
+  }
   let age = 0;
   return {
     camera, mission, env, atlas,

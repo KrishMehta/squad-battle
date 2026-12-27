@@ -203,6 +203,18 @@ export class Grade {
     this.blur.toneMapped = false;
   }
 
+  prepare(scene: T.Scene, camera: T.PerspectiveCamera, q: number) {
+    // The offscreen pass uses linear output and different shader variants.
+    // Compile for the target the scene will actually draw into.
+    const previous = this.renderer.getRenderTarget();
+    try {
+      if (this.enabled && q >= 2) this.renderer.setRenderTarget(this.hdr);
+      return this.renderer.compileAsync(scene, camera);
+    } finally {
+      this.renderer.setRenderTarget(previous);
+    }
+  }
+
   render(scene: T.Scene, camera: T.PerspectiveCamera, q: number, portrait = 0, night = 0) {
     const renderer = this.renderer;
     if (!this.enabled || q < 2) {
