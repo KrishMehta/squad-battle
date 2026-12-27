@@ -1,16 +1,14 @@
 # Squad Battle
 
-The standalone Node.js 24, Three.js and Vite game lives in its own private repository. See [README.md](README.md) for setup and controls, [TESTING.md](TESTING.md) for playable routes and [DEPLOYMENT.md](DEPLOYMENT.md) for release checks.
+[Play the game](https://krishvmehta.com/squad-battle) or see [setup and controls](README.md), [verification](TESTING.md) and [deployment](DEPLOYMENT.md).
 
 ## Gameplay
 
-- The sky race has nine sectors, two possible lines, human and dragon recovery and an independent 24-squad board. The four mat bouts use anatomical grips, counters, holds and throws. Liam fights the deciding match.
-- Planning, scouting, infiltration, the study, escape and the hearing run as one mission. Nine cadets, 26 spaces, three ascents and returns, changeable patrols, the lamplighter's board, five possible submissions, paired reports and a physical map exchange are playable. Both perspectives use the same simulation.
-- The measured Standard route lasted 46:54.06. Flight occupied 20.06%, the mats 19.95% and the night assignment 59.99%. The heist was the largest area of stage development, including 44 commits touching its systems through `58d63a8`. No separate time sheets were kept. Scripted choices and reading pace affect the duration.
-- Nine controlled campaigns in Chrome, WebKit and Firefox agreed on times and results. The switching runs changed cameras 270 times each. A separate flight-clasp run lost and a practiced map run finished without detection. Full real-time measurements are in progress.
+- The race has nine sectors, two route choices and a midair recovery. Four mat bouts use counters, holds and throws. Liam fights the deciding match. Results carry into the final challenge on a 24-squad board.
+- The night assignment connects planning, scouting, infiltration, investigation, escape and Battle Brief. Nine cadets, 26 spaces, three ascents and returns, variable patrols, five possible submissions, paired reports and a physical map exchange are playable. Both views use the same simulation.
+- The measured Standard route lasted 46:55.26. Flight occupied 20.05%, the mats 19.94% and the night assignment 60.01%. The pilot read at 150 words per minute. The heist received the most stage-specific development. Through `556e459`, 62 commits touched its systems, 13 touched the race and 12 touched the mats. Commits overlap and no separate time sheets were kept.
+- The latest work covers guard voices, the night pass, the steam wheel, Ridoc's ice, route changes after tracing the chart, the captain pushing a door from the opposite side, close guards in sparring and the rider's sightline in a dive.
 
-## Release
+## Verification
 
-The private repository feeds the dedicated Vercel project from `main`. The router baseline covers 48 site checks, two homepage captures with 42 links each and 22 checks of existing games. The narrowly scoped router changes have passed 24 tests locally.
-
-Recheck the assembled build and public game origin. Publish only the three Squad Battle rewrites and their validation changes. Verify both paths, asset hashes, crawler rules, homepage appearance, redirects and the four other games afterwards. Keep the original domain captures and screenshots in the ignored workspace.
+The 192 tests and release build passed. Chrome and touch WebKit passed 174 interaction views each. The 24 routing tests, 48 site checks, desktop and phone homepage comparisons and 22 checks of existing games passed. The independent game project deploys `main` automatically. Recheck the production build, timing and complete campaigns after the last change. Keep the original domain baselines and captures in the ignored workspace.

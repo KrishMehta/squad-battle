@@ -51,6 +51,10 @@ In the heist click the view to capture the mouse. Drag or use the arrow keys whe
 4. Choose what to bring back. The chart requires a route trace, two fastenings and a partner to roll it. Carrying the roll slows you down. Keep a helper close and use what you learned on the way in.
 5. Reach the lectern in Battle Brief before the third bell and defend your choice. The winning submission earns 60 points. Evidence can give a witness grounds to support an answer.
 
+At a guarded door, use `O` to peek and watch the alarm thread. If a sentry pushes from the other side, step back to let the door swing. The night pass buys one challenge. A second sentry can still stop you.
+
+In the watch mess, turning the valve cools both hot latches and whistles at the landing. Signal Ridoc while looking at the wheel to cool the line in silence. He can also cool a single latch. The further he has to walk, the longer the order takes.
+
 The three-hour clock takes 33 minutes at Standard speed, 36 on Guided and 27 on Expert. Squad orders slow the action to 21%. Reading, reconnaissance and planning still cost time. Reporting to the lectern stops the deadline before the hearing.
 
 ## Settings

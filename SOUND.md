@@ -18,11 +18,11 @@ The seven orchestral recordings total 11 min 12 s. [Scene changes](src/audio/sco
 
 ## Listening in the Academy
 
-The [mixer](src/audio/mixer.ts) projects each world sound onto the active camera's axes. A footstep stays where the boot landed as the player turns. Distance delays and softens its attack. A closed door removes high frequencies and lowers the level. The [room response](src/audio/acoustics.ts) crossfades between the open sky, courtyard, hall, corridor, stairs, gym and office. Hearing in the [guard simulation](src/heist/watch.ts) stays independent of the camera and volume settings.
+The [mixer](src/audio/mixer.ts) projects each world sound onto the active camera's axes. A footstep stays where the boot landed as the player turns. Distance delays and softens its attack. A closed door removes high frequencies and lowers the level. The [room response](src/audio/acoustics.ts) crossfades between the open sky, courtyard, hall, corridor, stairs, gym and office. Hearing in the [guard simulation](src/heist/watch.ts) stays independent of the camera and volume settings. The steam wheel combines metal and air recordings. Venting the pipe also makes a sound beyond the closed stair door. The guard can follow that sound to its source.
 
 While the player stands at the desk, passing guards briefly quiet the score, breath, flame and window draft. The left hand carries the flame. Running with the map adds irregular parchment movement and heavier breathing. In the gym, cheers spread from one group of spectators to another. On a dragon, the downstroke drives the wing sound, banking strains the saddle and diving accelerates the wind.
 
-The [105 clips](src/audio/clips.ts) in a mono recording form [62 game cues](src/audio/cues.ts). Footsteps vary with each contact on stone, wood, metal, gravel, grass, carpet and the training mat. Separate stereo tracks supply wind, the night courtyard and the spectators. [The loader](src/audio/library.ts) requests only active tracks, rejects incomplete decodes and corrects the effects recording's encoder delay on WebKit.
+The [105 clips](src/audio/clips.ts) in a mono recording form [63 game cues](src/audio/cues.ts). Footsteps vary with each contact on stone, wood, metal, gravel, grass, carpet and the training mat. Separate stereo tracks supply wind, the night courtyard and the spectators. [The loader](src/audio/library.ts) requests only active tracks, rejects incomplete decodes and corrects the effects recording's encoder delay on WebKit.
 
 ### The Watch
 
