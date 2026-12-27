@@ -96,6 +96,11 @@ export class Mission {
       return ask(s, '');
     }
     const [type, val] = key.split('/');
+    if (type === 'wing' && s.page === 'map' && !s.plan.set) {
+      const wing = routes.find(r => r === val);
+      if (wing) { s.plan.entry = wing; field.cue('paper'); }
+      return;
+    }
     if ((type === 'select' || type === 'role') && team.includes(val as Name)) {
       s.selected = val as Name;
       if (type === 'role') {

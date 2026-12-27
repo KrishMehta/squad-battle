@@ -72,7 +72,8 @@ export function pageFor(s: Operation, first = true, read = false): Prompt | unde
         choices: [action('notes', 'Evidence', String(s.read.length)), action('target', 'Objective', prizes[plan.target].title), action('entry', 'Way in', plan.entry),
           action('exit', 'Way out', plan.exit), plan.set ? action('signal', 'Squad orders') : action('plan', 'Planning'),
           action('back', 'Fold the plan', undefined, true)],
-        hint: 'Blue denotes your position. Gold marks the squad. Red marks a lock or a spotted patrol.'
+        hint: plan.set ? 'Blue marks you, gold the squad and red the watch. Select a place on the plan to give an order.' :
+          'Point to a wing on the plan to choose your way in. Blue marks you, gold the squad and red a lock.'
       };
     case 'notes':
       return { tag: 'Field notes  /  Violet', heading: 'Evidence',

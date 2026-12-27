@@ -43,7 +43,7 @@ export function setContents(node: HTMLElement, html: string) {
 }
 
 export function navigate(node: HTMLElement, dir: string) {
-  const items = Array.from(node.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),a[href]'))
+  const items = Array.from(node.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),a[href],summary'))
     .filter(b => b.offsetWidth && b.offsetHeight && !b.closest('[hidden]'));
   if (!items.length) return;
   const focused = document.activeElement as HTMLElement;

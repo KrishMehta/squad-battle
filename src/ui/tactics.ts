@@ -1,5 +1,4 @@
 import type { Heist } from '../heist';
-import { course } from '../heist/directions';
 import { posts } from '../heist/intelligence';
 import { matched, ward } from '../heist/locks';
 import { pageFor, type Prompt } from '../heist/pages';
@@ -63,74 +62,6 @@ function rings(c: Ink, s: Operation) {
   c.restore();
 }
 
-function map(c: Ink, activity: Heist, floor: boolean) {
-  const s = activity.mission.s;
-  c.drawImage(activity.env.art.sheets.get(floor ? 'campus' : 'war')!.canvas, 0, 0);
-  if (!floor) {
-    let start: number[] | undefined;
-    for (const i of s.trace) {
-      const [, u, v] = posts[i];
-      const x = u * 2048, y = v * 1280;
-      c.strokeStyle = '#3c6874';
-      c.lineWidth = 7;
-      circle(c, x, y, 45);
-      c.stroke();
-      if (start) {
-        c.beginPath();
-        c.moveTo(start[0], start[1]);
-        c.lineTo(x, y);
-        c.stroke();
-      }
-      start = [x, y];
-    }
-    return;
-  }
-  const pin = (p: { x: number; z: number }, colour: string, r: number, yaw?: number) => {
-    c.save();
-    c.translate(700 + p.x * 7, 530 + p.z * 2.86);
-    c.fillStyle = colour; c.strokeStyle = '#fff0c8'; c.lineWidth = 2.5;
-    if (yaw != null) {
-      c.rotate(yaw);
-      c.beginPath();
-      c.moveTo(0, -r * 1.6); c.lineTo(r, r); c.lineTo(0, r * 0.55); c.lineTo(-r, r); c.closePath();
-    } else circle(c, 0, 0, r);
-    c.fill(); c.stroke();
-    c.restore();
-  };
-  const { goal: [, goal], path } = course(s);
-  c.save();
-  if (s.plan.set && s.difficulty !== 'expert') {
-    c.save();
-    c.beginPath();
-    c.strokeStyle = '#184975ad';
-    c.lineWidth = 3.4;
-    c.setLineDash([9, 6]);
-    for (const p of [s.player, ...path.map(link => link.gate), goal]) c.lineTo(700 + p.x * 7, 530 + p.z * 2.86);
-    c.stroke();
-    c.restore();
-  }
-  c.strokeStyle = '#622f25';
-  c.lineWidth = 4;
-  circle(c, 700 + goal.x * 7, 530 + goal.z * 2.86, 20);
-  c.stroke();
-  c.restore();
-  for (const m of s.mates) pin(m, '#ab7928', 6.4);
-  for (const g of s.guards) {
-    const full = s.items.includes('watchlist');
-    if (!full && !(s.markedGuards[g.name] > s.time)) continue;
-    if (full) {
-      c.save();
-      c.beginPath();
-      c.strokeStyle = '#95391f9d';
-      c.lineWidth = 3; c.setLineDash([5, 8]);
-      for (const p of g.patrol) c.lineTo(700 + p.x * 7, 530 + p.z * 2.86);
-      c.closePath(); c.stroke(); c.restore();
-    }
-    pin(g, '#9c2924', 9, g.yaw);
-  }
-  pin(s.player, '#184975', 17, s.player.yaw);
-}
-
 function markup(page: Prompt, prefs: Preferences) {
   const choices = page.choices.map(b => button(b.key, b.label, b.detail,
     (b.featured ? 'lit ' : '') + (b.key.startsWith('post/') ? 'outpost' : ''), b.disabled)).join('');
@@ -159,7 +90,11 @@ export class TacticalUI {
       const canvas = e.target as HTMLElement;
       if (canvas.id !== 'vellum' || !this.game) return;
       const r = canvas.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      const point = this.root.classList.contains('held-map') ?
+        this.game.atlas.project(e.clientX / innerWidth, e.clientY / innerHeight, this.game.camera) :
+        [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
+      if (!point) return;
+      const [x, y] = point;
       const { s } = this.game.mission;
       if (s.page === 'chart') {
         const i = posts.findIndex(([, u, v]) => Math.hypot((u - x) * 1.6, v - y) < 0.079);
@@ -167,10 +102,15 @@ export class TacticalUI {
       } else if (s.page === 'ward') {
         const ring = Math.round((257 - Math.hypot(x - 0.5, y - 0.5) * 720) / 72);
         if (ring >= 0 && ring <= 2) onSelect('ring' + ring);
-      } else if (s.page === 'map' && s.plan.set) {
+      } else if (s.page === 'map') {
         const px = (x * 1400 - 700) / 7, pz = (y * 920 - 530) / 2.86;
         const room = chamber(px, pz);
-        if (!room || !openFloor(px, pz, s.leaves)) return;
+        if (!room) return;
+        if (!s.plan.set) {
+          onSelect('wing/' + (px < -21 ? 'West' : px > 21 ? 'East' : 'Centre'));
+          return;
+        }
+        if (!openFloor(px, pz, s.leaves)) return;
         s.command = { point: spot(px, pz) };
         ask(s, 'members', 'map');
         this.previous = '';
@@ -193,15 +133,26 @@ export class TacticalUI {
       return;
     }
     this.game = activity;
-    const layout = s.page + '/' + (page.art ?? '');
+    const physical = page.art === 'floor' && prefs.first && !readable && innerWidth >= 980 && innerWidth / innerHeight > 1.16;
+    const layout = s.page + '/' + (page.art ?? '') + '/' + physical;
     const stamp = JSON.stringify([page, prefs.device]);
     const changed = layout !== this.key;
     if (changed || stamp !== this.previous) {
       this.root.hidden = false;
       this.root.className = 'paper-view pg-' + s.page + (page.art ? ' with-art ' + page.art : '') +
-        (s.stage === 'present' ? ' present' : '');
+        (s.stage === 'present' ? ' present' : '') + (physical ? ' held-map' : '');
       if (changed) this.root.replaceChildren();
-      setContents(this.root, markup(page, prefs));
+      const buttons = this.root.querySelectorAll<HTMLButtonElement>('.choices button');
+      // A cadet can cross a metre boundary between pointerdown and click.
+      // Keep the live buttons in place when only status text has changed.
+      if (!changed && s.page === 'members' && buttons.length === page.choices.length &&
+        page.choices.every((choice, i) => choice.key === buttons[i].dataset.key)) {
+        page.choices.forEach((choice, i) => {
+          const detail = buttons[i].querySelector('small');
+          if (detail && choice.detail) detail.textContent = choice.detail;
+          buttons[i].classList.toggle('lit', !!choice.featured);
+        });
+      } else setContents(this.root, markup(page, prefs));
       this.previous = stamp;
       this.key = layout;
       this.redraw = -1;
@@ -209,11 +160,14 @@ export class TacticalUI {
         this.root.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true });
       }
     }
-    if (page.art && (this.redraw < 0 || s.elapsed - this.redraw > 0.1)) {
+    if (page.art && !physical && (this.redraw < 0 || s.elapsed - this.redraw > 0.21)) {
       this.redraw = s.elapsed;
       const ctx = el<HTMLCanvasElement>('vellum').getContext('2d')!;
       if (page.art === 'ward') rings(ctx, s);
-      else map(ctx, activity, page.art === 'floor');
+      else {
+        const print = page.art === 'floor' ? activity.atlas.campus(s) : activity.atlas.frontier(s);
+        ctx.drawImage(print.map!.image as HTMLCanvasElement, 0, 0);
+      }
     }
   }
 }
