@@ -21,6 +21,7 @@ export interface Journey {
   style?: 'quiet' | 'run' | 'scout';
   read?: boolean;
   recon?: boolean | 'private'; // Cross the gallery, or take the private rooms on the top floor.
+  lamps?: boolean;
   readingWpm?: number;
   diversion?: boolean;
   exit?: 'centre' | 'same' | 'east' | 'west';
@@ -28,6 +29,7 @@ export interface Journey {
 
 export function* heistPlayer(get: () => Operation, options: Journey = {}): Generator<Pilot> {
   const recon = options.recon;
+  const lamps = options.lamps;
   const readingWpm = options.readingWpm ?? 180;
   if (!Number.isFinite(readingWpm) || readingWpm <= 0) throw Error('Invalid reading speed');
   if (recon) options = { route: 'east', style: 'quiet', read: true, exit: 'east' };
@@ -194,6 +196,34 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     }
     yield choose('back');
     yield choose('lead/all');
+  }
+  function* lampPassage() {
+    yield* door('library');
+    yield* read('register');
+    yield* go(-44, 18.36);
+    yield* read('key');
+    const f = dossier.shutters;
+    yield* go(f.x, f.z + 1.26);
+    yield* look(f.x, f.z, -0.36);
+    yield delay(0.8, 'shutter-box');
+    yield key('use');
+    require(get().page === 'shutters', 'Lamp board not open');
+    yield consider('lamp-board', true, true);
+    // Cover the service stair and Dispatch on the way back. Leave the
+    // command floor lit so the spring holds until the squad is clear.
+    for (const i of [0, 1]) {
+      for (let j = 0; j < 3; j++) yield choose('row/' + i);
+    }
+    yield delay(1.32, 'lamp-route');
+    yield choose('wind');
+    require(get().shutters.phase === 'armed', 'Cannot set the return');
+    yield* go(-26, 4);
+    yield* go(-16, 16);
+    yield* go(-4, 22);
+    yield* look(0, 22, -0.094);
+    yield delay(1.12, 'courtyard');
+    yield* go(0, 49);
+    yield* go(26, 35);
   }
   function* cool(id: 'east' | 'passage') {
     const o = byDoor[id];
@@ -465,8 +495,11 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
       yield* read('teaching');
       yield* go(-36, 62);
     }
-    yield* go(34, 64);
-    yield* door('armoury');
+    if (recon && lamps) yield* lampPassage();
+    else {
+      yield* go(34, 64);
+      yield* door('armoury');
+    }
     yield* read('clasp');
     if (objective === 'steel') {
       yield* door('armoury', -1);

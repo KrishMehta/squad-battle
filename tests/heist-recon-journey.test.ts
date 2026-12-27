@@ -87,3 +87,32 @@ for (const readingWpm of [150, 165, 180, 195, 210]) {
     t.diagnostic('Private entrance · ' + s.elapsed.toFixed(1) + ' s · ' + s.detections + ' detections');
   });
 }
+
+test('Set the keeper’s board and carry the chart home across a restored blackout', t => {
+  const moments = ['lamp-board', 'lamp-route', 'courtyard', 'pair-1', 'roll'];
+  const { s, phaseTicks, ticks, restarts } = journey(story, { recon: true, lamps: true, readingWpm: 150 },
+    moments, (state, command) => {
+      const q = state.shutters;
+      if (command.frame === 'lamp-board') assert.equal(state.page, 'shutters');
+      if (command.frame === 'lamp-route') assert.deepEqual(q.rows, [2, 2, -1]);
+      if (command.frame === 'courtyard') {
+        assert.equal(q.phase, 'armed');
+        assert.ok(state.items.includes('key'));
+        assert.ok(state.items.includes('shutters'));
+      }
+      if (command.frame === 'roll') {
+        assert.equal(q.phase, 'dark');
+        assert.ok(q.shaded.length > 1 && q.shaded.every(i => state.extinguished.includes(i)));
+        assert.ok(state.carrying && state.recon.swapped);
+      }
+    });
+  assert.deepEqual(restarts, moments);
+  assert.ok(s.won && s.carrying && s.support);
+  assert.ok(s.insights.includes('lamps'));
+  assert.equal(s.verdict, 60);
+  assert.deepEqual(s.recon.proven, [0, 1, 2]);
+  assert.deepEqual(new Set(s.actions), new Set(team));
+  assert.ok(s.returned < s.limit);
+  const phases = Object.entries(phaseTicks).map(([name, n]) => name + ' ' + (n / 120).toFixed(1) + ' s');
+  t.diagnostic('Patrol lamps at 150 wpm · ' + phases.join(' · ') + ' · total ' + (ticks / 120).toFixed(1) + ' s');
+});
