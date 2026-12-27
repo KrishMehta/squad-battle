@@ -17,3 +17,6 @@ for (const side of [-1, 1]) {
   }
 }
 
+
+export const edge = 4.35;
+export const matY = 0.048;

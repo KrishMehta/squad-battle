@@ -1,6 +1,7 @@
 import * as T from 'three';
 
 import { blade, wing } from '../emblem';
+import { edge, matY } from './floor';
 import { random, type Kit } from '../scene/kit';
 
 const tau = 2 * Math.PI;
@@ -59,8 +60,6 @@ function ring(c: CanvasRenderingContext2D, x: number, y: number, radius: number,
   c.stroke();
 }
 
-export const edge = 4.35;
-export const matY = 0.048;
 
 function leather(size: number) {
   const c = sheet(size);
@@ -284,4 +283,3 @@ export function halo(night: boolean) {
   return new T.SpriteMaterial({ map: texture(c), transparent: true, depthWrite: false, blending: T.AdditiveBlending,
     opacity: night ? 0.47 : 0.39 });
 }
-
