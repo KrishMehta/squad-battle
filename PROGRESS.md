@@ -1,20 +1,16 @@
 # Squad Battle
 
-The game is a standalone Node 24, Three.js and Vite project. The Gauntlet and War Games remain read-only references. The independent domain router also serves The Parapet and The Challenges. Keep all four games, the portfolio and their redirects intact.
+The standalone Node.js 24, Three.js and Vite game lives in its own private repository. See [README.md](README.md) for setup and controls, [TESTING.md](TESTING.md) for playable routes and [DEPLOYMENT.md](DEPLOYMENT.md) for release checks.
 
-## Build And Play
+## Gameplay
 
-Run `npm ci`, `npm test`, `npm run build` and `npm run dev`. For a full browser campaign run `RECON=1 LINE=ivory WPM=150 LAMPS=1 node scripts/play-campaign.mjs http://127.0.0.1:5173/ first`. Change the port to match Vite. Use `third` or `switch` and `PHONE=1` for other checks. Capture to an ignored `CAPTURES=.work/run-name` or set `PROFILE=sample` for frame timings.
-
-## Gameplay And Checks
-
-- The wide line took 9:24 with takeoff. The shorter line with seven red gates took 8:55 after takeoff. Four mat bouts took 9:21. Fingers, wrists, riding grips, matched grapples, throws and recovery use the full rider rig.
-- The heist accounts for 28:08 of the 46:54 Standard test journey (60%). An automated player examines the evidence at 150 words per minute. Optional investigations, a staged relief, patrol shutters, the chart exchange and a hearing are included. An informed undetected route took 6:37. These are browser measurements. Player reading and travel times vary.
-- Heist work covers 26 spaces, the command table and physical plan, nine companions, surveillance, three ascents and three returns, document handling, five possible submissions, the 24-squad standings and the Montserrat award. Development prioritises it at approximately three fifths of stage work. Hours by stage are not recorded.
-- The controlled campaigns matched in first person, third person and with 270 camera switches. Plan taps and keyboard selection, temporary asset failures, optional fonts, WebGL context loss and checkpoint recovery passed in Chrome, Firefox and WebKit. Full-length real-time runs are underway.
+- The sky race has nine sectors, two possible lines, human and dragon recovery and an independent 24-squad board. The four mat bouts use anatomical grips, counters, holds and throws. Liam fights the deciding match.
+- Planning, scouting, infiltration, the study, escape and the hearing run as one mission. Nine cadets, 26 spaces, three ascents and returns, changeable patrols, the lamplighter's board, five possible submissions, paired reports and a physical map exchange are playable. Both perspectives use the same simulation.
+- The measured Standard route lasted 46:54.06. Flight occupied 20.06%, the mats 19.95% and the night assignment 59.99%. The heist was the largest area of stage development, including 44 commits touching its systems through `58d63a8`. No separate time sheets were kept. Scripted choices and reading pace affect the duration.
+- Nine controlled campaigns in Chrome, WebKit and Firefox agreed on times and results. The switching runs changed cameras 270 times each. A separate flight-clasp run lost and a practiced map run finished without detection. Full real-time measurements are in progress.
 
 ## Release
 
-The private repository feeds the dedicated Vercel project from `main`. A first automatic build at `c54c309` passed anonymous delivery checks on the standalone host. The domain baseline under `.work/router/.work/` includes 48 site checks, two homepage captures with 42 links each and 22 checks of existing game routes. The scoped router changes pass 24 tests and await publication.
+The private repository feeds the dedicated Vercel project from `main`. The router baseline covers 48 site checks, two homepage captures with 42 links each and 22 checks of existing games. The narrowly scoped router changes have passed 24 tests locally.
 
-Complete the final visual pass, all-engine campaigns, performance and clean build checks. Push the finished game and compare its production asset hashes. Publish the three scoped rewrites with their validation tests. Repeat the browser, site, game and homepage comparisons on the public domain. Document setup, play, the production workflow and measured results. Save representative screenshots outside Git.
+Recheck the assembled build and public game origin. Publish only the three Squad Battle rewrites and their validation changes. Verify both paths, asset hashes, crawler rules, homepage appearance, redirects and the four other games afterwards. Keep the original domain captures and screenshots in the ignored workspace.
