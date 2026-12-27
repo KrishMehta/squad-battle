@@ -12,6 +12,7 @@ import type { Interior } from './interior';
 import { eyeHeight, type Player } from './motion';
 import { dispatch, stamp, vellum } from './paper';
 import { chamber, floorY } from './plan';
+import { shutterBox } from './shutter-box';
 import { distance as distanceTo, lerp, limit, relative, trace, type Leaves } from './space';
 
 export interface Hold {
@@ -30,6 +31,7 @@ export interface Hold {
   offering?: boolean;
   drawer?: number;
   collected?: string[];
+  shutters?: { rows: number[]; active: boolean };
 }
 
 function lantern() {
@@ -130,6 +132,7 @@ export class Hands {
   private readonly reverse: T.MeshStandardMaterial;
   readonly things = new Map<string, T.Group>();
   private readonly hardware: Hardware;
+  private readonly shutters?: ReturnType<typeof shutterBox>;
   private glow = 0;
   private tucked = 0;
   private reaching = 0;
@@ -185,6 +188,8 @@ export class Hands {
         art.shadow(g, [0.012, -0.005, 0.014], 0.53, 0.67);
       } else if (file.kind === 'object') {
         this.hardware.mount(file.id, g);
+      } else if (file.id === 'shutters') {
+        this.shutters = shutterBox(g, art, this.hardware);
       } else if (file.id === 'pump' || file.kind === 'decoy') {
         const b = new Batch(), f = new Frame(b, 0, 0, 0);
         if (file.kind === 'decoy') {
@@ -434,6 +439,9 @@ export class Hands {
       env.hand.color.set(0xffdbad);
       env.hand.decay = 1.27;
       env.hand.intensity = 0.134;
+    }
+    if (hold.shutters) {
+      this.shutters?.update(hold.shutters.rows, hold.shutters.active, env.engine.prefs.reduced ? 1 : dt);
     }
     for (const [id, g] of this.things) {
       const item = dossier[id];
