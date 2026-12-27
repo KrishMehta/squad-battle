@@ -5,7 +5,7 @@ import { lamps } from './lights';
 import { avoid, head } from './motion';
 import { coords, face, mobile, stop, travel, type Field, type Mobile } from './movement';
 import { byDoor, chamber, spot } from './plan';
-import { distance, limit, openFloor, relative, trace } from './space';
+import { distance, limit, openFloor, pushSide, relative, trace } from './space';
 import { distract, forget, type Guard, type Patrol } from './watch';
 
 export const team = ['Imogen', 'Liam', 'Rhiannon', 'Nadine', 'Quinn', 'Sawyer', 'Ridoc', 'Emery', 'Heaton'] as const;
@@ -374,7 +374,15 @@ function perform(s: Squad, c: Cadet, field: Field, dt: number) {
     s.insights.includes(chamber(p.x, p.z)!.id) || sight(c, view, s) : sight(c, view, s, c.aim.door);
   if ((!clear || distance(c, p) > reach) && c.name !== 'Liam') {
     c.focus = 0;
-    const stopped = travel(c, p, c.name === 'Imogen' ? 6.57 : 3.33, dt, field, { quiet: true, stopAt: 0.62 });
+    // A latch belongs to two rooms. Approach the side Violet marked,
+    // keeping the actual fitting as the target for reach and line of sight.
+    let approach = p;
+    if (c.aim.door) {
+      const o = byDoor[c.aim.door];
+      const side = pushSide(distance(o, s.player) < 3.2 ? s.player : c, o);
+      approach = spot(o.x + (o.side ? -0.87 * side : 0.23), o.z + (o.side ? 0.23 : 0.87 * side));
+    }
+    const stopped = travel(c, approach, c.name === 'Imogen' ? 6.57 : 3.33, dt, field, { quiet: true, stopAt: 0.52 });
     if (stopped && !clear) c.blocked = true;
     return;
   }

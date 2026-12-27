@@ -130,3 +130,19 @@ test('Rally refreshes nearby allies while close memory manipulation leaves other
   assert.equal(s.guards[6].suspicion, 1);
   assert.ok(mate(s, 'Sawyer').reserve > 0.45);
 });
+
+test('Nadine approaches each closed ward from the side signalled by the player', () => {
+  for (const [id, x, z, cx, cz] of [
+    ['private', -10.7, -118.9, -13.34, -116.54], ['cloak', 10.56, -110, 14.3, -114.17],
+    ['office', 0, -104.57, 2, -98.5]
+  ] as const) {
+    const { s, field, run } = operations();
+    s.player = entrant(x, z);
+    const c = mate(s, 'Nadine');
+    Object.assign(c, mobile(cx, cz));
+    instruct(s, field, c.name, 'cast', { point: latch(byDoor[id], 0), door: id });
+    run(7);
+    assert.equal(s.slack[id], 1, JSON.stringify([id, c.x, c.z, c.blocked]));
+    assert.equal(s.leaves[id].released, false);
+  }
+});
