@@ -4,8 +4,7 @@ import { annotate, mapX, mapY } from './campus';
 import type { Atelier } from './craft';
 import { course } from './directions';
 import type { Hands } from './hands';
-import { posts } from './intelligence';
-import { campaignMap, sheet, type Pen } from './paper';
+import { campaignMap, sheet, traceRoad, type Pen } from './paper';
 import type { Operation } from './state';
 
 function circle(c: Pen, x: number, y: number, r: number) {
@@ -16,22 +15,7 @@ function circle(c: Pen, x: number, y: number, r: number) {
 function mark(c: Pen, art: Atelier, s: Operation, floor: boolean) {
   c.drawImage(art.sheets.get(floor ? 'campus' : 'war')!.canvas, 0, 0);
   if (!floor) {
-    let start: number[] | undefined;
-    for (const i of s.trace) {
-      const [, u, v] = posts[i];
-      const x = u * 2048, y = v * 1280;
-      c.strokeStyle = '#3c6874';
-      c.lineWidth = 7;
-      circle(c, x, y, 45);
-      c.stroke();
-      if (start) {
-        c.beginPath();
-        c.moveTo(start[0], start[1]);
-        c.lineTo(x, y);
-        c.stroke();
-      }
-      start = [x, y];
-    }
+    traceRoad(c, s.trace);
     return;
   }
   annotate(c, s.plan.entry, s.plan.exit, s.leaves);

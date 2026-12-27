@@ -96,6 +96,36 @@ export function rose(c: Pen, x: number, y: number, r: number) {
   c.restore();
 }
 
+const inkRadius = 32;
+
+// End the pencil line at the fort rings so it never crosses a name or count.
+function supplyRoad(c: Pen, end: number) {
+  const [, a, b] = posts[end + 1], [, u, v] = posts[end];
+  const x = a * 2048, y = b * 1280, toX = u * 2048, toY = v * 1280;
+  c.beginPath();
+  c.moveTo(x, y - inkRadius);
+  if (end === 7) c.bezierCurveTo(x - 9, y - 139, toX - 215, toY, toX - inkRadius, toY);
+  else c.bezierCurveTo(x - 9, y - 123, toX - 104, toY + 24, toX - inkRadius, toY + 4);
+}
+
+export function traceRoad(c: Pen, trace: number[]) {
+  c.save();
+  c.strokeStyle = '#336476';
+  c.lineWidth = 6;
+  c.lineCap = 'round';
+  for (const [step, end] of trace.entries()) {
+    const [, x, y] = posts[end];
+    if (step && (end === 7 || end === 6)) {
+      supplyRoad(c, end);
+      c.stroke();
+    }
+    c.beginPath();
+    c.arc(x * 2048, y * 1280, inkRadius, 0, 2 * Math.PI);
+    c.stroke();
+  }
+  c.restore();
+}
+
 export function campaignMap(classroom = false) {
   const w = 2048, h = 1280;
   const c = vellum(w, h, 883);
@@ -181,8 +211,12 @@ export function campaignMap(classroom = false) {
     [7, 8], [8, 9], [8, 10], [3, 8], [10, 11], [4, 7]]) {
     const [, ax, ay] = posts[a], [, bx, by] = posts[b];
     const x = ax * w, y = ay * h, u = bx * w, v = by * h;
-    c.beginPath(); c.moveTo(x, y);
-    c.bezierCurveTo(x + (u - x) * 0.64, y + 106 * rand(), u - 48, v - 142 * rand(), u, v);
+    const bendA = 106 * rand(), bendB = 142 * rand();
+    if (a === 6 && b === 7 || a === 7 && b === 8) supplyRoad(c, a);
+    else {
+      c.beginPath(); c.moveTo(x, y);
+      c.bezierCurveTo(x + (u - x) * 0.64, y + bendA, u - 48, v - bendB, u, v);
+    }
     c.strokeStyle = !classroom && (b === 7 || a === 7) ? '#972b18' : '#463527';
     c.lineWidth = b === 7 || a === 7 ? 7 : 4;
     c.stroke();
