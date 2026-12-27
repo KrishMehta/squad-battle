@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import { Box3, MeshBasicMaterial, SkinnedMesh, Vector3, type Bone } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -9,6 +10,7 @@ import { animate } from '../src/mats/animation';
 import { fitFists } from '../src/mats/fists';
 import { match } from '../src/mats/match';
 import { Rig } from '../src/mats/rig';
+import { spectatorMesh } from '../src/mats/terraces';
 import { presets } from '../src/rider/pose';
 import { createTailoring } from '../src/rider/proportions';
 
@@ -103,10 +105,11 @@ for (const model of [6, 7, 8, 9, 10]) {
   });
 }
 
-async function guardRig(model: number) {
+async function matRig(model: number, background = false) {
   const { body } = presets[model];
-  const group = await asset('uniform-' + body);
-  const head = await asset('head-' + model);
+  const lod = background ? '-low' : '';
+  const group = await asset('uniform-' + body + lod);
+  const head = await asset('head-' + model + lod);
   const mesh = group.getObjectByName('Uniform') as SkinnedMesh;
   const kit = group.getObjectByName('Kit' + model) as SkinnedMesh;
   const tailoring = createTailoring(model);
@@ -118,9 +121,57 @@ async function guardRig(model: number) {
     face.bind(mesh.skeleton, part.bindMatrix);
     group.add(face);
   });
-  const rig = new Rig({
+  const unused: SkinnedMesh[] = [];
+  group.traverse(part => {
+    if (part instanceof SkinnedMesh && part.name.startsWith('Kit') && part !== kit) unused.push(part);
+  });
+  for (const part of unused) part.removeFromParent();
+  return new Rig({
     group, stridePhase: 0, update() {}, async setLowCostume() {}, setGhost() {}, dispose: tailoring.dispose
   });
+}
+
+test('The back rows and the audience in Battle Brief keep the raised fist silhouettes', async () => {
+  await MeshoptSimplifier.ready;
+  for (const [model, style, sides] of [[7, 1, [-1]], [6, 2, [-1, 1]], [9, 4, [1]]] as const) {
+    const rig = await matRig(model, true);
+    for (const level of [-1, 0, 2]) {
+      const mesh = spectatorMesh(rig, style, level);
+      const { position, swing, curve } = mesh.attributes;
+      const point = new Vector3(), delta = new Vector3();
+      for (const side of sides) {
+        const hand = new Box3();
+        // At full cheer the shader adds both offsets to each rest point.
+        for (let i = 0; i < position.count; i++) {
+          point.fromBufferAttribute(position, i).add(delta.fromBufferAttribute(swing, i)).add(delta.fromBufferAttribute(curve, i));
+          if (side * point.x < 0 || point.y < 1.945) continue;
+          hand.expandByPoint(point);
+        }
+        const original = rig.rider.group.getObjectByName('Uniform') as SkinnedMesh;
+        const full = new Box3();
+        for (let i = 0; i < original.geometry.attributes.position.count; i++) {
+          original.getVertexPosition(i, point);
+          if (side * point.x > 0 && point.y >= 1.945) full.expandByPoint(point);
+        }
+        assert.ok(!full.isEmpty() && !hand.isEmpty());
+        // Keep each outer edge within 12 mm of the skinned source.
+        for (const axis of ['x', 'y', 'z'] as const) {
+          assert.ok(Math.abs(full.min[axis] - hand.min[axis]) < 0.012);
+          assert.ok(Math.abs(full.max[axis] - hand.max[axis]) < 0.012);
+        }
+      }
+      mesh.dispose();
+    }
+    rig.rider.dispose();
+  }
+});
+
+async function guardRig(model: number) {
+  const rig = await matRig(model);
+  const { body } = presets[model];
+  const group = rig.rider.group;
+  const mesh = group.getObjectByName('Uniform') as SkinnedMesh;
+  const kit = group.getObjectByName('Kit' + model) as SkinnedMesh;
   rig.closeFist = fitFists(mesh, model >= 6 ? kit : undefined, body === 'f');
 
   // Measure the surfaces of the posed hands, including the folded fingers.

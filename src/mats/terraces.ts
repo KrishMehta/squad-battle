@@ -35,6 +35,8 @@ export function atlas(rigs: Rig[], quality: number) {
       const image = (mesh.material as T.MeshStandardMaterial).map!.image as HTMLImageElement;
       const [x, y, size] = slot(mesh.name, row);
       if (row && (size === 4 || mesh.name === 'Hair')) continue;
+      if (mesh.name === 'Brow' && row > 1) continue;
+      ctx.globalAlpha = mesh.name === 'Brow' ? 0.83 : 1;
       ctx.drawImage(image, x * unit, y * unit, size * unit, size * unit);
     }
   }
@@ -46,19 +48,34 @@ export function atlas(rigs: Rig[], quality: number) {
 
 function sample(mesh: T.SkinnedMesh, row: number, size: number) {
   const geo = mesh.geometry;
-  const { position: p, uv } = geo.attributes;
+  const { position: p, normal, uv } = geo.attributes;
   const [u, v, scale] = slot(mesh.name, row);
   const name = mesh.name;
-  const limit = Math.floor(size * (name === 'Uniform' ? 1930 : name === 'Face' ? 1090 :
-    name === 'Hair' ? 1140 : name === 'Eyes' ? 154 : name === 'Brow' ? 72 : 603));
+  const suit = name === 'Uniform' || name.startsWith('Kit');
+  const limit = Math.floor(size * (name === 'Uniform' ? 3070 : name === 'Face' ? 1090 :
+    name === 'Hair' ? 1140 : name === 'Eyes' ? 154 : name === 'Brow' ? 72 : 762));
   const vertices = new Float32Array(p.count * 3);
-  const st = new Float32Array(p.count * 2);
+  const weights = suit ? [0.008, 0.008, 0.66, 0.66, 0.66, 0.013, 0.013, 0.013] : [0.008, 0.008];
+  const attributes = new Float32Array(p.count * weights.length);
+  const point = new T.Vector3();
+  const seam = suit ? new Uint8Array(p.count) : null;
   for (let i = 0; i < p.count; i++) {
-    vertices.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3);
-    st.set([uv.getX(i), uv.getY(i)], i * 2);
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const at = i * weights.length;
+    attributes[at] = uv.getX(i);
+    attributes[at + 1] = uv.getY(i);
+    if (suit) {
+      // Evaluate the silhouette with elbows bent and fingers curled.
+      // Retain rest positions and the small knuckle and wrist contours.
+      mesh.getVertexPosition(i, point).toArray(vertices, 3 * i);
+      const wrist = Math.abs(x) > 0.34 && y < 0.968;
+      if (seam && wrist && Math.abs(y - 0.92) < 0.022) seam[i] = 1;
+      const detail = wrist ? 5.3 : 1;
+      attributes.set([x, y, z, detail * normal.getX(i), detail * normal.getY(i), detail * normal.getZ(i)], at + 2);
+    } else vertices.set([x, y, z], i * 3);
   }
   const [indices] = MeshoptSimplifier.simplifyWithAttributes(
-    Uint32Array.from(geo.index!.array), vertices, 3, st, 2, [0.008, 0.008], null,
+    Uint32Array.from(geo.index!.array), vertices, 3, attributes, weights.length, weights, seam,
     limit * 3, 0.12, ['Permissive', 'Prune']
   );
   const [remap, length] = MeshoptSimplifier.compactMesh(indices);
@@ -73,6 +90,8 @@ function sample(mesh: T.SkinnedMesh, row: number, size: number) {
  * the reach of each spectator's arm through a clap or a raised fist while
  * avoiding a separate skeleton, mixer and skin texture per seat. */
 export function spectatorMesh(rig: Rig, row: number, quality: number) {
+  watch(rig, row, 1, 2.73 * row);
+  rig.rider.group.updateMatrixWorld(true);
   const pieces = parts(rig).map(m => sample(m, row, quality < 0 ? 0.382 : quality === 0 ? 0.635 : 1));
   const count = pieces.reduce((sum, p) => sum + p.source.length, 0);
   const indices: number[] = [];
@@ -83,18 +102,25 @@ export function spectatorMesh(rig: Rig, row: number, quality: number) {
   const color = new Float32Array(count * 3);
   const p = v();
   for (const [frame, dst] of [pos, half, full].entries()) {
-    watch(rig, row, frame * 0.5, 2.73 * row);
+    const t = frame * 0.5;
+    watch(rig, row, t, 2.73 * row);
     rig.rider.group.updateMatrixWorld(true);
     let offset = 0;
     for (const part of pieces) {
       const { mesh, source, u, v, scale } = part;
       const a = mesh.geometry.attributes;
+      const morph = mesh.morphTargetDictionary;
+      const weight = mesh.morphTargetInfluences;
+      if (morph && weight) {
+        if (morph.Smile != null) weight[morph.Smile] = t * 0.87;
+        if (morph.Breathe != null) weight[morph.Breathe] = t * (row === 5 ? 1 : 0.65);
+      }
       if (!frame) for (const id of part.indices) indices.push(offset + id);
       for (const i of source) {
         mesh.getVertexPosition(i, p);
         dst.set(p.toArray(), offset * 3);
         if (!frame) {
-          const tint = mesh.name === 'Hair' ? 1.78 : 1.04;
+          const tint = mesh.name === 'Hair' ? 1.78 : mesh.name === 'Brow' ? 2.68 : 1.04;
           color.set([a.color.getX(i) * tint, a.color.getY(i) * tint, a.color.getZ(i) * tint], offset * 3);
           uv.set([(u + a.uv.getX(i) * scale) / 8, (v + a.uv.getY(i) * scale) / 8], offset * 2);
         }
@@ -135,7 +161,8 @@ const uniforms = /* glsl */ `
   float cheer() {
     float rhythm = .5 + .5*sin(seat.x + impulse.x * (5. + 4.*seat.y));
     float excited = smoothstep(.18,.66,impulse.y * (.69+.73*seat.z));
-    float response = mix(.73+.27*rhythm, rhythm, seat.w);
+    float response = mix(.63+.37*rhythm, rhythm, seat.w);
+    response *= .71+.29*smoothstep(.05,.56,seat.z);
     return .021+.054*rhythm + .92*excited*response;
   }
 `;
@@ -150,7 +177,10 @@ const cheering = /* glsl */ `
   transformed.z += cos(1.6*impulse.x + seat.x) * loose * .043;
   transformed.y += (.016*shift + .039*t)*loose;
   float shape = .88 + .23*seat.y;
-  transformed.x *= mix(1.,shape,smoothstep(1.45,1.56,position.y));
+  float head = smoothstep(1.45,1.56,position.y);
+  transformed.x *= mix(1.,shape,head);
+  float glance = .13*sin(1.44*impulse.x + seat.x*1.6)*head;
+  transformed.xz += vec2(transformed.z,-transformed.x)*glance;
 `;
 
 export function materials(map: T.Texture) {

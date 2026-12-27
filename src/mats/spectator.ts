@@ -37,17 +37,27 @@ export function watch(rig: Rig, style: number, t: number, phase: number, glance 
       pressure.set(-side, 0.11, 0);
       curl = 0.093;
     } else if (fist) {
-      const rest = style === 1 ? 1.16 : style === 5 ? 1.28 : 0.918;
-      const raise = style === 5 ? 1.54 : 2.056;
-      const out = style === 5 ? 0.116 : 0.228 + 0.065 * t;
-      palm.set(side * out, mix(rest, raise, t), -0.266 - 0.158 * Math.sin(Math.PI * t) + t * 0.11);
-      fingers.set(-side * 0.16, -0.633 + 1.44 * t, -0.62);
-      pressure.set(-side * 0.76, 0.118, 0.59);
-      pole.set(side * (0.16 + 0.22 * t), -0.94 + 0.57 * t, 0.24 + 0.36 * t);
-      curl = style === 5 ? 0.21 : 0.908;
+      if (style === 5) {
+        // Cup the hands near the mouth and keep both elbows below them.
+        palm.set(side * (0.177 - 0.076 * t), 1.138 + 0.421 * t, -0.378 + 0.168 * t);
+        fingers.set(-side * 0.21, 0.48, -0.84);
+        pressure.set(-side, -0.046, 0.14);
+        pole.set(side * 0.362, -0.85, -0.301);
+        curl = 0.14;
+      } else {
+        const rest = style === 1 ? 1.163 : 0.94;
+        palm.set(side * (0.21 + 0.046 * t), mix(rest, 2.034, t), -0.266 - 0.133 * Math.sin(Math.PI * t) + t * 0.12);
+        fingers.set(-side * 0.126, -0.44 + 1.4 * t, -0.59 + 0.253 * t);
+        pressure.set(-side * 0.79, 0.108, 0.56);
+        pole.set(side * (0.146 + 0.118 * t), -0.94 + 0.44 * t, 0.185 + 0.165 * t);
+        curl = 0.936;
+      }
     } else {
-      palm.set(0.266 * side, 0.868 + t * 0.235, -0.121);
-      fingers.set(0, -1, -0.12);
+      palm.set(0.288 * side, 0.793 + t * 0.056, -0.133 - t * 0.11);
+      fingers.set(0.021 * side, -1, -0.29 - t * 0.26);
+      pressure.set(-side * 0.81, 0.08, 0.54);
+      pole.set(side * 0.31, -0.7, 0.46);
+      curl = 0.34 + 0.22 * t;
     }
     rig.hand(side, palm, fingers, pressure, curl, pole);
   }
