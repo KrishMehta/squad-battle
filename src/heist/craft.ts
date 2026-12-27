@@ -116,7 +116,7 @@ export class Atelier {
   readonly ink: T.MeshStandardMaterial;
   readonly shine: T.MeshBasicMaterial;
 
-  constructor(readonly kit: Kit) {
+  constructor(readonly kit: Kit, readonly clock: T.IUniform<number>, readonly quality: number) {
     this.scroll = this.print('campus', floorPlan);
     this.globe = this.print('war', campaignMap);
     this.wool = this.print('wool', rug);

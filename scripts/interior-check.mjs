@@ -95,6 +95,7 @@ try {
       }
       for (const id of Object.keys(leaves)) leaves[id].open = s.leaves[id].open;
     }
+    const { target } = await import('/src/heist/focus.ts');
     const { dossier, pins } = await import('/src/heist/intelligence.ts');
     const targets = {
       desk: [dossier.official, dossier.sealed], letters: [dossier.official, dossier.sealed],
@@ -103,6 +104,12 @@ try {
     };
     const positions = {
       table: [0, 101.34, 0, -0.37], gym: [0, 90, 0, 0.12], arcade: [0, 60, -1.53, 0.04],
+      enterA: [0, 54.01, 0, 0.09], enterB: [0, 53.99, 0, 0.09],
+      exitA: [0, -10.01, Math.PI, 0.11], exitB: [0, -9.99, Math.PI, 0.11],
+      gate: [0, 52.6, 0, 0.108], cloister: [-18.6, 35.96, 0.398, 0.13],
+      well: [-1.87, 31.1, 0.157, 0.043], bell: [0.132, 26.32, -0.068, -0.221],
+      basin: [-0.686, 25.928, 0.184, -0.05, true], edge: [7.1, 18.97, -1.943, 0.127],
+      hearth: [-4.61, -5.45, 0.111, 0.14], night: [-2.122, -6.651, Math.PI, 0.144], stairgate: [1.4, 3.474, -0.093, 0.1],
       court: [3, 49, -0.07, 0.04], stairs: [0, -11, 0, 0.3], tower: [-38, -73, -1.46, 0.21],
       stacks: [-43.26, 33.12, 1.02, 0.063], aisle: [-44.08, 42.61, -0.71, 0],
       library: [-44, 47, -0.16, 0], scribe: [-36, -50, 0.04, -0.08], walk: [4, -37, -1.58, 0.03],
@@ -120,6 +127,8 @@ try {
     };
     renderer.info.autoReset = false;
     const frames = {};
+    const thresholds = {};
+    const sample = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     const rAF = () => new Promise(resolve => requestAnimationFrame(resolve));
     const round = n => Math.round(n * 10) / 10;
     const mean = values => values.reduce((a, b) => a + b, 0) / values.length;
@@ -153,6 +162,32 @@ try {
         check(before === JSON.stringify(s), 'Renderer changed the mission in ' + key);
         check(game.camera.matrixWorld.elements.every(Number.isFinite), 'Invalid camera for ' + key);
         check(renderer.getContext().getError() === 0, 'WebGL error in ' + key);
+        // Samples 2 cm apart should retain their lighting on either
+        // side of the full outdoor shadow projection.
+        if (/^(enter|exit)[AB]$/.test(label)) {
+          sample.drawImage(renderer.domElement, 0, 0, 96, 48);
+          const image = sample.getImageData(0, 0, 96, 48).data;
+          const rgb = image.filter((_, i) => i % 4 !== 3);
+          check(mean(rgb) > 3, key + ' is dark');
+          const name = label.slice(0, -1) + first;
+          const previous = thresholds[name];
+          if (previous) {
+            stats.delta = round(mean(rgb.map((c, i) => Math.abs(c - previous[i]))));
+            check(stats.delta < 5, 'Light jumped at ' + key + ' by ' + stats.delta);
+          }
+          thresholds[name] = rgb;
+        }
+        if (label === 'bell') {
+          check(target(s)?.id === 'gong', 'Exercise bell is out of reach in ' + key);
+          const origin = game.camera.position, ray = new Raycaster();
+          const end = new Vector3().copy(dossier.gong).sub(origin);
+          ray.camera = game.camera;
+          ray.far = end.length() - 0.004;
+          ray.set(origin, end.normalize());
+          const block = ray.intersectObject(spaces.get(rooms.court).objects).find(entry => entry.object.isMesh &&
+            entry.object.visible && !entry.object.material.transparent);
+          check(!block, key + ' bell blocked by ' + block?.object.name + ' at ' + block?.point.toArray());
+        }
         if (targets[label]) {
           const objects = spaces.get(rooms.office).objects;
           const origin = game.camera.position, ray = new Raycaster();

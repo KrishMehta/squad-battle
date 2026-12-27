@@ -4,6 +4,7 @@ import type { Engine } from '../contracts';
 import { buildGym } from '../mats/gym';
 import { Batch, random, type XYZ } from '../scene/kit';
 import type { Point } from '../sim/course';
+import { court } from './court';
 import { Atelier, Frame, gold, half } from './craft';
 import { portal } from './doors';
 import { assemblyHall } from './halls';
@@ -14,6 +15,7 @@ import { ceiling, chamber, chambers, doors, openings, props, rooms, rugs, walls,
 import { limit, type Leaves } from './space';
 import { studyWall } from './study-wall';
 
+const smooth = T.MathUtils.smoothstep;
 const distanceTo = (r: Chamber, p: Point) => Math.hypot(
   Math.max(r.x0 - p.x, 0, p.x - r.x1), Math.max(r.z0 - p.z, 0, p.z - r.z1));
 
@@ -86,6 +88,20 @@ class Sightlines {
   }
 }
 
+// Keep a list of only the original shadow casters. Distant rooms can
+// remain visible through arches without putting all of their furniture
+// into the moon and lantern shadow maps.
+function casting(root: T.Group) {
+  const casters: T.Object3D[] = [];
+  root.traverse(o => { if (o.castShadow) casters.push(o); });
+  let enabled = true;
+  return (active: boolean) => {
+    if (active === enabled) return;
+    for (const o of casters) o.castShadow = active;
+    enabled = active;
+  };
+}
+
 function fixture(art: Atelier, parent: T.Group, b: Batch, l: Lamp, r: Chamber) {
   const f = new Frame(b, l.x, l.y, l.z);
   if (l.kind === 'orb') {
@@ -156,13 +172,16 @@ export class Interior {
   readonly pool: T.PointLight[];
   readonly gym: ReturnType<typeof buildGym>;
   private readonly sight = new Sightlines();
-  private readonly lightRank = lamps.map((lamp, index) => ({ lamp, index, rank: 0 }));
+  private readonly shadows = new Map<Chamber, {
+    enclosure: (on: boolean) => void; furniture: (on: boolean) => void;
+  }>();
+  private readonly lightRank = lamps.map((lamp, index) => ({ lamp, index, rank: 0, weight: 0 }));
   private readonly ghostLight = new T.DirectionalLight(0xffdfbd, 0.24);
 
   constructor(readonly engine: Engine) {
     const { stage, prefs } = engine;
     const { scene, root, moon, ghostLight, poolShadow } = this;
-    const art = this.art = new Atelier(stage.kit);
+    const art = this.art = new Atelier(stage.kit, this.motes.material.uniforms.t, prefs.quality);
     scene.background = new T.Color(0x13263f);
     scene.fog = new T.FogExp2(0x14243a, 0.0198);
     scene.environment = stage.scene.environment;
@@ -237,10 +256,7 @@ export class Interior {
         drape(art, objects, b, [x, ceiling(r) - 0.71, r.z0 + 0.71], 0, 3.91, (x + 53) % 4);
       }
     }
-    if (r.id === 'court') {
-      for (const side of [-1, 1]) for (const z of [3, 21, 39]) drape(art, objects, b,
-        [side * 19.79, 7.67, z], -side * half, 4.98, z === 21 ? 3 : 0);
-    }
+    if (r.id === 'court') court(art, objects, b);
     b.bake(art.kit, objects);
     for (const [i, l] of lamps.entries()) {
       if (l.room !== r.id || !['hall', 'orb'].includes(l.kind)) continue;
@@ -250,6 +266,7 @@ export class Interior {
       objects.add(fixtureRoot);
       this.lit.set(i, fixtureRoot);
     }
+    this.shadows.set(r, { enclosure: casting(envelope), furniture: casting(objects) });
   }
 
   async prepare(at: Point, progress?: (ratio: number) => void) {
@@ -269,20 +286,40 @@ export class Interior {
     engine.stage.darken(night);
     const sky = engine.stage.scene.getObjectByName('Sun and upper cloud vault') as T.Mesh<T.BufferGeometry,T.ShaderMaterial>;
     sky.material.uniforms.weatherTime.value = time;
-    const study = 1 - T.MathUtils.smoothstep(distanceTo(rooms.office, p), 0, 5);
+    const study = 1 - smooth(distanceTo(rooms.office, p), 0, 5);
     scene.environmentIntensity = presentation ? 0.42 : planning ? 0.22 : 0.115 + 0.072 * study;
     this.fill.intensity = presentation ? 1.41 : planning ? 1.12 : 0.64 + 0.29 * study;
     this.ghostLight.intensity = presentation ? 0.72 : planning ? 0.51 : 0.24 + 0.13 * study;
+    const adjacent = links.get(r)!;
+    let blend = 0, neighbor = '';
+    for (const { to, opening: o } of adjacent) {
+      if (o.door && !leaves[o.id].open) continue;
+      const dx = Math.abs(p.x - o.x), dz = Math.abs(p.z - o.z);
+      const lateral = Math.max(0, (o.side ? dz : dx) - o.width / 2);
+      const d = Math.hypot(o.side ? dx : dz, lateral);
+      if (d >= 3.2) continue;
+      const amount = 0.5 * (1 - smooth(d, 0, 3.2)) * (o.door ? smooth(leaves[o.id].open, 0, 0.5) : 1);
+      if (amount > blend) {
+        blend = amount;
+        neighbor = to.id;
+      }
+    }
+    // Keep the entire court inside the shadow projection while passing
+    // under a gate. Ease into the smaller interior shadow map in the hall.
+    const nearCourt = r.id === 'court' || neighbor === 'court';
+    const yard = nearCourt ? 1 - smooth(distanceTo(rooms.court, p), 0.56, 3.2) : 0;
     const lecture = r.id === 'brief' || r.id === 'lecture';
-    const radius = lecture ? 26 : 14;
+    const radius = lecture ? 26 : 14 + 20 * yard;
     if (moon.shadow.camera.right !== radius) {
       Object.assign(moon.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius });
       moon.shadow.camera.updateProjectionMatrix();
     }
-    if (lecture) moon.target.position.set((r.x0 + r.x1) / 2, 3, 85);
-    else if (r.id === 'office') moon.target.position.set(0, 14.74, -117);
-    else moon.target.position.set(Math.round(p.x), p.y + 1.2, Math.round(p.z));
-    moon.position.copy(moon.target.position).add(new T.Vector3(6.94, 13.08, -36));
+    const aim = moon.target.position;
+    if (lecture) aim.set((r.x0 + r.x1) / 2, 3, 85);
+    else if (r.id === 'office') aim.set(0, 14.74, -117);
+    else aim.set(Math.round(p.x) * (1 - yard), (p.y + 1.2) * (1 - yard) + 3.77 * yard,
+      Math.round(p.z) * (1 - yard) + 22 * yard);
+    moon.position.set(6.94, 13.08, -36).multiplyScalar(1 + 0.24 * yard).add(aim);
     this.sight.update(r, p, leaves, engine.prefs.first);
     this.gym.root.visible = this.sight.rooms.has(rooms.gym);
     if (this.gym.root.visible) this.gym.update(time);
@@ -291,6 +328,11 @@ export class Interior {
       const d = distanceTo(hall, p);
       g.walls.visible = this.sight.envelopes.has(hall);
       g.objects.visible = this.sight.rooms.has(hall) && d < (engine.prefs.quality > 0 ? 51 : 37);
+      const shadow = this.shadows.get(hall);
+      if (shadow && g.walls.visible) {
+        shadow.enclosure(d < 9 || holders.get(r)!.has(hall) || adjacent.some(link => link.to === hall));
+        shadow.furniture(d < 6);
+      }
     }
     for (const [i, o] of doors.entries()) {
       const node = this.portals[i];
@@ -301,7 +343,8 @@ export class Interior {
       const l = q.lamp;
       const d = (l.x - p.x) ** 2 + (l.z - p.z) ** 2;
       const off = extinguished.includes(q.index);
-      q.rank = off ? Infinity : (d + 6) * (l.room === r.id ? 1 : 3.5) / Math.sqrt(l.power);
+      q.weight = l.room === r.id ? 1 - blend : l.room === neighbor ? blend : 0;
+      q.rank = off ? Infinity : (d + 6) * (3.5 - 2.5 * q.weight) / Math.sqrt(l.power);
       const fixture = this.lit.get(q.index);
       if (fixture && fixture.userData.out !== off) {
         fixture.userData.out = off;
@@ -314,12 +357,12 @@ export class Interior {
     const shadow = this.poolShadow;
     shadow.intensity = 0;
     for (const [i, point] of this.pool.entries()) {
-      const { lamp, rank } = this.lightRank[i];
+      const { lamp, rank, weight } = this.lightRank[i];
       point.position.copy(lamp);
       const blue = lamp.kind === 'orb' || lamp.kind === 'window';
       point.color.setHex(blue ? 0x7ccaff : 0xffad64);
       const strength = blue ? 1 : 0.95 + 0.04 * Math.sin(time * 10.77 + lamp.x) + 0.02 * Math.sin(time * 21.73 + lamp.z);
-      point.intensity = lamp.power * strength * limit(1 - rank / 55) * (lamp.room === r.id ? 1 : 0.23);
+      point.intensity = lamp.power * strength * limit(1 - rank / 55) * (0.23 + 0.77 * weight);
       if (lamp.kind === 'wick' && lamp.room === 'office') {
         point.intensity *= 1.57;
         point.position.y += 0.12;
@@ -327,12 +370,13 @@ export class Interior {
       point.distance = lamp.kind === 'orb' ? 5 : lamp.kind === 'hall' ? 14 : 9;
       if (lamp.kind === 'hall') {
         point.position.y -= 0.21;
-        if (shadow.intensity === 0 && lamp.room === r.id && engine.prefs.quality > 0 && rank < 16) {
+        if (shadow.intensity === 0 && weight > 0 && engine.prefs.quality > 0 && rank < 16) {
           shadow.position.copy(point.position);
           shadow.position.y -= 0.09;
           shadow.target.position.set(lamp.x + 0.01, lamp.y - 3.5, lamp.z + 0.01);
-          shadow.intensity = 0.82 * point.intensity;
-          point.intensity *= 0.27;
+          const fade = weight * (1 - smooth(rank, 12, 16));
+          shadow.intensity = 0.82 * point.intensity * fade;
+          point.intensity *= 1 - 0.73 * fade;
         }
       }
     }

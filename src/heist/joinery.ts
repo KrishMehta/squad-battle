@@ -2,9 +2,11 @@ import * as T from 'three';
 
 import { random, type Batch, type XYZ } from '../scene/kit';
 import { archive } from './bindings';
+import { brazier } from './brazier';
 import { Atelier, Frame, gold, half, oak, pale, smoke, stone, walnut } from './craft';
 import type { Prop } from './plan';
 import { mapCabinet, studyDesk } from './study';
+import { courtyardWell } from './well';
 
 export function candle(art: Atelier, root: T.Group, f: Frame, x: number, y: number, z: number, h: number) {
   f.rod('brass', [x, y, z], [x, y + 0.038, z], 0.107, gold, 10);
@@ -160,34 +162,23 @@ export function placeProp(art: Atelier, root: T.Group, b: Batch, prop: Prop) {
       }
       break;
     case 'brazier':
-      f.rod('iron', [0, 0.03, 0], [0, h * 0.73, 0], 0.28, 0x958470, 9, 0.41);
-      f.rod('brass', [0, h * 0.7, 0], [0, h, 0], 0.14, gold, 12, 2.42);
-      f.ring('iron', 0, h - 0.05, 0, 0.31, 0.051, 0x9a7667, true);
-      for (let i = -3; i <= 3; i++) {
-        f.rod('ember', [i * 0.07, h, 0], [i * 0.062, h + 0.31 + 0.19 * Math.cos(i * 4), 0], 0.093, gold, 7, 0.05);
-      }
-      art.halo(root, f.at(0, h + 0.21, 0), 3);
+      brazier(art, root, f, h);
       break;
-    case 'well':
+    case 'well': courtyardWell(root, art, f); break;
     case 'tree': {
       const r = w * 0.49;
       f.rod('granite', [0, 0, 0], [0, h - 0.1, 0], r, pale, 18);
       f.ring('stone', 0, h, 0, r, 0.16, stone, true);
-      f.rod(kind === 'tree' ? 'grass' : 'iron', [0, h - 0.11, 0], [0, h - 0.067, 0], r - 0.1, 0x697671, 22);
-      if (kind === 'tree') {
-        const rng = random(Math.round(x * z) + 43);
-        f.rod('bark', [0, h, 0], [0.18, 9, 0.1], 0.34, 0x967354, 8, 0.12);
-        for (let i = 0; i < 112; i++) {
-          const theta = rng() * 6.28, y = 2.35 + rng() * 6.92;
-          const size = 0.24 + (9.55 - y) * 0.24;
-          const start: XYZ = [0.08, y, 0], end: XYZ = [size * Math.sin(theta), y - 0.4, size * Math.cos(theta)];
-          f.rod('bark', start, end, 0.049, smoke, 5, 0.09);
-          f.b.put(art.kit.scans.fern, 'fern', f.at(...end), [size, size, size], [0.1, theta, 0.39], 0x71885a);
-        }
-      } else {
-        f.rod('stone', [0, h, 0], [0, 4.25, 0], 0.49, pale, 8, 0.47);
-        f.rod('stone', [0, 3.71, 0], [0, 4.53, 0], 0.36, pale, 12, 3);
-        f.ring('brass', 0, 4.51, 0, 1.07, 0.1, gold, true);
+      f.rod('grass', [0, h - 0.11, 0], [0, h - 0.067, 0], r - 0.1, 0x697671, 22);
+      const rng = random(Math.round(x * z) + 43);
+      f.rod('bark', [0, h, 0], [0.18, 9, 0.1], 0.34, 0x967354, 8, 0.12);
+      const branches = art.quality === 0 ? 52 : 76;
+      for (let i = 0; i < branches; i++) {
+        const theta = i * 2.39996 + rng() * 0.32, y = 2.26 + (i + rng()) * 6.79 / branches;
+        const size = 0.23 + (9.55 - y) * (0.219 + 0.065 * rng());
+        const start: XYZ = [0.08, y, 0], end: XYZ = [size * Math.sin(theta), y - 0.4, size * Math.cos(theta)];
+        f.rod('bark', start, end, 0.049, smoke, 5, 0.09);
+        f.b.put(art.kit.scans.fern, 'fern', f.at(...end), [size, size, size], [0.1, theta, 0.39], i % 3 ? 0xa3af78 : 0x798d64);
       }
       break;
     }
