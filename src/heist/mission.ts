@@ -14,6 +14,7 @@ import { adviser, consult, research, studyWatch } from './recon';
 import { argue, conclude, present, reveal, witness } from './presentation';
 import { restoreLight, setShutters, shutters } from './shutters';
 import { angle, distance, latch, limit, obstruction, openFloor, trace } from './space';
+import { followSheet } from './staves';
 import { burden, contingencies, coordinate, deploy, instruct, join, mate, release, roles, routes, team,
   type Name, type Order } from './squad';
 import { ask, caption, close, record, start, tip, type Operation } from './state';
@@ -256,6 +257,7 @@ export class Mission {
       if (p.speed > 1.4) field.cue('leather', undefined, p.crouching ? 0.19 : 0.57);
       field.noise(p, radius * muffled, 'steps');
     }, hands);
+    if (s.folding > 0) followSheet(s, dt);
     s.pathLength += dt * p.speed;
     if (s.stage === 'planning' && (p.z < 92.4 || Math.abs(p.x) > 14.7)) this.begin();
     if (s.lift > 0) {

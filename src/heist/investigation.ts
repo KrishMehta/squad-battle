@@ -7,6 +7,7 @@ import { dispatchRelief } from './recon';
 import { darken, openBox } from './shutters';
 import { bearer, instruct } from './squad';
 import { distance } from './space';
+import { rollTime } from './staves';
 import { ask, caption, close, record, tip, type Operation } from './state';
 import { distract } from './watch';
 
@@ -97,12 +98,12 @@ export function chart(s: Operation, field: Field) {
     return;
   }
   s.support = helper.name;
-  s.folding = 2.6;
+  s.folding = rollTime;
   s.reach = warMap;
   s.lift = s.folding;
   helper.order = 'brace';
   helper.aim = { point: spot(7.29, p.z > warMap.z ? -117.81 : -115.75) };
-  helper.gesture = 2.6;
+  helper.gesture = rollTime;
   field.cue('map');
   caption(s, helper.name, 'I’ve got this end. Roll it toward you.');
 }

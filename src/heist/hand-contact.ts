@@ -82,10 +82,10 @@ export function reach(pose: RiderPose, p: Player, chest: Point, hold: Hold, leav
     // of the advancing curl. The shoulder follows the crouch height.
     const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
     const seam = target.z;
-    target.z = limit(seam, p.z - 0.176, p.z + 0.208);
+    target.z = limit(seam, p.z - 0.152, p.z + 0.119);
     const coil = limit(1 - Math.abs(target.z - seam) / 0.225);
     target.x -= 0.047 + 0.139 * coil;
-    target.y = chest.y + 0.085 + 0.039 * coil;
+    target.y = chest.y + 0.143 + 0.039 * coil;
     const towards = seam < warMap.z ? 1 : -1;
     grip = { fingers: [towards * s, 0.21, towards * c], palm: [c, 0, -s], curl: 0.14 + 0.21 * coil, weight };
   } else if (door) {
@@ -108,9 +108,9 @@ export function reach(pose: RiderPose, p: Player, chest: Point, hold: Hold, leav
 /** Tuck the roll under the left arm to reach a latch, and turn the long
  * ends clear of jambs while winding through narrow corridors. */
 export function cradle(roll: Group, pose: RiderPose, p: Player, leaves: Leaves,
-  weight: number, tuck: number, sway: number) {
+  weight: number, tuck: number, sway: number, turn = 1) {
   const yaw = -p.yaw + 0.093 * (1 - tuck);
-  const angle = lerp(-0.061 + sway * 0.62, -1.434, tuck);
+  const angle = lerp(-Math.PI / 2, lerp(-0.061 + sway * 0.62, -1.434, tuck), turn);
   let span = Math.cos(angle);
   const end = new Vector3();
   for (const side of [-1, 1]) {
@@ -126,8 +126,8 @@ export function cradle(roll: Group, pose: RiderPose, p: Player, leaves: Leaves,
     fingers: [-0.958 * s, 0.958 * c, -0.246], palm: [0.164 * s, -0.164 * c, -0.977],
     curl: 0.52, weight, thumb: [-0.16, 0.17, -0.374]
   });
-  pose.leftHand = hand(lerp(-0.228, -0.061, tuck));
+  pose.leftHand = hand(lerp(-0.113, lerp(-0.228, -0.061, tuck), turn));
   pose.leftGrip = grip(weight);
-  pose.rightHand = hand(0.255);
+  pose.rightHand = hand(lerp(0.063, 0.255, turn));
   pose.rightGrip = grip(weight * (1 - tuck));
 }

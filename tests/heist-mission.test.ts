@@ -174,6 +174,39 @@ test('An office investigation survives mid-document restore and needs a physical
   assert.ok(s.prizes.includes('map') && s.prizes.includes('garrison'));
 });
 
+test('The chart clears the wall from either side and can be recovered mid-roll', () => {
+  for (const side of [-1, 1]) {
+    const { game, s, tap, tick } = play();
+    s.stage = 'study';
+    s.plan.set = true;
+    s.intro = 30;
+    s.guards = [];
+    s.engaged.push(0, 1);
+    s.trace.push(8, 7, 6);
+    s.player = entrant(side < 0 ? 6.62 : 8.13, warMap.z + side * 0.33);
+    s.player.crouching = side > 0;
+    s.player.yaw = Math.PI / 2;
+    Object.assign(mate(s, 'Rhiannon'), mobile(6.4, warMap.z - side));
+    tap('use');
+    assert.ok(s.folding > 2.5);
+    let restored: Mission | undefined;
+    for (let i = 0; i < 324; i++) {
+      const { x, z } = s.player;
+      tick(1);
+      assert.ok(openFloor(s.player.x, s.player.z, s.leaves));
+      assert.ok(Math.hypot(s.player.x - x, s.player.z - z) <= 2.141 / 120);
+      assert.equal(s.player.yaw, Math.PI / 2);
+      assert.equal(Math.sign(s.player.z - warMap.z), side);
+      if (restored) restored.step(1 / 120, idleInput());
+      if (i === 131) restored = new Mission({ ...setup, restored: JSON.parse(JSON.stringify(game.save())) });
+    }
+    assert.deepEqual(restored!.s.player, s.player);
+    assert.ok(s.carrying && restored!.s.carrying && !s.player.crouching);
+    assert.ok(distance(s.player, warMap) > 1.31 && distance(s.player, warMap) < 1.43);
+    assert.equal(s.prizes.filter(id => id === 'map').length, 1);
+  }
+});
+
 for (const [submission, answers, win] of [
   ['map', [1, 0, 2], true], ['map', [0, 0, 2], false], ['steel', [1], false],
   ['convoy', [2, 1], false], ['garrison', [1, 0], true]

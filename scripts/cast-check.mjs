@@ -91,9 +91,12 @@ try {
       if (s.folding) {
         check(cast(s.support).visible, 'Helper lost during roll');
         stats.support = s.support;
+        const onWall = scene.getObjectByName('Military map').visible;
+        const inHand = scene.getObjectByName('Military chart roll').visible;
+        check(onWall !== inHand, label + ': the chart must pass directly from the wall to the hands');
         if (label === 'grip-1') {
           const chart = scene.getObjectByName('Military map').position;
-          const f = 1 - s.folding / 2.6;
+          const f = (2.6 - s.folding) / 2.06;
           const seam = chart.z + (s.player.z > chart.z ? -1 : 1) * 2.22 * (1 - f * f * (3 - 2 * f));
           for (const side of ['L', 'R']) {
             const hand = at(cast(s.support), 'Fingers' + side);
@@ -136,6 +139,7 @@ try {
     const pilot = heistPlayer(() => s, recon ? { recon, lamps: true, readingWpm: 150 } :
       { route: 'east', style: 'quiet', exit: 'same', diversion: true });
     const select = ['table', 'roster', 'speaker-0', 'speaker-1', 'speaker-2', 'speaker-3', 'reveal', 'decision'];
+    const samples = [1.89, 1.19, 0.78, 0.55, 0.49, 0.21, 0.055];
     let roll = 0;
     for (const cmd of pilot) {
       if (cmd.choose) game.choose(cmd.choose);
@@ -148,13 +152,13 @@ try {
       for (let i = 0; i < cmd.ticks && s.won == null; i++) {
         game.step(1 / 120, keys);
         keys.pressed.clear();
-        if (s.folding && s.folding < [1.89, 1.19, 0.49, 0.21, 0.055][roll]) await inspect('grip-' + roll++);
-        if (s.carrying && roll === 5) { await inspect('rolled'); roll++; }
+        if (s.folding && s.folding < samples[roll]) await inspect('grip-' + roll++);
+        if (s.carrying && roll === samples.length) { await inspect('rolled'); roll++; }
       }
       if (select.includes(cmd.frame)) await inspect(cmd.frame);
       if (s.won != null) break;
     }
-    check(s.won && roll === 6, 'Expected a completed map submission with a helper');
+    check(s.won && roll === samples.length + 1, 'Expected a completed map submission with a helper');
     game.dispose();
     check(!root.parent && !root.children.length && !scene.getObjectByName('Watch and squad'), 'Cast retained');
     return stats;

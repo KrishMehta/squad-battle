@@ -3,6 +3,7 @@ import type { Point } from '../../sim/course';
 import { angle, distance, heading, lerp, limit, openFloor, relative } from '../space';
 import type { Cadet } from '../squad';
 import type { Operation } from '../state';
+import { rolling, rollTime } from '../staves';
 import type { Step } from './track';
 
 function ease(v: number) {
@@ -28,7 +29,7 @@ export class Brace {
 
   approach(p: Step, c: Cadet, s: Operation) {
     const { map, edge } = this;
-    const age = 2.6 - s.folding, t = ease(age / 2.6);
+    const age = rollTime - s.folding, t = rolling(s.folding).curl;
     const side = c.aim.point.z < map.z ? -1 : 1;
     // One turn of the 4.5 m sheet stands about 15 cm proud of the plane.
     // Put the pads of the fingers on the outside of the curl.
@@ -37,7 +38,7 @@ export class Brace {
     edge.z = map.z + side * (1 - t) * 2.22;
     const yaw = Math.PI / 2 - side * (0.31 + t * 0.61);
     const stance = relative(edge, yaw, -0.537);
-    const step = ease(age / 0.89) * ease(s.folding / 0.464) * ease((2.86 - distance(p, stance)) / 1.19);
+    const step = ease(age / 0.89) * ease((s.folding - 0.41) / 0.464) * ease((2.86 - distance(p, stance)) / 1.19);
     const x = lerp(p.x, stance.x, step), z = lerp(p.z, stance.z, step);
     if (openFloor(x, z, s.leaves, 0.3) && Math.hypot(x - s.player.x, z - s.player.z) > 0.587) {
       p.x = x;
@@ -55,12 +56,12 @@ export class Brace {
     this.age = age;
     this.x = p.x;
     this.z = p.z;
-    p.yaw += angle(heading(p, edge) - p.yaw) * ease(age / 0.36) * ease(s.folding / 0.28);
+    p.yaw += angle(heading(p, edge) - p.yaw) * ease(age / 0.36) * ease((s.folding - 0.42) / 0.28);
     p.gait = this.phase;
     p.speed = this.speed;
     this.side = side;
     this.yaw = p.yaw;
-    this.weight = ease((1.15 - distance(p, edge)) / 0.467) * ease(age / 0.56) * ease(s.folding / 0.29);
+    this.weight = ease((1.15 - distance(p, edge)) / 0.467) * ease(age / 0.56) * ease((s.folding - 0.47) / 0.29);
   }
 
   grip(pose: RiderPose) {

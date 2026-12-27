@@ -1,4 +1,4 @@
-import { Raycaster, Vector2, type Mesh, type PerspectiveCamera } from 'three';
+import { FrontSide, Raycaster, Vector2, type Mesh, type PerspectiveCamera } from 'three';
 
 import { annotate, mapX, mapY } from './campus';
 import type { Atelier } from './craft';
@@ -119,6 +119,7 @@ export class Atlas {
       mark(this.art.sheets.get('frontier')!, this.art, s, false);
       page.map!.needsUpdate = true;
       page.emissiveIntensity = this.art.globe.emissiveIntensity;
+      page.side = FrontSide;
       this.previousTrace = id;
     }
     return page;

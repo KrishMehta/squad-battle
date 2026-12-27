@@ -21,6 +21,7 @@ export interface Hold {
   pickupAge?: number;
   door?: string;
   rolling?: boolean;
+  takeRoll?: { centre: Point; turn: number };
   turn?: number;
   incline?: number;
   zoom?: number;
@@ -186,9 +187,10 @@ export class Hands {
     const reading = !!hold.file || !!hold.atlas || !!hold.present;
     const file = hold.file ? dossier[hold.file] : undefined;
     const object = file?.kind === 'object' ? this.things.get(file.id) : undefined;
-    const carrying = !!hold.carry && !reading;
+    const carrying = (!!hold.carry || !!hold.takeRoll) && !reading;
     const signal = p.gesture > 0 && !reading;
-    this.carrying += (Number(carrying) - this.carrying) * weight;
+    if (hold.takeRoll) this.carrying = 1;
+    else this.carrying += (Number(carrying) - this.carrying) * weight;
     this.reading += (Number(reading) - this.reading) * weight;
     this.glow += (Number(p.flame && !reading) - this.glow) * weight;
     const chest = relative(p, p.yaw, 0.09 + low * 0.21, 0.35 * p.lean, height - 0.2);
@@ -226,7 +228,12 @@ export class Hands {
       const depth = lerp(0.458, 0.361, tuck) * ratio ** 0.39;
       roll.position.copy(inView(depth, -0.026 - 0.55 * tuck, -0.681 - 0.052 * tuck, 0.113));
       roll.position.y += breathe * 0.46 + sway * 0.47;
-      cradle(roll, pose, p, leaves, this.carrying, tuck, sway);
+      if (hold.takeRoll) {
+        const { centre, turn } = hold.takeRoll;
+        roll.position.lerp(centre, 1 - turn);
+        roll.position.y += Math.sin(Math.PI * turn) * 0.106;
+      }
+      cradle(roll, pose, p, leaves, this.carrying, tuck, sway, hold.takeRoll?.turn);
     }
     paper.visible = reading && !object;
     const inspecting = !!file && !hold.offering;
@@ -424,8 +431,9 @@ export class Hands {
       this.handBone.getWorldPosition(this.wrist);
       this.tip.getWorldPosition(this.fingers);
       this.flame.position.copy(this.wrist).lerp(this.fingers, carrying ? 0.89 : 0.786);
-      if (carrying) this.flame.position.copy(relative(this.flame.position, p.yaw, -0.019));
-      this.flame.position.y += (carrying ? 0.143 : 0.099) + 0.008 * Math.cos(4.9 * clock);
+      const tip = hold.takeRoll ? 1 - hold.takeRoll.turn : 0;
+      if (carrying) this.flame.position.copy(relative(this.flame.position, p.yaw, -0.019, -0.091 * tip));
+      this.flame.position.y += (carrying ? 0.143 - 0.062 * tip : 0.099) + 0.008 * Math.cos(4.9 * clock);
       this.flame.material.uniforms.time.value = clock;
       this.flame.material.uniforms.power.value = this.glow;
       env.hand.position.copy(this.flame.position);

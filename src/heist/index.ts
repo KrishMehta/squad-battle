@@ -10,9 +10,11 @@ import { heistHud, suspicion } from './hud';
 import { dossier, pins } from './intelligence';
 import { Interior } from './interior';
 import { Mission } from './mission';
+import { vellum } from './paper';
 import { chamber } from './plan';
 import { outcome } from './presentation';
 import { limit } from './space';
+import { rolling } from './staves';
 import type { Operation } from './state';
 
 export interface Heist extends Activity {
@@ -26,10 +28,14 @@ function officeProps(env: Interior, atlas: Atlas) {
   const wall = env.root.getObjectByName('Military map') as T.Mesh<T.PlaneGeometry, T.Material>;
   const drawer = env.root.getObjectByName('Map drawer')!;
   const clamps = ['West pin', 'East pin'].map(name => env.root.getObjectByName(name)!);
-  const paper = new T.PlaneGeometry(1, 1, 76, 1);
+  const paper = new T.PlaneGeometry(1, 1, 96, 24);
   const corners = paper.attributes.position;
   const original = corners.array.slice();
   wall.geometry = paper;
+  const backing = env.art.print('map-lining', () => vellum(512, 320, 106));
+  backing.side = T.BackSide;
+  const reverse = new T.Mesh(paper, backing);
+  wall.add(reverse);
   const at = wall.position.clone();
   const seam = new T.Vector3();
   let replacement: T.Mesh | undefined;
@@ -37,6 +43,7 @@ function officeProps(env: Interior, atlas: Atlas) {
     drawer.position.z = 0.694 * s.drawer;
     for (const [i, pin] of clamps.entries()) pin.position.y = s.engaged.includes(i) ? 0.258 : 0;
     wall.visible = !s.carrying && s.stage !== 'present';
+    reverse.visible = s.folding > 0;
     if (s.recon.fitted && (s.folding > 0 || s.carrying) && !replacement) {
       const copy = atlas.classroom();
       copy.emissiveIntensity = env.art.globe.emissiveIntensity;
@@ -49,24 +56,35 @@ function officeProps(env: Interior, atlas: Atlas) {
       wall.parent!.add(replacement);
     }
     if (!wall.visible || !s.folding) return;
-    const t = 1 - s.folding / 2.6;
-    const ease = t * t * (3 - 2 * t);
+    const { curl: ease, pleat, turn } = rolling(s.folding);
+    wall.position.copy(at);
+    wall.position.x -= 0.71 * ease;
+    wall.position.y -= 0.54 * ease;
+    if (turn > 0) {
+      wall.visible = false;
+      hold.reach = undefined;
+      hold.takeRoll = { centre: { x: at.x - 0.792, y: at.y - 0.54, z: at.z }, turn };
+      return;
+    }
+    // Fold the top and bottom margins along the survey's eight pairs
+    // of horizontal creases. The compact roll fits the brass end caps.
+    const length = Math.cos(1.516 * pleat), depth = Math.sin(1.516 * pleat) * 2.8125 / 24;
     // Roll from both staves toward the middle, leaving the paper width
     // constant along the unrolled portion. Each new layer adds thickness.
     for (let i = 0; i < corners.count; i++) {
-      const u = original[3 * i];
+      const u = original[3 * i], v = original[3 * i + 1];
+      const margin = Math.max(0, Math.abs(v) - 1 / 6);
+      const back = Math.round(margin * 24) % 2;
+      corners.setY(i, v - Math.sign(v) * margin * (1 - length));
       const width = 0.5 * (1 - ease);
       const excess = Math.max(0, Math.abs(u) - width);
       const a = excess * 59;
       const r = 0.019 - 0.008 * excess;
       corners.setX(i, Math.sign(u) * (Math.min(Math.abs(u), width) + Math.sin(a) * r));
-      corners.setZ(i, (1 - Math.cos(a)) * r * 4.5);
+      corners.setZ(i, (1 - Math.cos(a)) * r * 4.5 - back * depth);
     }
     corners.needsUpdate = true;
     paper.computeVertexNormals();
-    wall.position.copy(at);
-    wall.position.x -= 0.71 * ease;
-    wall.position.y -= 0.54 * ease;
     seam.set(wall.position.x, pins[1].y, at.z + (s.player.z > at.z ? 1 : -1) * (1 - ease) * 2.05);
     hold.reach = seam;
     hold.extend = 1;
