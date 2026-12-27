@@ -210,8 +210,9 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
   yield key('use');
   for (let i = 0; i < 5 && get().plan.target !== objective; i++) yield choose('target');
   if (route === 'east' || route === 'steel') { yield choose('entry'); yield choose('entry'); }
-  if (route === 'centre') { yield choose('entry'); yield choose('backup'); }
+  if (route === 'centre') yield choose('entry');
   const escape = options.exit && options.exit !== 'same' ? options.exit : route;
+  if (route === 'centre' || escape === 'centre') yield choose('backup');
   if (escape === 'east') yield choose('exit');
   if (escape === 'west') { yield choose('exit'); yield choose('exit'); }
   yield choose('roster');

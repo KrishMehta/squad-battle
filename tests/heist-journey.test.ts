@@ -13,6 +13,8 @@ test('Retrieve the chart without triggering a single alarm, alert or pursuit', (
   const { s, ticks, checkpoints } = journey(story, { ...east, diversion: true });
   assert.equal(s.won, true);
   assert.equal(s.verdict, 60);
+  assert.equal(s.crossed, 'Service stair');
+  assert.equal(s.routeBack, s.crossed);
   assert.equal(s.alerts, 0);
   assert.equal(s.detections, 0);
   assert.equal(s.knocks, 0);
@@ -82,16 +84,29 @@ test('Break through the extra patrols in Squad Challenge with a rally and a seco
   assert.deepEqual(new Set(s.actions), new Set(team));
 });
 
-test('Cross the office and bring the chart out through a different wing', () => {
-  const { s } = journey(story, { ...east, exit: 'west' });
-  assert.equal(s.won, true);
-  assert.equal(s.verdict, 60);
-  assert.equal(s.crossed, 'Service stair');
-  assert.equal(s.routeBack, 'West staircase');
-  assert.ok(s.opened.includes('cloak') && s.opened.includes('private'));
-  assert.ok(s.leaves.private.released);
-  assert.equal(s.wards.private, undefined);
-});
+const wings = [
+  ['west', 'West staircase', 'private'],
+  ['centre', 'Grand staircase', 'office'],
+  ['east', 'Service stair', 'cloak']
+] as const;
+
+for (const [route, stairs, entrance] of wings) {
+  for (const [exit, escape, door] of wings) {
+    if (route === exit) continue;
+    test('Enter via the ' + route + ' wing and extract the chart via the ' + exit + ' wing', () => {
+      const { s } = journey(story, { route, exit, style: 'quiet' });
+      assert.equal(s.won, true);
+      assert.equal(s.verdict, 60);
+      assert.equal(s.crossed, stairs);
+      assert.equal(s.routeBack, escape);
+      assert.equal(s.plan.entry.toLowerCase(), route);
+      assert.equal(s.plan.exit.toLowerCase(), exit);
+      assert.ok(s.prizes.includes('map') && s.opened.includes(entrance));
+      assert.ok(s.leaves[door].released);
+      assert.equal(s.wards[door], undefined);
+    });
+  }
+}
 
 test('Save, reload and finish a time trial at the same time with the same evidence and score', () => {
   const trial: Setup = { ...story, mode: 'trial' };
