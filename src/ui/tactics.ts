@@ -65,7 +65,8 @@ function rings(c: Ink, s: Operation) {
 
 function markup(page: Prompt, prefs: Preferences) {
   const choices = page.choices.map(b => button(b.key, b.label, b.detail,
-    (b.featured ? 'lit ' : '') + (b.key.startsWith('post/') ? 'outpost' : ''), b.disabled)).join('');
+    (b.featured ? 'lit ' : '') + (b.key === page.initial ? 'default-action ' : '') +
+    (b.key.startsWith('post/') ? 'outpost' : ''), b.disabled)).join('');
   const prompt = '<div class="decisions"><header><span class="eyebrow">' + escape(page.tag) +
     '</span><h2>' + escape(page.heading) + '</h2></header>' +
     (page.body ? '<p>' + escape(page.body) + '</p>' : '') +
@@ -193,7 +194,10 @@ export class TacticalUI {
       this.key = layout;
       this.redraw = -1;
       if (changed && prefs.device === 'pad') {
-        this.root.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true });
+        const first = this.root.querySelector<HTMLElement>('button.default-action:not(:disabled)') ??
+          this.root.querySelector<HTMLElement>('button:not(:disabled)');
+        first?.focus({ preventScroll: true });
+        first?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       }
     }
     if (page.art && !page.sources && !physical && (this.redraw < 0 || page.art === 'floor' && s.elapsed - this.redraw > 0.21)) {

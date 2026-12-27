@@ -35,7 +35,7 @@ export function pageFor(s: Operation, first = true, read = false): Prompt | unde
     case 'shutters': return shutterPrompt(s);
     case 'plan':
       return {
-        tag: 'Flame Section  /  Imogen in command', heading: 'The last challenge',
+        tag: 'Flame Section  /  Imogen in command', heading: 'The last challenge', initial: plan.set ? 'resume' : 'deploy',
         body: 'Bring the most valuable prize for an enemy of Navarre to Battle Brief. We have three hours. The winning squad takes sixty points.',
         choices: [
           action('target', 'Objective', prizes[plan.target].title), search,
@@ -48,7 +48,7 @@ export function pageFor(s: Operation, first = true, read = false): Prompt | unde
     case 'assign': {
       const c = mate(s, s.selected);
       return {
-        tag: 'Second Squad  /  Choose a role', heading: 'At the table',
+        tag: 'Second Squad  /  Choose a role', heading: 'At the table', initial: 'back',
         body: c.name + ' · ' + intel[c.name].line,
         choices: [...s.mates.map(m => action('role/' + m.name, m.name, m.role)), action('back', 'Keep assignments', undefined, true)],
         hint: 'Select a cadet to change roles. Lookouts and the vanguard go ahead. Reserves stay here until called.'
@@ -58,7 +58,7 @@ export function pageFor(s: Operation, first = true, read = false): Prompt | unde
       return {
         tag: 'Basgiath  /  ' + room.name, heading: 'Command levels', art: 'floor',
         body: plan.set ? course(s).goal[0] : nextClue(s)?.title ?? approach[plan.entry],
-        choices: [search, action('notes', 'Evidence', String(s.read.length)), action('target', 'Objective', prizes[plan.target].title), action('entry', 'Way in', plan.entry),
+        initial: 'back', choices: [search, action('notes', 'Evidence', String(s.read.length)), action('target', 'Objective', prizes[plan.target].title), action('entry', 'Way in', plan.entry),
           action('exit', 'Way out', plan.exit), plan.set ? action('signal', 'Squad orders') : action('plan', 'Planning'),
           action('back', 'Fold the plan', undefined, true)],
         hint: plan.set ? 'Blue marks you, gold the squad and red the watch. Select a place on the plan to give an order.' :
@@ -71,7 +71,7 @@ export function pageFor(s: Operation, first = true, read = false): Prompt | unde
     case 'members': {
       const queue = waiting(s);
       return {
-        tag: 'Signal  /  ' + targetName(s.command), heading: 'Second Squad',
+        tag: 'Signal  /  ' + targetName(s.command), heading: 'Second Squad', initial: 'select/' + s.selected,
         body: 'Choose a cadet to send orders. Stage two or more abilities to use them together.',
         choices: [...s.mates.map(m => action('select/' + m.name, m.name,
           info(s, m.name) + ' · ' + Math.round(distance(s.player, m)) + ' m', s.selected === m.name)),
@@ -85,6 +85,7 @@ export function pageFor(s: Operation, first = true, read = false): Prompt | unde
       const readyNow = ready(c);
       const capacity = Math.round(100 * c.reserve) + '%';
       return { tag: 'Orders  /  ' + targetName(s.command), heading: s.selected, body: power.line,
+        initial: readyNow ? 'order/cast' : 'back',
         choices: [
           action('order/cast', power.title, readyNow ? 'Use now' : 'Resting', true, !readyNow),
           action('order/stage', 'On my signal', 'Stage ability', false, !readyNow),

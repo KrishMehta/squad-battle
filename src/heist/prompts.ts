@@ -11,6 +11,7 @@ export interface Prompt {
   tag: string;
   body?: string;
   choices: Choice[];
+  initial?: string;
   sources?: string[];
   hint?: string;
   art?: 'shutters' | 'ward' | 'floor' | 'field' | 'mount' | 'pair';
