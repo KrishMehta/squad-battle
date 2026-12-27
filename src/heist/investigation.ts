@@ -1,4 +1,4 @@
-import { sheetReady } from './brief';
+import { sheetReady, trackChart } from './brief';
 import { regroupHint, rollReach, type Target } from './focus';
 import { dossier, pins, prizes, warMap, type File, type Submission } from './intelligence';
 import { turnDoor } from './locks';
@@ -9,7 +9,7 @@ import { darken, openBox } from './shutters';
 import { bearer, instruct } from './squad';
 import { distance } from './space';
 import { rollTime } from './staves';
-import { afterSpeech, ask, caption, close, record, tip, type Operation } from './state';
+import { afterSpeech, ask, caption, record, tip, type Operation } from './state';
 import { distract, occupied } from './watch';
 
 export const lineOfSupply = [8, 7, 6];
@@ -89,7 +89,7 @@ export function chart(s: Operation, field: Field, leaveBare = false) {
   if (s.engaged.length < 2 || s.trace.length < 3) {
     s.note = '';
     field.cue('map');
-    ask(s, 'chart');
+    ask(s, s.trace.length === 3 ? 'proof' : 'chart');
     return;
   }
   if (distance(p, warMap) > rollReach) return tip(s, 'Move closer to the centre of the chart to roll it up.');
@@ -193,13 +193,18 @@ export function collect(s: Operation, action: Target, field: Field, partial = fa
 export const compared = (s: Operation) => s.items.includes('field') && (s.items.includes('official') || s.items.includes('bulletin'));
 
 export function discuss(s: Operation, choice: number, field: Field) {
-  if (!s.proof.includes(choice)) s.proof.push(choice);
+  trackChart(s, choice);
   field.cue('stamp');
-  close(s);
   ask(s, '');
-  if (choice === 0) {
-    caption(s, 'Violet', compared(s) ? 'Eighty listed. Twelve actually on duty. That changes every order on the frontier.' :
-      'Find the morning return on the desk and the sealed numbers in the west cabinet.');
-  } else caption(s, 'Violet', 'The chart itself will show more than any single report.');
-  tip(s, 'Lift the brass pins at both edges of the map. Ask a squad member to help.', 8);
+  if (choice === 0 && !compared(s)) {
+    const needPublic = !s.items.includes('official') && !s.items.includes('bulletin');
+    caption(s, 'Violet', 'I want something in writing to back up those numbers.');
+    tip(s, needPublic ? 'Check the public return on the desk.' : 'Look for the field return in the west cabinet.', 8);
+    return;
+  }
+  caption(s, 'Violet', choice === 0 ? 'Eighty listed. Twelve actually on duty. That changes every order on the frontier.' :
+    'The chart itself will show more than any single report.');
+  if (s.plan.target === 'garrison') return tip(s, 'Bring the two returns to Battle Brief, or lift the brass pins to take the chart.', 8);
+  tip(s, s.engaged.length ? 'Lift the last pin, then bring a cadet to the chart.' :
+    'Lift the brass pins at both edges of the map. Ask a squad member to help.', 8);
 }

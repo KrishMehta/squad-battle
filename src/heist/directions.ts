@@ -87,10 +87,13 @@ export function objective(s: Operation): Goal {
     case 'convoy': return ['Find the convoy ledger in Dispatch', dossier.convoy];
     case 'seal': return ['Copy the seal in the Registry', dossier.wax];
   }
-  if (!s.items.includes('official') && !s.items.includes('bulletin')) return ['Check the public return on the desk', dossier.official];
-  if (!s.items.includes('sealed') && !s.items.includes('field')) return ['Study the sealed correspondence', dossier.sealed];
-  if (!s.items.includes('field')) return ['Search the low cabinet on the west wall', s.drawerOpen ? dossier.field : dossier.drawer];
-  if (s.trace.length < 3) return ['Trace the supply route on the military map', warMap];
+  const traced = s.trace.length === 3;
+  if (!traced || s.proof.at(-1) === 0) {
+    if (!s.items.includes('official') && !s.items.includes('bulletin')) return ['Check the public return on the desk', dossier.official];
+    if (!traced && !s.items.includes('sealed') && !s.items.includes('field')) return ['Study the sealed correspondence', dossier.sealed];
+    if (!s.items.includes('field')) return ['Search the low cabinet on the west wall', s.drawerOpen ? dossier.field : dossier.drawer];
+  }
+  if (!traced) return ['Trace the supply route on the military map', warMap];
   if (s.engaged.length < 2) return ['Free the two brass fastenings', pins[s.engaged.includes(0) ? 1 : 0]];
   if (distance(s.player, warMap) > rollReach) return ['Move closer to the centre of the chart', warMap];
   return [bearer(s) ? 'Roll the map with a squad member' : 'Regroup at the map to take it down', warMap];

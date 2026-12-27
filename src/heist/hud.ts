@@ -48,7 +48,8 @@ export function heistHud(s: Operation, prefs: Preferences): Hud {
     wavedThrough ? 'Pass accepted · ' + Math.ceil(s.immunity) + ' s' :
       orderCount ? orderCount + ' on signal' : readyCount + '/9 ready' + carrying;
   const checking = s.passAt !== undefined && s.time - s.passAt < 3.12;
-  const showGoal = view && !checking && alert < 0.68 && !s.page && s.difficulty !== 'expert' && s.plan.set && !action &&
+  const review = action?.kind === 'chart' && s.trace.length === 3 && s.engaged.length < 2;
+  const showGoal = view && !checking && alert < 0.68 && !s.page && s.difficulty !== 'expert' && s.plan.set && (!action || review) &&
     (s.difficulty === 'guided' || s.carrying || s.stage === 'scout' || s.stage === 'study' || s.tipTime <= 0);
   return {
     title: room.name, objective: presenting || s.page ? '' : objective,

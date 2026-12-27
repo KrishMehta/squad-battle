@@ -31,7 +31,7 @@ function scene(x: number, z: number, yaw: number) {
     }
   };
   const hud = (first = true) => heistHud(s, { first, tutorials: true } as Preferences);
-  return { s, tick, hud };
+  return { s, m, tick, hud };
 }
 
 test('The last fastening points back to the centre until the chart is in reach', () => {
@@ -121,4 +121,55 @@ test('Using the officers’ gate early after a peek waits for slack, while direc
   direct.tick(1, 'use');
   assert.equal(direct.s.leaves.guard.goal, 1);
   assert.ok(direct.s.leaves.guard.alarmed);
+});
+
+test('Relying on the chart guides both cameras to the pins even without the reports', () => {
+  const { s, m, tick, hud } = scene(5.22, warMap.z, Math.PI / 2);
+  s.stage = 'study';
+  s.recon.lead = 'all';
+  s.insights.push('office');
+  tick(1, 'use');
+  for (const id of [8, 7, 6]) m.choose('post/' + id);
+  assert.equal(s.page, 'proof');
+  m.choose('proof/1');
+  for (const first of [true, false]) {
+    const panel = hud(first);
+    assert.match(panel.objective!, /fastenings/);
+    assert.match(panel.hint!, /pins/);
+    assert.match(panel.prompt!, /Review/);
+    assert.equal(panel.marker?.z, pins[0].z);
+  }
+
+  tick(1, 'use');
+  assert.equal(s.page, 'proof', 'the decision can be revisited');
+  m.choose('proof/0');
+  assert.match(hud().objective!, /public return/);
+  assert.match(hud().hint!, /public return/);
+  s.items.push('bulletin');
+  assert.match(hud().objective!, /cabinet/);
+  s.items.push('field');
+  assert.match(hud().objective!, /fastenings/);
+  s.engaged.push(0);
+  assert.equal(hud().marker?.z, pins[1].z);
+});
+
+test('A teaching copy replaces the reconnaissance route even if the reports are still missing', () => {
+  const { s, m, hud, tick } = scene(5.22, warMap.z, Math.PI / 2);
+  s.stage = 'study';
+  s.recon.lead = 'all';
+  s.items.push('teaching', 'clasp', 'familypost');
+  s.trace.push(8, 7, 6);
+  s.page = 'proof';
+  m.choose('mount');
+  s.recon.rotation = 0;
+  s.recon.offset = [0, 0];
+  m.choose('fit');
+  assert.equal(s.recon.fitted, true);
+  assert.match(hud().objective!, /fastenings/);
+  assert.match(hud().hint!, /two brass pins/);
+  assert.equal(hud().marker?.z, pins[0].z);
+  tick(1, 'use');
+  m.choose('proof/0');
+  assert.match(hud().objective!, /public return/);
+  assert.equal(s.recon.fitted, true, 'looking for evidence leaves the copy in place');
 });

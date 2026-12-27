@@ -114,6 +114,14 @@ const clues: Record<string, string> = {
   field: 'Search the low cabinet on the west wall'
 };
 
+// A decision at the wall overrides the earlier reconnaissance route.
+export function trackChart(s: Operation, choice = 1) {
+  s.proof = [...s.proof.filter(n => n !== choice), choice];
+  if (choice === 1 || s.plan.target !== 'garrison') s.plan.target = 'map';
+  s.recon.lead = 'direct';
+  s.recon.suggested = false;
+}
+
 export function nextFile(s: Operation, lead = s.recon.lead) {
   if (lead === 'direct' || s.carrying) return;
   const list = lead === 'lamps' ? lampFiles : lead === 'relief' ? reliefFiles : lead === 'copy' ? copyFiles : lead === 'reports' ? written : together;

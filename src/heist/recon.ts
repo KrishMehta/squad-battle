@@ -1,4 +1,4 @@
-import { advice, aligned, hasAll, leads, linked, questions, reliefFiles, sheetReady, type Lead } from './brief';
+import { advice, aligned, hasAll, leads, linked, questions, reliefFiles, sheetReady, trackChart, type Lead } from './brief';
 import { dossier } from './intelligence';
 import { head, visibleToPlayer } from './motion';
 import type { Field } from './movement';
@@ -131,6 +131,7 @@ function adjust(s: Operation, key: string, field: Field) {
   else if (key === 'fit') {
     if (!aligned(s)) return;
     q.fitted = true;
+    trackChart(s);
     field.cue('metal');
     ask(s, '');
     caption(s, 'Violet', 'The old sheet will drop into place when we take this one down.');

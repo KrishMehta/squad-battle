@@ -18,7 +18,9 @@ test('Scout all three floors, stage the watch relief, switch the maps and defend
       assert.equal(state.carrying, false);
     }
     if (command.frame?.startsWith('pair-')) reports.push([...state.recon.documents]);
+    if (command.frame === 'fit-chart') assert.equal(state.recon.lead, 'all');
     if (command.frame === 'replacement') {
+      assert.equal(state.recon.lead, 'direct');
       assert.ok(state.recon.fitted && !state.recon.swapped);
       assert.deepEqual(state.engaged, []);
     }
@@ -40,7 +42,7 @@ test('Scout all three floors, stage the watch relief, switch the maps and defend
       assert.equal(state.answers, 1);
     }
   });
-  assert.equal(s.recon.lead, 'all');
+  assert.equal(s.recon.lead, 'direct');
   assert.deepEqual(s.recon.consulted, team);
   for (const id of ['decree', 'watchlist', 'rumour', 'wax', 'teaching', 'clasp', 'familypost']) {
     assert.ok(s.read.includes(id), id);

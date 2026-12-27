@@ -96,7 +96,7 @@ export function target(s: Operation, far = false): Target | undefined {
     const ready = s.engaged.length >= 2 && s.trace.length >= 3;
     const helper = ready && bearer(s);
     check({ kind: 'chart', id: 'chart', point: warMap, map: true,
-      label: ready ? 'Roll the military map' : 'Examine the military map',
+      label: ready ? 'Roll the military map' : s.trace.length === 3 ? 'Review the crossing' : 'Examine the military map',
       hint: !ready ? '' : helper ? helper.name + ' is ready to help' : regroupHint }, ready ? rollReach : 4.86, 0.96, 1.1);
   }
   for (const file of files) {
