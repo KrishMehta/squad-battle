@@ -3,6 +3,7 @@ import * as T from 'three';
 import { random, type Batch, type XYZ } from '../scene/kit';
 import { Atelier, Frame, gold, half, oak, pale, smoke, stone, walnut } from './craft';
 import type { Prop } from './plan';
+import { mapCabinet, studyDesk } from './study';
 
 export function candle(art: Atelier, root: T.Group, f: Frame, x: number, y: number, z: number, h: number) {
   f.rod('brass', [x, y, z], [x, y + 0.038, z], 0.107, gold, 10);
@@ -129,7 +130,9 @@ export function placeProp(art: Atelier, root: T.Group, b: Batch, prop: Prop) {
     case 'lectern':
     case 'desk': {
       furniture(f, w, d, h, kind === 'desk');
-      if (kind === 'plan') {
+      if (hall.id === 'office') {
+        studyDesk(root, art, new Frame(b, ...f.at(0, h, 0)), kind === 'table');
+      } else if (kind === 'plan') {
         art.panel(root, art.scroll, f.at(0, h + 0.012, 0), 3.13, 2.06, 0, -half);
         for (const side of [-1, 1]) {
           f.rod('timber', [side * 1.61, h + 0.064, -1.09], [side * 1.61, h + 0.064, 1.09], 0.061, walnut, 16);
@@ -144,18 +147,16 @@ export function placeProp(art: Atelier, root: T.Group, b: Batch, prop: Prop) {
         if (rich || kind === 'desk') {
           penStand(f, 0.73, h, -d * 0.26);
           candle(art, root, f, w * 0.39, h, -d * 0.32, 0.31);
-          if (rich) {
-            candle(art, root, f, w * 0.32, h, -d * 0.27, 0.49);
-            candle(art, root, f, w * 0.375, h, -d * 0.063, 0.22);
-            for (let i = 0; i < 3; i++) f.rod('paint', [-0.98, h + 0.067 + i * 0.054, -0.5],
-              [-0.88, h + 0.067 + i * 0.054, 0.186], 0.056, 0xffe3ae, 12);
-          }
         }
       }
       break;
     }
     case 'cabinet':
     case 'crate': {
+      if (hall.id === 'office') {
+        mapCabinet(root, art, f);
+        break;
+      }
       f.box('timber', 0, h / 2, 0, w, h, d, walnut, 0.015);
       for (const k of [-1, 1]) {
         f.box('timber', 0, h / 2 + (h / 2 - 0.06) * k, 0, w + 0.083, 0.123, d + 0.112, oak);

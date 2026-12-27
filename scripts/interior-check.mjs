@@ -95,6 +95,12 @@ try {
       }
       for (const id of Object.keys(leaves)) leaves[id].open = s.leaves[id].open;
     }
+    const { dossier, pins } = await import('/src/heist/intelligence.ts');
+    const targets = {
+      desk: [dossier.official, dossier.sealed], letters: [dossier.official, dossier.sealed],
+      closed: [dossier.drawer], drawer: [dossier.field], personal: [dossier.familypost],
+      map: pins, pin: [pins[0]]
+    };
     const positions = {
       table: [0, 101.34, 0, -0.37], gym: [0, 90, 0, 0.12], arcade: [0, 60, -1.53, 0.04],
       court: [3, 49, -0.07, 0.04], stairs: [0, -11, 0, 0.3], tower: [-38, -73, -1.46, 0.21],
@@ -102,7 +108,8 @@ try {
       gallery: [-18, -100, 1.55, 0.03], door: [-0.6, -103.2, 0, 0.02], hall: [0, -108.5, 0, 0.075],
       office: [-5, -115, 0.72, -0.08], return: [0, -123, Math.PI, 0.08],
       desk: [0, -117.82, 0, -0.28], letters: [-0.08, -118.6, 0, -0.53, true],
-      drawer: [-5.72, -111, 0, -0.49, true], cabinet: [-6.36, -123, -1.62, 0.1, true],
+      personal: [4.78, -109.574, 0, -0.417], detail: [1.24, -118.513, -0.123, -0.531],
+      closed: [-5.72, -110.666, 0, -0.53], drawer: [-5.72, -111, 0, -0.49, true], cabinet: [-6.36, -123, -1.62, 0.1, true],
       map: [5, -116.81, Math.PI / 2, 0.1], pin: [7.3, -118.85, 1.55, 0, true],
       brief: [43, 78, -1.5, 0.22], lecture: [-40, 78, 1.5, 0.2], speaker: [34, 75.54, Math.PI, 0.012]
     };
@@ -138,6 +145,23 @@ try {
         check(before === JSON.stringify(s), 'Renderer changed the mission in ' + key);
         check(game.camera.matrixWorld.elements.every(Number.isFinite), 'Invalid camera for ' + key);
         check(renderer.getContext().getError() === 0, 'WebGL error in ' + key);
+        if (targets[label]) {
+          const objects = spaces.get(rooms.office).objects;
+          const origin = game.camera.position, ray = new Raycaster();
+          ray.camera = game.camera;
+          for (const subject of targets[label]) {
+            const v = new Vector3().copy(subject).sub(origin);
+            ray.far = v.length() - (subject.id ? 0.003 : 0.093);
+            ray.set(origin, v.normalize());
+            const block = ray.intersectObject(objects).find(hit => hit.object.isMesh &&
+              hit.object.visible && !hit.object.material.transparent);
+            check(!block, key + ' blocked ' + (subject.id ?? 'map pin') + ' behind ' + block?.object.name + ' at ' + block?.point.toArray());
+          }
+        }
+        if (label === 'closed' || label === 'drawer') {
+          const field = scene.getObjectByName(dossier.field.name);
+          check(field.visible === (label === 'drawer'), 'Report visibility disagrees with drawer position');
+        }
         await window.saveRoom(key);
         if (!bench || !['table', 'court', 'hall', 'desk', 'speaker'].includes(label)) continue;
         const dt = [], cpu = [];

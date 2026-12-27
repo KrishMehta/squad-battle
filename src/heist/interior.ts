@@ -164,16 +164,6 @@ function office(root: T.Group, b: Batch, art: Atelier) {
     drape(art, root, b, [sign * 3, 19.49, -127.36], 0, 4.65, 3);
     drape(art, root, b, [sign * 3.95, 18.37, -106.71], Math.PI, 3.38, 3);
   }
-  const drawer = new T.Group();
-  drawer.name = 'Map drawer';
-  const batch = new Batch(), board = new Frame(batch, -5.72, 12.56, -112.29);
-  board.box('timber', 0, 0, 0, 0.86, 0.24, 0.26, walnut, 0.009);
-  board.box('brass', 0, 0, 0.14, 0.26, 0.074, 0.04, gold);
-  board.ring('brass', 0, -0.037, 0.185, 0.074, 0.011, gold);
-  board.box('timber', 0, -0.116, -0.28, 0.81, 0.028, 0.73, oak);
-  for (const k of [-1, 1]) board.box('timber', k * 0.39, -0.012, -0.28, 0.042, 0.22, 0.73, oak);
-  batch.bake(art.kit, drawer);
-  root.add(drawer);
 }
 
 export class Interior {
@@ -304,9 +294,10 @@ export class Interior {
     engine.stage.darken(night);
     const sky = engine.stage.scene.getObjectByName('Sun and upper cloud vault') as T.Mesh<T.BufferGeometry,T.ShaderMaterial>;
     sky.material.uniforms.weatherTime.value = time;
-    scene.environmentIntensity = presentation ? 0.42 : planning ? 0.22 : 0.115;
-    this.fill.intensity = presentation ? 1.41 : planning ? 1.12 : 0.64;
-    this.ghostLight.intensity = presentation ? 0.72 : planning ? 0.51 : 0.24;
+    const study = 1 - T.MathUtils.smoothstep(distanceTo(rooms.office, p), 0, 5);
+    scene.environmentIntensity = presentation ? 0.42 : planning ? 0.22 : 0.115 + 0.072 * study;
+    this.fill.intensity = presentation ? 1.41 : planning ? 1.12 : 0.64 + 0.29 * study;
+    this.ghostLight.intensity = presentation ? 0.72 : planning ? 0.51 : 0.24 + 0.13 * study;
     const lecture = r.id === 'brief' || r.id === 'lecture';
     const radius = lecture ? 26 : 14;
     if (moon.shadow.camera.right !== radius) {
@@ -353,6 +344,10 @@ export class Interior {
       point.color.setHex(blue ? 0x7ccaff : 0xffad64);
       const strength = blue ? 1 : 0.95 + 0.04 * Math.sin(time * 10.77 + lamp.x) + 0.02 * Math.sin(time * 21.73 + lamp.z);
       point.intensity = lamp.power * strength * limit(1 - rank / 55) * (lamp.room === r.id ? 1 : 0.23);
+      if (lamp.kind === 'wick' && lamp.room === 'office') {
+        point.intensity *= 1.57;
+        point.position.y += 0.12;
+      }
       point.distance = lamp.kind === 'orb' ? 5 : lamp.kind === 'hall' ? 14 : 9;
       if (lamp.kind === 'hall') {
         point.position.y -= 0.21;
