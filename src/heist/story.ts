@@ -132,7 +132,12 @@ export function encounter(s: Operation, field: Field) {
   } else {
     s.won = false;
     s.end = 'Taken by the watch';
-    s.reason = 'The sentry caught you before you could slip away. Break sight behind a screen, post a lookout or keep a reserve close enough to intervene.';
+    const advice = p.flame ? 'Put out the blue flame before you cross a sightline. Even a dark corridor offers little cover while you carry a light.' :
+      s.carrying && s.assist <= 0 ? 'Ask Rhiannon to take some of the weight of the roll. You’ll move faster on the way out.' :
+      s.graceUsed ? 'The squad had already covered one close call. Break sight behind a screen before the watch closes in again.' :
+      !ready(c) ? c.name + ' was still recovering. Keep a signet in reserve for the next crossing.' :
+      'Keep ' + c.name + ' close enough to intervene. Put a lookout at the next turn.';
+    s.reason = (guard.name === 'Captain' ? 'The captain' : guard.name) + ' caught you. ' + advice;
   }
 }
 

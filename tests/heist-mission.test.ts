@@ -494,6 +494,23 @@ test('An exhausted lookout and a single witness cannot silently end the whole mi
   assert.equal(s.guards[0].mode, 'dazed');
 });
 
+test('A capture identifies the sentry and suggests a change that fits the failed approach', () => {
+  for (const [lit, carrying, hint] of [[true, false, /flame/], [false, true, /Rhiannon/], [false, false, /covered/]] as const) {
+    const { game, s, tick } = play();
+    game.begin();
+    s.player = entrant(0, -99.5);
+    s.player.flame = lit;
+    s.carrying = carrying;
+    s.graceUsed = true;
+    s.guards = s.guards.filter(g => g.name === 'Captain');
+    Object.assign(s.guards[0], mobile(0, -98.6), { suspicion: 0.99 });
+    tick(470);
+    assert.equal(s.won, false);
+    assert.match(s.reason, /^The captain caught you\./);
+    assert.match(s.reason, hint);
+  }
+});
+
 test('Showing the night pass preserves the backup and patrol memory, but works just once', () => {
   const { game, s, tick, tap } = play();
   game.begin();
