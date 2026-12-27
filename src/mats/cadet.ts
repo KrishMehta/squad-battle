@@ -34,8 +34,8 @@ function visitor(rider: Rider, bout: number) {
       const length = (y - 1.554) * (d.length - 1) * mask;
       const cheek = Math.exp(-((y - 1.582) ** 2) * 2300) * Math.min(1, Math.abs(x) / 0.026);
       const crop = name === 'Hair' ? smooth((y - 1.644) / 0.107) : 0;
-      p.setXYZ(i, x * breadth + crop * (bout % 2 ? -0.009 : 0.005), y + length - 0.027 * crop,
-        z * (1 + d.arch * mask) - 0.005 * cheek - crop * 0.007);
+      p.setXYZ(i, x * breadth + crop * (bout % 2 ? -0.003 : 0.002), y + length - 0.004 * crop,
+        z * (1 + d.arch * mask) - 0.005 * cheek - crop * 0.001);
     }
     mesh.geometry = geometry;
     resources.push(geometry);
@@ -77,7 +77,7 @@ function unarm(rider: Rider, model: number, guest: boolean) {
 
 function wrap(rider: Rider, model: number, color: number) {
   const arm = rider.group.getObjectByName('UpperL')!, elbow = rider.group.getObjectByName('ForeL')!;
-  const wide = [0.065, 0.071, 0.071, 0.072, 0.082, 0.075, 0.071, 0.075, 0.082, 0.086, 0.079][model];
+  const wide = [0.065, 0.071, 0.071, 0.072, 0.082, 0.075, 0.071, 0.075, 0.082, 0.088, 0.079][model];
   const band = new T.CylinderGeometry(wide - 0.004, wide + 0.002, 0.079, 26, 1, true);
   const silk = new T.MeshStandardMaterial({ color, side: T.DoubleSide, roughness: 0.77 });
   const trim = new T.MeshStandardMaterial({ color: 0xdfbe8a, side: T.DoubleSide, metalness: 0.36, roughness: 0.61 });

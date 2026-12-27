@@ -185,15 +185,16 @@ function hand(rig: Rig, opponent: Rig, m: Motion, side: number) {
     curl = mix(curl, 0.26, seize);
   }
   if (tie) {
-    const grip = side === turn;
-    const upper = attack ? !grip : grip;
-    const goal = upper ? rig.contact(opponent, side > 0 ? 'UpperL' : 'UpperR', v(-side * 0.04, -0.036, -0.068)) :
+    // Both fighters face inward. Each shoulder grip passes over the
+    // other fighter's waist grip, keeping the gauntlets clear of the bands.
+    const upper = side !== turn;
+    const goal = upper ? rig.contact(opponent, side > 0 ? 'UpperL' : 'UpperR', v(-side * 0.03, 0.035, -0.09)) :
       rig.contact(opponent, 'Spine', v(-side * 0.16, 0.071, -0.095));
     palm.lerp(goal, tie);
-    fingers.lerp(v(0, upper ? 0.35 : -0.15, -1), tie);
-    pressure.lerp(v(-side, -0.18, 0.075), tie);
-    pole.lerp(v(side * 0.823, -0.61, 0.118), tie);
-    curl = mix(curl, 0.49, tie);
+    fingers.lerp(upper ? v(-side * 0.3, 0.04, -1) : v(0, -0.15, -1), tie);
+    pressure.lerp(v(-side, upper ? -1.25 : -0.18, 0.075), tie);
+    pole.lerp(upper ? v(side * 0.95, -0.38, 0.118) : v(side * 0.38, -0.9, 0.118), tie);
+    curl = mix(curl, upper ? 0.26 : 0.49, tie);
   }
   if (knee) {
     palm.lerp(v(side * 0.29, side < 0 ? 0.191 : 0.77, -0.423), knee);
