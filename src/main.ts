@@ -107,6 +107,7 @@ class Competition {
       Object.assign(this.options, { [key]: Number(target.value) });
       target.nextElementSibling!.textContent = ui.valueText(key, Number(target.value));
       this.configure();
+      if (key === 'nightLift') this.resizePaused();
     });
     window.addEventListener('resize', () => { this.resolution?.resize(); this.resizePaused(); });
     window.addEventListener('blur', () => { if (this.page === 'active') this.pause(); });
@@ -132,7 +133,7 @@ class Competition {
   configure(persist = true, changeResolution = false) {
     const o = this.options, prefs = this.prefs;
     for (const key of ['bob', 'fov', 'shake', 'blur', 'reduced', 'horizon', 'distance', 'shoulder', 'recenter',
-      'invert', 'immersive', 'tutorials'] as const) Object.assign(prefs, { [key]: o[key] });
+      'invert', 'immersive', 'tutorials', 'nightLift'] as const) Object.assign(prefs, { [key]: o[key] });
     if (this.run) prefs.first = o.views[this.run.leg];
     document.body.classList.toggle('reduced', prefs.reduced);
     if (!this.engine) prefs.quality = o.quality;

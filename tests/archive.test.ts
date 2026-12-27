@@ -24,7 +24,7 @@ function read(raw: unknown) {
 
 test('Ignore invalid preferences without resetting other controls or camera views', () => {
   const options = {
-    difficulty: 'constructor', quality: 1.5, adaptive: 'true', fov: 180, shoulder: 0, distance: 0,
+    difficulty: 'constructor', quality: 1.5, adaptive: 'true', nightLift: -1, fov: 180, shoulder: 0, distance: 0,
     sensitivity: -4, padSpeed: 3, touchSpeed: 0, master: 8, effects: -1, music: 0, bob: 0.6, reduced: true,
     views: { race: true, mats: 'false', heist: false }
   };
@@ -32,7 +32,7 @@ test('Ignore invalid preferences without resetting other controls or camera view
   assert.deepEqual(saved, { ...defaults(prefs), reduced: true, music: 0, bob: 0.6,
     views: { race: true, mats: false, heist: false } });
   const limits = { ...saved, quality: 3, fov: 52, distance: 1.5, shoulder: -1, sensitivity: 2.6,
-    padSpeed: 0.25, touchSpeed: 2.5, master: 1, difficulty: 'expert' };
+    padSpeed: 0.25, touchSpeed: 2.5, nightLift: 0.75, master: 1, difficulty: 'expert' };
   assert.deepEqual(read({ options: limits }).book.options, limits);
 });
 

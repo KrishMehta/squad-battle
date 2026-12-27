@@ -17,7 +17,7 @@ export function preferences(): Preferences {
     first: false, fov: 69, reduced: matchMedia('(prefers-reduced-motion)').matches,
     bob: 0.45, shake: 0.35, blur: 0, horizon: 0.84, distance: 1, shoulder: 1,
     recenter: true, invert: false, quality: touch ? 0 : 2, immersive: false,
-    tutorials: true, device: touch ? 'touch' : 'keys'
+    tutorials: true, nightLift: 0, device: touch ? 'touch' : 'keys'
   };
 }
 

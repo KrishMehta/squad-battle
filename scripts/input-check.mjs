@@ -85,6 +85,17 @@ async function run(touch) {
     await menu('settings');
     await wait(touch ? 'body[data-input="touch"]' : 'body[data-input="pad"]');
     await verify('Sound unlocked', s => s.audio === 'running' && s.level > 0);
+    const light = page.locator('input[data-option="nightLift"]');
+    assert.equal(Number(await light.inputValue()), 0);
+    if (touch) {
+      await light.scrollIntoViewIfNeeded();
+      const r = await light.boundingBox();
+      await page.touchscreen.tap(r.x + 0.7 * r.width, r.y + 0.5 * r.height);
+    } else {
+      await light.focus();
+      await press('End');
+    }
+    assert.ok(Number(await light.inputValue()) > 0.5, 'Lift the night shadows');
     if (touch) await choose('tab/Sound');
     else await pad.select('tab/Sound');
     const slider = page.locator('input[data-option="master"]');
@@ -303,6 +314,7 @@ async function run(touch) {
     await menu('title');
     if (leg === 'race') {
       await choose('settings');
+      assert.ok(Number(await page.locator('input[data-option="nightLift"]').inputValue()) > 0.5);
       await choose('tab/Sound');
       assert.equal(Number(await page.locator('input[data-option="master"]').inputValue()), volume);
       await choose('tab/Camera');

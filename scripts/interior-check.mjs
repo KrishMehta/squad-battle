@@ -63,6 +63,7 @@ try {
     const { rooms, openings, chamber, floorY } = await import('/src/heist/plan.ts');
     const { Box3, Raycaster, Vector3 } = await import('/node_modules/three/build/three.module.js');
     const { spaces } = game.env;
+    const { exposure } = await import('/src/heist/lights.ts');
     const leaves = structuredClone(s.leaves);
     for (const [sign, hall] of [[1, rooms.brief], [-1, rooms.lecture]]) {
       const shell = spaces.get(hall).walls;
@@ -138,7 +139,7 @@ try {
       court: [3, 49, -0.07, 0.04], stairs: [0, -11, 0, 0.3], tower: [-38, -73, -1.46, 0.21],
       stacks: [-43.26, 33.12, 1.02, 0.063], aisle: [-44.08, 42.61, -0.71, 0],
       library: [-44, 47, -0.16, 0], scribe: [-36, -50, 0.04, -0.08], walk: [4, -37, -1.58, 0.03],
-      gallery: [-18, -100, 1.55, 0.03], door: [-0.6, -103.2, 0, 0.02], hall: [0, -108.5, 0, 0.075],
+      mess: [44, 13.6, 0, -0.032], gallery: [-18, -100, 1.55, 0.03], door: [-0.6, -103.2, 0, 0.02], hall: [0, -108.5, 0, 0.075],
       office: [-5, -115, 0.72, -0.08], return: [0, -123, Math.PI, 0.08],
       desk: [0, -117.82, 0, -0.28], letters: [-0.08, -118.6, 0, -0.53, true],
       personal: [4.78, -109.574, 0, -0.417], detail: [1.24, -118.513, -0.123, -0.531],
@@ -274,6 +275,23 @@ try {
           }
         }
         await window.saveRoom(key);
+        if (['night', 'mess', 'gallery', 'office'].includes(label)) {
+          const light = exposure(s.player, s.extinguished);
+          const brightness = value => {
+            prefs.nightLift = value;
+            game.render(0);
+            sample.drawImage(renderer.domElement, 0, 0, 96, 48);
+            const image = sample.getImageData(0, 0, 96, 48).data;
+            return mean(image.filter((_, i) => i % 4 !== 3));
+          };
+          const low = brightness(0), high = brightness(1);
+          stats.lift = round(high - low);
+          check(high > low + 1, key + ' shadow adjustment did not affect the image');
+          check(exposure(s.player, s.extinguished) === light && before === JSON.stringify(s),
+            key + ' shadow adjustment changed stealth');
+          await window.saveRoom(key + '-lift');
+          prefs.nightLift = 0;
+        }
         if (!bench || !['table', 'court', 'hall', 'desk', 'speaker'].includes(label)) continue;
         const dt = [], cpu = [];
         let last = await rAF();

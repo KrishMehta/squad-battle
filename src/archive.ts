@@ -8,6 +8,7 @@ export interface Options {
   views: Record<Leg, boolean>;
   quality: number;
   adaptive: boolean;
+  nightLift: number;
   sensitivity: number;
   padSpeed: number;
   touchSpeed: number;
@@ -32,7 +33,7 @@ export interface Options {
   muted: boolean;
 }
 export const defaults = (base: Preferences): Options => ({
-  views: { race: false, mats: false, heist: true }, quality: base.quality, adaptive: true, sensitivity: 1,
+  views: { race: false, mats: false, heist: true }, quality: base.quality, adaptive: true, nightLift: 0, sensitivity: 1,
   padSpeed: 1, touchSpeed: 1, fov: base.fov, bob: base.bob, shake: base.shake, blur: 0,
   reduced: base.reduced, horizon: base.horizon, distance: 1, shoulder: 1, recenter: true, invert: false,
   immersive: false, tutorials: true, read: false, difficulty: 'standard',

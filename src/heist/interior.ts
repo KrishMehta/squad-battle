@@ -287,9 +287,12 @@ export class Interior {
     const sky = engine.stage.scene.getObjectByName('Sun and upper cloud vault') as T.Mesh<T.BufferGeometry,T.ShaderMaterial>;
     sky.material.uniforms.weatherTime.value = time;
     const study = 1 - smooth(distanceTo(rooms.office, p), 0, 5);
-    scene.environmentIntensity = presentation ? 0.42 : planning ? 0.22 : 0.115 + 0.072 * study;
-    this.fill.intensity = presentation ? 1.41 : planning ? 1.12 : 0.64 + 0.29 * study;
-    this.ghostLight.intensity = presentation ? 0.72 : planning ? 0.51 : 0.24 + 0.13 * study;
+    // Raise reflected light on a dim display. Lamp output and the
+    // exposure used by the patrols stay independent of this setting.
+    const lift = engine.prefs.nightLift * (1 - 0.38 * study);
+    scene.environmentIntensity = presentation ? 0.42 : planning ? 0.22 : 0.115 + 0.072 * study + 0.215 * lift;
+    this.fill.intensity = presentation ? 1.41 : planning ? 1.12 : 0.64 + 0.29 * study + 1.13 * lift;
+    this.ghostLight.intensity = presentation ? 0.72 : planning ? 0.51 : 0.24 + 0.13 * study + 0.43 * lift;
     const adjacent = links.get(r)!;
     let blend = 0, neighbor = '';
     for (const { to, opening: o } of adjacent) {

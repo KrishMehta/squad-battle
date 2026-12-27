@@ -26,6 +26,7 @@ export interface Preferences {
   recenter: boolean;
   invert: boolean; // main already inverts lookY, race handles lift
   quality: number; // 0..3
+  nightLift: number; // 0..1, display only
   immersive: boolean;
   tutorials: boolean;
   device: Device;

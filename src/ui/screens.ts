@@ -126,7 +126,8 @@ export function settings(o: Options, c: Selection) {
   const tabs = (['Display', 'Camera', 'Sound'] as const).map(k => button('tab/' + k, k, '', c.tab === k ? 'selected' : '')).join('');
   const display = flip('difficulty', 'New campaign', guides[o.difficulty]) +
     flip('quality', 'Graphics', ['Light', 'Balanced', 'High', 'Cinema'][o.quality]) +
-    flip('adaptive', 'Adaptive resolution') + flip('immersive', 'Immersive HUD') + flip('tutorials', 'Contextual guidance') +
+    flip('adaptive', 'Adaptive resolution') + slider(o, 'nightLift', 'Night shadow detail') +
+    flip('immersive', 'Immersive HUD') + flip('tutorials', 'Contextual guidance') +
     flip('read', 'Readable documents') + button('full', 'Full screen');
   const camera = legs.map(l => button('view/' + l, events[l], o.views[l] ? 'First person' : 'Third person')).join('') +
     slider(o, 'fov', 'Field of view', 52, 88, 1) + slider(o, 'distance', 'Chase distance', 0.7, 1.5) +
