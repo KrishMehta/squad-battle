@@ -26,7 +26,8 @@ const backup = {
 };
 export function pageFor(s: Operation, first = true, read = false): Prompt | undefined {
   const plan = s.plan;
-  const search = action('leads', 'Reconnaissance', s.recon.lead === 'direct' ? 'Optional' : leads[s.recon.lead]);
+  const search = action('leads', 'Reconnaissance', s.recon.suggested ? (plan.target === 'map' ? 'Suggested' : 'Optional') :
+    s.recon.lead === 'direct' ? 'Optional' : leads[s.recon.lead]);
   const fit = sheetReady(s) && !s.recon.fitted ? [action('mount', 'Fit the teaching copy', 'Avoid the alarm', true)] : [];
   const room = chamber(s.player.x, s.player.z)!;
   switch (s.page) {

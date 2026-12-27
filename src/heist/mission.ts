@@ -66,7 +66,9 @@ export class Mission {
     s.stage = 'scout';
     deploy(s, field);
     ask(s, '');
-    caption(s, 'Imogen', 'We’re going for ' + (s.plan.target === 'map' ? 'the General’s intelligence' : prizes[s.plan.target].title.toLowerCase()) +
+    if (s.recon.suggested && s.plan.target === 'map') {
+      caption(s, 'Imogen', 'Try the lecture hall first. Follow the leads on your plan, or go straight for the General’s map.');
+    } else caption(s, 'Imogen', 'We’re going for ' + (s.plan.target === 'map' ? 'the General’s intelligence' : prizes[s.plan.target].title.toLowerCase()) +
       '. Take the ' + (s.plan.entry === 'West' ? 'stacks to the west.' : s.plan.entry === 'Centre' ? 'court to the grand stair.' : 'stores to the east.'));
     tip(s, '{plan}  Plan and notes     {signal}  Orders     {light}  Mage light', 10);
     this.checkpoint();

@@ -95,7 +95,7 @@ export class Atlas {
   campus(s: Operation) {
     const page = this.art.print('route', () => sheet(1400, 920));
     const ink = this.art.sheets.get('route')!;
-    const key = [s.plan.set, s.plan.target, s.plan.entry, s.plan.exit, s.items.length].join(':');
+    const key = [s.plan.set, s.plan.target, s.plan.entry, s.plan.exit, s.items.length, s.recon.lead, s.recon.suggested].join(':');
     if (key !== this.last || s.elapsed - this.lastUpdate > 0.21) {
       mark(ink, this.art, s, true);
       page.map!.needsUpdate = true;

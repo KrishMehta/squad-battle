@@ -1,6 +1,6 @@
 import type { Mode, Setup } from '../contracts';
 import type { Point } from '../sim/course';
-import { preparations, type Recon } from './brief';
+import { hasAll, preparations, reliefFiles, type Recon } from './brief';
 import { table, type Submission } from './intelligence';
 import { entrant } from './motion';
 import { cadets, initialPlan, type Aim, type Name, type Squad } from './squad';
@@ -92,7 +92,7 @@ export function start(setup: Setup): Operation {
   const seed = setup.mode === 'story' ? 8 : setup.seed;
   const player = entrant();
   return {
-    schema: 1, recon: preparations(seed), difficulty, seed, mode: setup.mode,
+    schema: 1, recon: preparations(seed, setup.mode === 'story'), difficulty, seed, mode: setup.mode,
     player, guards: watch(seed, difficulty === 'expert'), leaves: shutDoors(), extinguished: [], mates: cadets(),
     intro: setup.mode === 'story' || challenge ? 0 : 30, stage: 'planning', page: '', elapsed: 0, time: 0,
     limit: difficulty === 'guided' ? 2160 : difficulty === 'expert' ? 1620 : 1980,
@@ -149,6 +149,11 @@ export function close(s: Operation) {
     return ask(s, 'plan');
   }
   if (prev === 'inspect') {
+    if (!next && s.recon.relief === 'open' && reliefFiles.includes(s.file) && hasAll(s, reliefFiles)) {
+      tip(s, '{plan}  Reconnaissance · Ask Heaton for a relief order', 7);
+    } else if (!next && s.file === 'field' && s.recon.proven.length < 3) {
+      tip(s, '{plan}  Evidence · Compare the reports to call a witness', 7);
+    }
     s.file = '';
     if (next === 'notes') return ask(s, 'notes', 'map');
   }

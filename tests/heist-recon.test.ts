@@ -47,6 +47,27 @@ test('A cadet at the briefing recommends a lead and takes an assignment', () => 
   assert.equal(m.s.recon.consulted.join(), 'Imogen,Liam');
 });
 
+test('Story suggests local clues while respecting a smaller prize, a route upstairs or a pinned lead', () => {
+  const m = underway();
+  const s = m.s;
+  assert.equal(nextFile(s), 'bulletin');
+  ask(s, 'map');
+  press(m, 'target');
+  assert.equal(nextFile(s), undefined);
+  assert.equal(objective(s)[1], dossier.convoy);
+  s.plan.target = 'map';
+  s.insights.push('walk');
+  assert.equal(nextFile(s), 'wax');
+  s.insights.push('gallery');
+  assert.equal(nextFile(s), 'stamp');
+  s.insights.push('office');
+  assert.equal(nextFile(s), 'familypost');
+  press(m, 'leads');
+  press(m, 'lead/all');
+  assert.equal(nextFile(s), 'bulletin');
+  assert.equal(nextFile(new Mission({ ...setup, mode: 'trial' }).s), undefined);
+});
+
 test('Following a lead is reversible and does not take any object or overwrite the prize', () => {
   const m = underway();
   ask(m.s, 'map');

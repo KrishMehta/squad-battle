@@ -31,6 +31,7 @@ test('Every room can be reached when the route is recomputed just beyond each do
 test('Entrance and exit markers follow the selected stairs, not a distant office through a wall', () => {
   const s = newState();
   s.plan.set = true;
+  s.recon.lead = 'direct';
   for (const way of routes) {
     s.plan.entry = s.plan.exit = way;
     s.player = entrant();

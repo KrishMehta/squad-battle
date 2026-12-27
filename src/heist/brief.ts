@@ -60,6 +60,7 @@ export const questions = [
 
 export interface Recon {
   lead: Lead;
+  suggested: boolean;
   adviser: Name;
   consulted: Name[];
   origin: 'plan' | 'map' | 'notes';
@@ -84,9 +85,9 @@ export interface Recon {
   comment: string;
 }
 
-export function preparations(seed: number): Recon {
+export function preparations(seed: number, suggested = false): Recon {
   return {
-    lead: 'direct', adviser: 'Imogen', consulted: [], origin: 'plan', watched: [], watching: '', attention: 0,
+    suggested, lead: suggested ? 'all' : 'direct', adviser: 'Imogen', consulted: [], origin: 'plan', watched: [], watching: '', attention: 0,
     relief: 'open', wing: 'Centre', word: 0, bell: 0, destination: 0, taken: [],
     fitted: false, swapped: false, offset: [seed % 2 ? 2 : -2, seed % 3 ? 1 : -1], rotation: seed % 3 + 1,
     finding: 0, documents: [], proven: [], witnesses: [], disputed: -1, comment: ''
@@ -111,7 +112,15 @@ const clues: Record<string, string> = {
 export function nextFile(s: Operation, lead = s.recon.lead) {
   if (lead === 'direct' || s.carrying) return;
   const list = lead === 'relief' ? reliefFiles : lead === 'copy' ? copyFiles : lead === 'reports' ? written : together;
-  const missing = list.filter(id => !s.items.includes(id) && !(id === 'bulletin' && s.items.includes('official')));
+  // First-time guidance follows the squad upstairs instead of insisting on a
+  // return for missed clues. A lead pinned by the player stays on the plan.
+  const suggested = s.recon.suggested && lead === s.recon.lead;
+  if (suggested && s.plan.target !== 'map') return;
+  const floor = !suggested ? 0 : s.insights.includes('gallery') ? 12 : s.insights.includes('walk') ? 6 : 0;
+  const missing = list.filter(id => dossier[id].y >= floor && !s.items.includes(id) && !(id === 'bulletin' && s.items.includes('official')));
+  if (suggested && s.insights.includes('office')) {
+    return missing.find(id => ['familypost', 'sealed', 'field'].includes(id));
+  }
   // Avoid a needless crossing of either landing. Search the nearer side first.
   if (s.plan.entry === 'East') {
     for (const [a, b] of [['wax', 'convoy'], ['stamp', 'chimes']]) {

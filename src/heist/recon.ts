@@ -153,6 +153,7 @@ export function research(s: Operation, key: string, field: Field) {
   } else if (action === 'lead' && (s.page === 'leads' || s.page === 'council') &&
     Object.hasOwn(leads, v)) {
     q.lead = v as Lead;
+    q.suggested = false;
     q.comment = '';
     if (s.plan.set) {
       ask(s, '');
