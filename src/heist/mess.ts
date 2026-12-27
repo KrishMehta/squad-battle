@@ -88,15 +88,39 @@ function setting(f: Frame, served = false) {
   f.rod('timber', [0.048, 0.038, 0.047], [0.161, 0.081, 0.238], 0.01, oak, 6, 1.28);
 }
 
-function apple(f: Frame, x: number, z: number, y: number, red: boolean) {
-  const fruit = new T.SphereGeometry(1, 10, 6);
-  f.b.put(fruit, 'leaf', f.at(x, y + 0.051, z), [0.054, 0.052, 0.057], f.spin, red ? 0x8c2c21 : 0x837535);
+type Shade = (f: Frame, w: number, d?: number) => void;
+
+function apple(f: Frame, shade: Shade, red: boolean) {
+  shade(f, 0.189, 0.162);
+  const fruit = new T.SphereGeometry(1, 16, 12);
+  const p = fruit.attributes.position;
+  const colors = new Float32Array(p.count * 3);
+  const skin = new T.Color(red ? 0x9f3420 : 0x95843d);
+  const blush = new T.Color(red ? 0xf09939 : 0xcf673b);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const a = Math.atan2(z, x);
+    const r = 1 + 0.128 * y + 0.036 * y ** 2 * Math.cos(a * 5);
+    p.setXYZ(i, x * r, y - 0.25 * y ** 9, z * r);
+    const patch = Math.max(0, 0.44 * (x + 0.46 * y) + 0.063 * Math.sin(a * 31));
+    skin.clone().lerp(blush, patch).toArray(colors, i * 3);
+  }
+  fruit.setAttribute('color', new T.BufferAttribute(colors, 3));
+  fruit.computeVertexNormals();
+  f.b.put(fruit, 'leaf', f.at(0, 0.046, 0), [0.053, 0.057, 0.054], f.spin);
   fruit.dispose();
-  f.rod('timber', [x, y + 0.092, z], [x + 0.014, y + 0.129, z], 0.005, walnut, 5);
-  f.rod('leaf', [x, y + 0.104, z], [x - 0.047, y + 0.127, z - 0.022], 0.013, 0x55703d, 4, 0.2);
+  f.rod('timber', [0, 0.085, 0], [0.014, 0.121, 0], 0.003, walnut, 5);
+  if (red) {
+    const leaf = new T.SphereGeometry(1, 8, 4);
+    const q = f.spin.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(0.36, -0.21, -0.3)));
+    f.b.put(leaf, 'leaf', f.at(-0.019, 0.11, -0.005), [0.028, 0.002, 0.012], q, 0x64823e);
+    leaf.dispose();
+  }
 }
 
-function board(f: Frame) {
+function board(f: Frame, shade: Shade) {
+  shade(f, 1.89, 1.03);
+  shade(offset(f, -0.192, -0.049, 0, 0.048), 0.845, 0.46);
   f.box('timber', 0, 0.024, 0, 1.15, 0.048, 0.583, 0xffda93, 0.015);
   // Carve the diagonal scores into the crust so they catch the light.
   const loaf = new T.SphereGeometry(1, 32, 12, 0, 2 * Math.PI, 0, half);
@@ -111,10 +135,11 @@ function board(f: Frame) {
   loaf.computeVertexNormals();
   f.b.put(loaf, 'stone', f.at(-0.192, 0.048, -0.049), [0.259, 0.144, 0.161], f.spin);
   loaf.dispose();
-  apple(f, 0.227, -0.092, 0.048, true);
-  apple(f, 0.305, 0.009, 0.048, false);
-  apple(f, 0.173, 0.037, 0.048, true);
+  apple(offset(f, 0.227, -0.092, 1.8, 0.048), shade, true);
+  apple(offset(f, 0.305, 0.009, -2.9, 0.048), shade, false);
+  apple(offset(f, 0.173, 0.037, -0.23, 0.048), shade, true);
   const blade = offset(f, 0.048, 0.202, 0.049, 0.048);
+  shade(offset(blade, -0.028, 0), 0.77, 0.104);
   blade.box('iron', -0.14, 0.009, 0, 0.28, 0.009, 0.054, pale);
   blade.rod('timber', [0, 0.019, 0], [0.18, 0.019, 0], 0.019, walnut);
   blade.box('brass', 0, 0.021, 0, 0.021, 0.042, 0.071, gold);
@@ -146,24 +171,39 @@ function steam(f: Frame) {
   dial.rod('iron', [0, 0, 0.052], [0.088, 0.078, 0.052], 0.016, pale, 6, 0.13);
 }
 
-function messTable(f: Frame) {
+function messTable(f: Frame, shade: Shade) {
+  function vessel(make: (model: Frame) => void, x: number, z: number, yaw: number) {
+    const model = offset(f, x, z, yaw);
+    shade(model, make === jug ? 0.65 : 0.375);
+    make(model);
+  }
+  function meal(x: number, z: number, yaw: number, served: boolean) {
+    const place = offset(f, x, z, yaw);
+    setting(place, served);
+    shade(offset(place, 0, 0, 0, 0.007), 0.507, 0.472);
+  }
   if (f.x === 32 && f.z < 0) {
     steam(f);
+    shade(offset(f, 1.424, -0.24), 1.12);
+    shade(offset(f, 0, 0.72), 0.67);
+    shade(offset(f, 0.681, -0.24), 2.32, 0.274);
+    shade(offset(f, 0, 0.256), 0.2, 1.516);
   } else if (f.z < 0) {
-    jug(offset(f, -1.03, -0.18, 2.6));
-    jug(offset(f, -0.535, 0.119, -0.43));
+    vessel(jug, -1.03, -0.18, 2.6);
+    vessel(jug, -0.535, 0.119, -0.43);
+    shade(offset(f, 0.415, 0.04), 0.63);
     for (let i = 0; i < 5; i++) trencher(offset(f, 0.415, 0.04, 0, 0.023 * i));
-    for (const x of [1.071, 1.453, 1.837]) tankard(offset(f, x, -0.079, 0.276));
+    for (const x of [1.071, 1.453, 1.837]) vessel(tankard, x, -0.079, 0.276);
   } else {
     for (const k of [-1, 1]) {
-      setting(offset(f, k * 0.724, -0.712, Math.PI + k * 0.097), k < 0 && f.x === 56);
-      tankard(offset(f, k * 1.193, -0.583, k > 0 ? -0.379 : 3.27));
+      meal(k * 0.724, -0.712, Math.PI + k * 0.097, k < 0 && f.x === 56);
+      vessel(tankard, k * 1.193, -0.583, k > 0 ? -0.379 : 3.27);
     }
-    jug(offset(f, 1.32, 0.098, -0.429));
+    vessel(jug, 1.32, 0.098, -0.429);
     if (f.x === 56) {
-      board(offset(f, -0.127, -0.017, -0.104));
-      setting(offset(f, -1.35, 0.576, 0.205), true);
-      tankard(offset(f, -0.884, 0.591, -0.332));
+      board(offset(f, -0.127, -0.017, -0.104), shade);
+      meal(-1.35, 0.576, 0.205, true);
+      vessel(tankard, -0.884, 0.591, -0.332);
     }
   }
 }
@@ -202,14 +242,20 @@ function watchCabinet(f: Frame) {
 // Draw the small objects together without adding them to either shadow
 // pass. The existing tables and cabinet still cast their full silhouettes.
 export function watchMess(art: Atelier, root: T.Group) {
-  const b = new Batch();
+  const b = new Batch(), contacts = new Batch();
+  const shade: Shade = (f, w, d = w) => {
+    contacts.put(art.geometry, 'leaf', f.at(0, 0.0018, 0), [w, d, 1], [-half, 0, f.yaw]);
+  };
   for (const prop of props) {
     if (prop.hall.id !== 'watch') continue;
     const { x, y, z, h, turn, kind } = prop;
-    if (kind === 'table') messTable(new Frame(b, x, y + h, z, turn * half));
+    if (kind === 'table') messTable(new Frame(b, x, y + h, z, turn * half), shade);
     if (kind === 'cabinet') {
       const top = new Frame(b, x, y + h + 0.0015, z, turn * half);
       watchCabinet(top);
+      shade(offset(top, 1.08, 0.031), 0.863);
+      shade(offset(top, -1.353, 0.091), 1.15, 0.76);
+      shade(offset(top, -0.747, -0.102), 0.551);
       penStand(top, -0.747, 0, -0.102);
     }
   }
@@ -217,4 +263,5 @@ export function watchMess(art: Atelier, root: T.Group) {
   readyRack(new Frame(b, 34.28, 0.93, 15.742, Math.PI), []);
   readyRack(new Frame(b, 56.45, 0.93, 15.742, Math.PI), [-1, 1]);
   b.bake(art.kit, root, false);
+  for (const patch of contacts.bake(art.kit, root, false, false)) patch.material = art.shade;
 }
