@@ -8,6 +8,23 @@
     <meta name="googlebot" content="noindex, nofollow, noarchive">
     <meta name="description" content="Squad Battle. An unofficial fan-made adventure at Basgiath War College.">
     <title>Squad Battle</title>
+    <style>
+      html { background: #080c11; }
+      #boot {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        display: grid;
+        place-content: center;
+        padding: 6vw;
+        text-align: center;
+        color: #f3e7d2;
+        background: radial-gradient(ellipse at center, #152335, #080c11 70%);
+        font: 18px/1.5 Georgia, serif;
+      }
+      #boot strong { font-size: clamp(24px, 4vw, 52px); font-weight: 400; letter-spacing: .12em; text-transform: uppercase; }
+      #boot a { display: block; padding: .7em; color: #efce98; pointer-events: auto; }
+    </style>
     <link rel="icon" href="/src/mark.svg" type="image/svg+xml">
   </head>
   <body>
@@ -18,11 +35,27 @@
       <section id="dialog" hidden></section>
       <section id="touch" hidden></section>
       <section id="menu" hidden></section>
-      <section id="curtain"><div class="fallback">Squad Battle</div></section>
+      <section id="curtain">
+        <div id="boot">
+          <strong>Squad Battle</strong>
+          <noscript>Enable JavaScript to play in a browser with WebGL 2.</noscript>
+          <div role="alert" hidden>
+            The game could not start. Check your connection and try again.
+            <a href="">Reload</a>
+          </div>
+        </div>
+      </section>
       <aside id="notice" role="status"></aside>
       <aside id="turn">Turn your device sideways to play</aside>
     </main>
-    <noscript>Squad Battle needs JavaScript and WebGL 2.</noscript>
+    <script>
+      // The module normally replaces the curtain before this event. Keep a
+      // way back when the initial script or a required dependency never loads.
+      document.addEventListener('DOMContentLoaded', () => {
+        const failure = document.querySelector('#boot [role="alert"]');
+        if (failure) failure.hidden = false;
+      });
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

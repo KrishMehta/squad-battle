@@ -26,7 +26,7 @@ export function serve(port = 0) {
   return new Promise(done => server.listen(port, '127.0.0.1', () =>
     done({ server, url: 'http://127.0.0.1:' + server.address().port + '/squad-battle' })));
 }
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { url } = await serve(Number(process.env.PORT ?? 4173));
   console.log(url);
 }

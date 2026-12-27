@@ -28,6 +28,29 @@ const setupNotes: Record<Leg, string> = {
   race: 'Afternoon  ·  Summit flight field', mats: 'Late afternoon  ·  The sparring gym', heist: 'Nightfall  ·  Flame Section'
 };
 const base = preferences();
+const initialLinks = new Set(document.querySelectorAll('link[rel="modulepreload"]'));
+
+async function reloadGame() {
+  // WebKit can retain a failed module request across page reloads. Refresh
+  // just the lazy chunks that this session attempted before recreating it.
+  const chunks = [...document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')]
+    .filter(link => !initialLinks.has(link) && link.href.startsWith(location.origin + '/assets/squad-battle/build/'));
+  if (chunks.length) {
+    const retry = screen.querySelector<HTMLButtonElement>('button[data-key="reload"]');
+    if (retry) {
+      retry.disabled = true;
+      retry.textContent = 'Reconnecting…';
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    await Promise.allSettled(chunks.map(async link => {
+      const response = await fetch(link.href, { cache: 'reload', signal: controller.signal });
+      await response.arrayBuffer();
+    }));
+    clearTimeout(timer);
+  }
+  location.reload();
+}
 
 class Competition {
   readonly archive = new Archive(base, disk());
@@ -126,7 +149,10 @@ class Competition {
       this.loadingPage('Squad Battle', 'Basgiath War College');
       const cadence = new Cadence();
       cadence.probe();
-      await Promise.all([document.fonts.load('600 24px "Cinzel Variable"'), document.fonts.load('400 22px "Crimson Pro Variable"')]);
+      // Start the faces alongside the art transfer. If a font is missing,
+      // the interface can still load in its system serif fallback.
+      void Promise.allSettled([document.fonts.load('600 24px "Cinzel Variable"'),
+        document.fonts.load('400 22px "Crimson Pro Variable"')]);
       this.engine = await createEngine(world, this.prefs, this.progress);
       this.engine.cue = this.sound.cue;
       this.engine.checkpoint = () => { this.checkpoint = true; };
@@ -433,7 +459,7 @@ class Competition {
   act(key: string): void {
     const c = this.selection;
     const [action, value] = key.split('/');
-    if (key === 'reload') { location.reload(); return; }
+    if (key === 'reload') return void reloadGame();
     if (this.page === 'loading' || this.page === 'active') return;
     this.sound.cue(action === 'back' ? 'back' : 'click');
     switch (action) {
@@ -567,4 +593,5 @@ class Competition {
 }
 
 export const game = new Competition();
-void game.init();
+// A failed release stylesheet leaves the static reload prompt in place.
+if (getComputedStyle(document.documentElement).getPropertyValue('--shade')) void game.init();

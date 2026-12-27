@@ -40,8 +40,8 @@ html, body, #game { width: 100%; height: 100%; margin: 0; overflow: hidden; over
 #world { outline: none; display: block; touch-action: none; }
 svg { display: block; width: 1.18em; height: 1.18em; flex-shrink: 0; }
 h1, h2, h3, p, figure, ol, dl, dd { padding: 0; margin: 0; }
-h1, h2, h3, .fallback { font-family: var(--sans); line-height: 1.16; font-weight: 500; }
-h2, h1, .fallback {
+h1, h2, h3 { font-family: var(--sans); line-height: 1.16; font-weight: 500; }
+h2, h1 {
   color: var(--bright);
   background: linear-gradient(172deg, #ffe1ab, #fff8dc 32%, #d6ad6c 71%, #ffe6bc);
   background-clip: text;
