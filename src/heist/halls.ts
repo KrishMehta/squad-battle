@@ -29,12 +29,12 @@ function insignia() {
   return c;
 }
 
-function roundel(art: Atelier, root: Group, f: Frame, y: number, diameter: number) {
+export function roundel(art: Atelier, root: Group, f: Frame, y: number, diameter: number) {
   const face = art.print('college', insignia);
   face.alphaTest = 0.55;
   face.emissiveIntensity = 0.18;
   f.rod('timber', [0, y, 0], [0, y, 0.142], diameter * 0.5, walnut, 40);
-  f.ring('brass', 0, y, 0.15, diameter * 0.496, 0.049, gold);
+  f.ring('brass', 0, y, 0.15, diameter * 0.496, Math.min(0.049, diameter * 0.031), gold);
   art.panel(root, face, f.at(0, y, 0.15), diameter, diameter, f.yaw);
 }
 

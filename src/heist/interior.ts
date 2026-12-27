@@ -4,7 +4,7 @@ import type { Engine } from '../contracts';
 import { buildGym } from '../mats/gym';
 import { Batch, random, type XYZ } from '../scene/kit';
 import type { Point } from '../sim/course';
-import { Atelier, Frame, gold, half, oak, walnut } from './craft';
+import { Atelier, Frame, gold, half } from './craft';
 import { portal } from './doors';
 import { assemblyHall } from './halls';
 import { placeProp } from './joinery';
@@ -12,6 +12,7 @@ import { lamps, type Lamp } from './lights';
 import { drape, lintel, shell, wall } from './masonry';
 import { ceiling, chamber, chambers, doors, openings, props, rooms, rugs, walls, type Chamber, type Opening } from './plan';
 import { limit, type Leaves } from './space';
+import { studyWall } from './study-wall';
 
 const distanceTo = (r: Chamber, p: Point) => Math.hypot(
   Math.max(r.x0 - p.x, 0, p.x - r.x1), Math.max(r.z0 - p.z, 0, p.z - r.z1));
@@ -138,34 +139,6 @@ function dust() {
   return points;
 }
 
-function office(root: T.Group, b: Batch, art: Atelier) {
-  const f = new Frame(b, 8.64, 12, -116.81, -half);
-  for (let i = 0; i < 3; i++) {
-    const dx = 4.58 + i * 0.16, dy = 2.87 + i * 0.16;
-    const material = i === 1 ? 'brass' : 'timber';
-    for (const s of [-1, 1]) {
-      f.box(material, s * dx / 2, 2.05, 0.09, 0.099, dy, 0.143, i === 1 ? gold : oak, 0.013);
-      f.box(material, 0, 2.05 + s * dy / 2, 0.09, dx + 0.083, 0.104, 0.144, i === 1 ? gold : oak, 0.013);
-    }
-  }
-  f.box('timber', 0, 2.05, 0.055, 4.61, 2.92, 0.109, walnut);
-  const field = art.panel(root, art.globe, f.at(0, 2.05, 0.128), 4.5, 2.8125, f.yaw);
-  field.name = 'Military map';
-  art.globe.emissiveIntensity = 0.16;
-  for (const sign of [-1, 1]) {
-    const k = sign * 2.116;
-    const pin = new T.Group();
-    pin.name = sign < 0 ? 'West pin' : 'East pin';
-    const batch = new Batch(), arm = new Frame(batch, ...f.at(k, 1.62, 0.124), f.yaw);
-    arm.box('brass', 0, 0, 0.064, 0.095, 0.293, 0.066, gold, 0.011);
-    arm.ring('brass', 0, -0.083, 0.142, 0.073, 0.012, gold);
-    batch.bake(art.kit, pin);
-    root.add(pin);
-    drape(art, root, b, [sign * 3, 19.49, -127.36], 0, 4.65, 3);
-    drape(art, root, b, [sign * 3.95, 18.37, -106.71], Math.PI, 3.38, 3);
-  }
-}
-
 export class Interior {
   readonly scene = new T.Scene();
   readonly root = new T.Group();
@@ -247,7 +220,7 @@ export class Interior {
       art.panel(objects, art.wool, [x, r.base + 0.018, z], wide ? z1 - z0 : x1 - x0,
         wide ? x1 - x0 : z1 - z0, wide ? half : 0, -half);
     }
-    if (r.id === 'office') office(objects, b, art);
+    if (r.id === 'office') studyWall(objects, b, art, this.engine.prefs.quality === 0);
     if (r.id === 'muster') {
       for (const s of [-1, 1]) {
         drape(art, objects, b, [s * 4.5, 6.89, 92.65], 0, 5.1, 3);
@@ -305,6 +278,7 @@ export class Interior {
       moon.shadow.camera.updateProjectionMatrix();
     }
     if (lecture) moon.target.position.set((r.x0 + r.x1) / 2, 3, 85);
+    else if (r.id === 'office') moon.target.position.set(0, 14.74, -117);
     else moon.target.position.set(Math.round(p.x), p.y + 1.2, Math.round(p.z));
     moon.position.copy(moon.target.position).add(new T.Vector3(6.94, 13.08, -36));
     this.sight.update(r, p, leaves, engine.prefs.first);
@@ -367,7 +341,7 @@ export class Interior {
     this.root.traverse(o => {
       if (o instanceof T.Mesh && o.geometry !== this.art.geometry) {
         o.geometry.dispose();
-        if (o.material instanceof T.MeshBasicMaterial) o.material.dispose();
+        if (o.material instanceof T.MeshBasicMaterial || o.material instanceof T.ShaderMaterial) o.material.dispose();
       }
       if (o instanceof T.Sprite && o.material !== this.art.glow) o.material.dispose();
     });

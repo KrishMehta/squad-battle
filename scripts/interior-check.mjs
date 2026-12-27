@@ -110,7 +110,11 @@ try {
       desk: [0, -117.82, 0, -0.28], letters: [-0.08, -118.6, 0, -0.53, true],
       personal: [4.78, -109.574, 0, -0.417], detail: [1.24, -118.513, -0.123, -0.531],
       closed: [-5.72, -110.666, 0, -0.53], drawer: [-5.72, -111, 0, -0.49, true], cabinet: [-6.36, -123, -1.62, 0.1, true],
+      cross: [-4.37, -124.92, Math.PI / 2, 0.036],
+      windows: [1.2, -122.01, -0.15, 0.3],
       map: [5, -116.81, Math.PI / 2, 0.1], pin: [7.3, -118.85, 1.55, 0, true],
+      unhooked: [5, -116.81, Math.PI / 2, 0.1], bare: [5, -116.81, Math.PI / 2, 0.1],
+      copy: [5, -116.81, Math.PI / 2, 0.1],
       brief: [43, 78, -1.5, 0.22], lecture: [-40, 78, 1.5, 0.2], speaker: [34, 75.54, Math.PI, 0.012]
     };
     renderer.info.autoReset = false;
@@ -121,6 +125,9 @@ try {
     for (const [label, [x, z, yaw, pitch, flame = false]] of Object.entries(positions)) {
       if (filter && !filter.includes(label)) continue;
       check(openFloor(x, z, s.leaves), label + ' sample is blocked');
+      s.engaged = label === 'unhooked' ? [0, 1] : [];
+      s.carrying = label === 'bare' || label === 'copy';
+      s.recon.fitted = label === 'copy';
       if (label === 'speaker') {
         s.prizes.push('map');
         check(present(s, 'map', field), 'Presentation refused');
@@ -161,6 +168,17 @@ try {
         if (label === 'closed' || label === 'drawer') {
           const field = scene.getObjectByName(dossier.field.name);
           check(field.visible === (label === 'drawer'), 'Report visibility disagrees with drawer position');
+        }
+        if (label === 'copy' || label === 'map' || label === 'bare') {
+          const ray = new Raycaster();
+          ray.camera = game.camera;
+          for (const x of [-1.96, -1.31, -0.65, 0, 0.65, 1.31, 1.96]) {
+            ray.set(new Vector3(7.5, 14.05, -116.81 + x), new Vector3(1, 0, 0));
+            const hit = ray.intersectObject(spaces.get(rooms.office).objects).find(entry =>
+              entry.object.isMesh && entry.object.visible && !entry.object.material.transparent);
+            const wanted = label === 'copy' ? 'Classroom chart' : label === 'map' ? 'Military map' : 'timber';
+            check(hit?.object.name === wanted, key + ' expected ' + wanted + ' but saw ' + hit?.object.name);
+          }
         }
         await window.saveRoom(key);
         if (!bench || !['table', 'court', 'hall', 'desk', 'speaker'].includes(label)) continue;
