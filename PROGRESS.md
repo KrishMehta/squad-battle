@@ -13,6 +13,6 @@
 
 The clean build and 204 tests passed. The 16 campaigns in Chrome, Edge, Firefox and Playwright WebKit matched at every stage, including 271 changes of view per switching run. Six additional campaigns covered defeat, a quiet shortcut, the valve and alternative exits. The 840 patrol and puzzle replays each recovered the map, survived six reloads and won the award. See [testing](TESTING.md) for scope and commands.
 
-Mobile Safari on a simulated iPhone exposed clipped actions when the tab bar was open. The revised menus passed flight, mat, heist, document and map checks. Six takeoff samples on the Mac ran at 60 FPS with no interval above 28 ms. Physical phones and controllers remain unverified.
+Mobile Safari on a simulated iPhone exposed clipped actions when the tab bar was open. The revised menus passed flight, mat, heist, document and map checks. Three real-time Chrome campaigns each lasted about 46:55 and averaged 60 FPS in all three events. The longest interval after a camera change was 16.8 ms. Physical phones and controllers remain unverified.
 
 The independent game project deploys `main` automatically. The 24 routing tests, 48 site checks, desktop and phone homepage comparisons and 22 checks of existing games passed. The original baselines and captures remain in the ignored workspace.

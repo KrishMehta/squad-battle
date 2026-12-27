@@ -77,9 +77,24 @@ Use the real-time controller to leave the browser clock, animation, persistence 
 ```bash
 node scripts/play-live.mjs http://127.0.0.1:5173/ first
 node scripts/play-live.mjs http://127.0.0.1:5173/ third
+node scripts/play-live.mjs http://127.0.0.1:5173/ switch
 ```
 
 The report includes elapsed wall time, simulation steps, frame count, median, 95th and 99th percentiles, worst frame, frames over 34 ms, GPU, resolution and graphics quality. It checks the final standings and result history. For shorter samples set `PROFILE=sample` on a campaign run. Exclude screenshots from frame measurements.
+
+### Full Runs In Chrome
+
+Chrome 159 used the Apple M5 Pro through Metal. The tests ran separately in fresh browser profiles against a local Vite build. High graphics and adaptive resolution were enabled. The drawing buffer stayed at 1440 × 900. Timings cover active play and include drawing, audio and normal saves. The figures describe browser animation intervals. GPU execution time and input latency were not measured.
+
+| View | Race | Mats | Heist | Total | Intervals | FPS in each event | 95th percentile | Longest |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| First | 9:24.404 | 9:21.471 | 28:09.390 | 46:55.265 | 168,920 | 60.00 | 16.7 ms | 16.8 ms |
+| Third | 9:24.420 | 9:21.486 | 28:09.394 | 46:55.300 | 168,922 | 60.00 | 16.7 ms | 16.8 ms |
+| Switching | 9:24.421 | 9:21.489 | 28:09.389 | 46:55.299 | 168,922 | 60.00 | 16.7 ms | 16.8 ms |
+
+The wall times include frame boundaries. The live controller sampled one additional 120 Hz step at the end of the night assignment. Event times on the judges' clocks, scores and final standings matched the stepped campaigns.
+
+During the live switching run the script pressed `V` at the same actions as the touch tests. It compared the simulation state immediately before and after each press. It timed up to 15 animation intervals after the first draw in each new view. Overlapping intervals counted once. The 63 changes in flight, 64 in combat and 144 on the night assignment matched the controlled runs. On Chrome 159, the longest of the 4,056 intervals following a change was 16.8 ms.
 
 ## Landscape Touch
 
@@ -150,6 +165,8 @@ DISK_CACHE=1 PHONE=1 BROWSER=webkit node scripts/load-check.mjs https://krishvme
 node scripts/release-check.mjs https://krishvmehta.com/squad-battle
 node scripts/input-check.mjs https://krishvmehta.com/squad-battle
 ```
+
+In six runs of the local production build, Chrome and Edge recorded a longest frame of 16.8 ms. Firefox measured 17.5 ms and WebKit measured 26 ms on desktop and 28 ms in phone emulation. Each run averaged 60 FPS.
 
 Recovery checks include a partial pack, missing fonts, a missing stylesheet or entry script, repeated network errors, a failed event import, a lost graphics context and blocked storage. The gallery checks every portrait, mount and pairing. The load check measures fresh and cached starts and each event's first use. Supply a public game URL to the gallery or load checker to exercise a deployed version. See [deployment](DEPLOYMENT.md) for the domain checks.
 
