@@ -85,15 +85,18 @@ export class SkyCamera {
     } else {
       const angle = this.heading + this.orbit;
       const climb = ease((this.pitch - 0.08) / 0.43);
+      // The clubbed tail drops towards the viewer during the upstroke
+      // on steep climbs. Keep the ground in view as the nose rises.
+      const lift = ease((this.pitch + 0.07) / 0.3);
       const pitch = clamp(this.pitch * (0.87 + climb * 0.14) + this.tilt - 0.227, -1.42, 1.28);
       direction(ahead, angle, pitch);
       const split = dive?.away ?? 0;
       target.copy(dragon).addScaledVector(ahead, 5.65 * narrow);
-      target.y += 4.9 - 0.76 * climb + split * 1.85;
+      target.y += 4.9 - 0.76 * climb - 0.61 * lift + split * 1.85;
       const lateral = prefs.shoulder * (0.82 + split * 5.68 * motion);
       target.x += Math.cos(angle) * lateral;
       target.z += Math.sin(angle) * lateral;
-      const length = (38.1 + 3 * speed) * prefs.distance * narrow;
+      const length = (38.1 + 3 * speed + 1.21 * lift) * prefs.distance * narrow;
       eye.copy(target).addScaledVector(ahead, -length);
       origin.copy(dragon);
       origin.y += 2.45;

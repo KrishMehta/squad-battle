@@ -122,6 +122,9 @@ export class Standards {
   private readonly frame: T.Group;
 
   constructor(scene: T.Scene, kit: Kit, private ground: RaceTerrain) {
+    // Rope uses the same vertex-tinted timber as the summit cordage.
+    const fibres = new Float32Array(3 * this.cord.attributes.position.count);
+    this.cord.setAttribute('color', new T.BufferAttribute(fibres.fill(0.71), 3));
     this.frame = kite(kit);
     // One previous gate, the active fork and the next turn. A pool keeps
     // the course independent of the total number of pennants and forks.
@@ -199,6 +202,19 @@ export class Standards {
       p.frame.visible = p.tether.visible = p.flag.mesh.visible = false;
     }
     updateFlags(this.flags, t, 1.8 + s.gust * 2.1, camera, sun);
+    // The pennants face each bend. The common wall flag check only
+    // covers unrotated cloth, so check the actual folds on a close pass.
+    for (const { mesh } of this.flags) {
+      if (!mesh.visible || camera.position.distanceToSquared(mesh.position) > 24 * 24) continue;
+      mesh.worldToLocal(axis.copy(camera.position));
+      const vertices = mesh.geometry.attributes.position;
+      for (let j = 0; j < vertices.count; j++) {
+        const x = axis.x - vertices.getX(j), y = axis.y - vertices.getY(j), z = axis.z - vertices.getZ(j);
+        if (x * x + y * y + z * z > 7) continue;
+        mesh.visible = false;
+        break;
+      }
+    }
   }
 
   dispose() {
