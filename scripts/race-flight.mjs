@@ -42,17 +42,12 @@ try {
     const resolution = new Resolution(engine);
     const setup = { mode: 'story', difficulty: 'standard', seed: 145, rider: 0 };
     const dt = 1 / 120;
-    const { hero } = engine.flock;
     const at = engine.lens.camera.position.clone();
-    const face = hero.rider.group.getObjectByName('Face');
-    const hair = hero.rider.group.getObjectByName('Hair');
-    const head = hero.rider.group.getObjectByName('Head');
-    const tail = hero.beast.bones[hero.beast.tail.at(-1)];
     const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
     function check(ok, detail) {
       if (!ok) throw new Error(detail);
     }
-    function verify(activity, state, first) {
+    function verify(activity, state, first, face, hair, head) {
       const { camera } = activity;
       check(JSON.stringify(state) === JSON.stringify(activity.save()), 'A view changed the race state');
       check(camera.projectionMatrix.elements.every(Number.isFinite), 'Nonfinite camera');
@@ -80,6 +75,11 @@ try {
       engine.cue = name => { cues[name] = 1 + (cues[name] || 0); };
       engine.checkpoint = () => { saves++; };
       let activity = await createRace(engine, setup);
+      const { hero } = engine.flock;
+      const face = hero.rider.group.getObjectByName('Face');
+      const hair = hero.rider.group.getObjectByName('Hair');
+      const head = hero.rider.group.getObjectByName('Head');
+      const tail = hero.beast.bones[hero.beast.tail.at(-1)];
       const captured = new Set();
       let state = activity.save();
       activity.render(dt);
@@ -108,7 +108,7 @@ try {
         previous = state.gate;
         if (!change && !state.fall && tick % 120 && !activity.result) continue;
         activity.render(state.fall ? 1 / 6 : 0.42);
-        verify(activity, state, prefs.first);
+        verify(activity, state, prefs.first, face, hair, head);
         views++;
         if (mode === 'switch' && state.time > 0 && (state.fall || change || tick % 720 === 0)) {
           switches++;
@@ -116,7 +116,7 @@ try {
           if (state.fall) catches++;
           prefs.first = !prefs.first;
           activity.render(0);
-          verify(activity, state, prefs.first);
+          verify(activity, state, prefs.first, face, hair, head);
         }
         if (mode === 'third' && state.time && !state.fall && ![17, 31].includes(state.gate)) {
           chase++;

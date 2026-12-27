@@ -1,5 +1,3 @@
-import { Scene } from 'three';
-
 import { trackArt } from './art';
 import { Cadence } from './cadence';
 import type { Engine, Preferences } from './contracts';
@@ -39,7 +37,7 @@ export async function createEngine(canvas: HTMLCanvasElement, prefs = preference
   trackArt(n => load(n * 0.62));
   try {
     const [stage, flock] = await Promise.all([
-      createStage(renderer, q, n => load(0.6 + n * 0.24)), Flock.create(new Scene())
+      createStage(renderer, q, n => load(0.6 + n * 0.24)), Flock.create()
     ]);
     stage.scene.add(flock.root);
     load(0.89);

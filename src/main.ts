@@ -11,7 +11,7 @@ import type { Activity, Engine, Input, Leg, Mode, Preferences, Setup } from './c
 import { Controls, type Hooks } from './controls';
 import { createEngine, preferences, Resolution } from './engine';
 import type { Heist } from './heist';
-import { presets } from './rider/pose';
+import { prepareViolet, presets } from './rider';
 import { button, el, escape, icons, navigate, register, setContents } from './ui/dom';
 import { Overlay } from './ui/hud';
 import * as ui from './ui/screens';
@@ -160,6 +160,7 @@ class Competition {
       this.cinema = new Cinema(this.engine);
       this.resolution = new Resolution(this.engine, cadence);
       await this.cinema.title();
+      prepareViolet();
       this.cinema.render(1 / 60);
       this.progress(1);
       this.show('title');
@@ -316,8 +317,7 @@ class Competition {
       this.progress(0.21);
       if (leg === 'race') {
         const { createRace } = await import('./race');
-        await this.engine.flock.select(rider);
-        this.progress(0.52);
+        this.progress(0.38);
         this.activity = await createRace(this.engine, setup);
       } else if (leg === 'mats') {
         const { createMats } = await import('./mats');

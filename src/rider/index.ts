@@ -149,13 +149,21 @@ echo.onBeforeCompile = shader => {
 // from accumulating multiple layers of opacity on a single silhouette.
 const silhouette = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true });
 
+function partsFor(index: number, background: boolean) {
+  const lod = background ? '-low' : '';
+  return [asset('uniform-' + presets[index].body + lod), asset('head-' + index + lod)];
+}
+
+// The full rider is shared by the race, the study and the gallery. A
+// failed background fetch can be retried when the player makes a choice.
+export function prepareViolet() {
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  if (!connection?.saveData) void Promise.allSettled(partsFor(0, false));
+}
+
 export async function createRider(preset = 0, background = false): Promise<Rider> {
   const index = Number.isInteger(preset) && presets[preset] ? preset : 0;
-  const lod = background ? '-low' : '';
-  const [uniform, head] = await Promise.all([
-    asset('uniform-' + presets[index].body + lod),
-    asset('head-' + index + lod)
-  ]);
+  const [uniform, head] = await Promise.all(partsFor(index, background));
   const releaseHead = useHead(head);
   const group = clone(uniform) as THREE.Group;
   group.name = presets[index].name;

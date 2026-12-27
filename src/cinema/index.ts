@@ -3,7 +3,6 @@ import { MathUtils, type Group } from 'three';
 import type { Engine } from '../contracts';
 import { bondFor } from '../drake/bonds';
 import { maskHead } from '../eyes';
-import { presets } from '../rider/pose';
 import { Chase } from '../scene/chase';
 import { landing } from '../scene/field';
 import { plaza, type Exhibit, type Inspection } from '../scene/inspect';
@@ -28,7 +27,6 @@ export class Cinema {
   private field: Field;
   private shot?: Shot;
   private request = 0;
-  private selecting = false;
   private clock = 0;
   private f = flight();
   private cast: number[] = [];
@@ -57,10 +55,7 @@ export class Cinema {
     const version = ++this.request;
     this.shot = undefined;
     const cast = typeof shot === 'string' ? [1, 2, 10, 3].filter(i => i !== index).slice(0, 3) : [];
-    this.selecting = true;
-    const selection = flock.select(index).finally(() => {
-      if (version === this.request) this.selecting = false;
-    });
+    const selection = flock.select(index, shot === 'title');
     try {
       const [selected] = await Promise.all([selection, flock.prepare(cast)]);
       if (!selected || version !== this.request) return;
@@ -188,13 +183,7 @@ export class Cinema {
   leave() {
     const { stage, flock } = this.engine;
     this.request++;
-    if (this.selecting) {
-      // Selecting the mounted rider cancels an in-flight model load in
-      // Flock without replacing the rig or requesting another asset.
-      const current = presets.findIndex((_, i) => bondFor(i)[0] === flock.hero.spec);
-      void flock.select(current);
-      this.selecting = false;
-    }
+    flock.cancelSelection();
     this.shot = undefined;
     this.lamps.enable(false);
     this.field.hide();

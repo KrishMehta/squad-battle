@@ -16,11 +16,11 @@ export type Stance = { fly: number; mount: number; impact: number; reach?: numbe
 export class Mount {
   readonly root = new T.Group();
   readonly beast: Beast;
-  readonly tack?: ReturnType<typeof saddle>;
+  tack?: ReturnType<typeof saddle>;
   readonly scale: number;
   private elapsed = 0;
 
-  constructor(art: Art, readonly spec: Dragon, high: boolean, readonly rider?: Rider, index = 0) {
+  constructor(art: Art, readonly spec: Dragon, high: boolean, public rider?: Rider, index = 0) {
     const beast = this.beast = sculpt(high, art, spec);
     this.scale = spec.scale;
     beast.group.scale.setScalar(spec.scale);
@@ -29,6 +29,13 @@ export class Mount {
     this.root.name = spec.name + ' in flight';
     if (rider) this.tack = saddle(beast, rider, index, !high);
     if (!high) this.root.traverse(o => { o.castShadow = o.receiveShadow = false; });
+  }
+
+  equip(rider: Rider, index: number) {
+    this.tack?.dispose();
+    this.rider?.dispose();
+    this.rider = rider;
+    this.tack = saddle(this.beast, rider, index);
   }
 
   place(p: Bird) {
@@ -84,11 +91,14 @@ export class Flock {
   private pending = new Map<number, Promise<void>>();
   private request = 0;
 
-  static async create(scene: T.Scene) {
-    const [high, low, rider] = await Promise.all([paints(true), paints(false), createRider(0)]);
+  // At title distance Violet occupies a few dozen pixels. Use the same
+  // riding rig as her escort, with full dragon geometry and materials.
+  private distantRider = true;
+
+  static async create() {
+    const [high, low, rider] = await Promise.all([paints(true), paints(false), createRider(0, true)]);
     const flock = new Flock(high, low);
     flock.hero = new Mount(high, dragons.Tairn, true, rider);
-    scene.add(flock.root);
     flock.root.add(flock.hero.root);
     return flock;
   }
@@ -100,18 +110,26 @@ export class Flock {
     this.root.add(this.companion.root);
   }
 
-  async select(index: number) {
+  cancelSelection() {
+    this.request++;
+  }
+
+  async select(index: number, distant = false) {
     const seq = ++this.request;
     const spec = bondFor(index)[0];
-    if (this.hero.spec === spec) return true;
-    const rider = await createRider(index);
+    if (this.hero.spec === spec && (distant || !this.distantRider)) return true;
+    const rider = await createRider(index, distant);
     if (seq !== this.request) {
       rider.dispose();
       return false;
     }
-    this.hero.dispose();
-    this.hero = new Mount(this.detailed, spec, true, rider, index);
-    this.root.add(this.hero.root);
+    this.distantRider = distant;
+    if (this.hero.spec === spec) this.hero.equip(rider, index);
+    else {
+      this.hero.dispose();
+      this.hero = new Mount(this.detailed, spec, true, rider, index);
+      this.root.add(this.hero.root);
+    }
     return true;
   }
 

@@ -55,14 +55,16 @@ export function assembleArt(dir = 'public') {
     if (key.startsWith('rider/')) {
       const file = key.split('/')[1];
       if (file.startsWith('hide')) return file.includes('-low') ? 'leather-light' : 'leather';
-      // The six potential background cadets share one transfer. Additional
-      // low-detail faces are only needed when racing that rider's ghost.
+      // The title uses the four distant riders. The other cadets and
+      // close portrait maps can wait until the player selects an event.
       const low = file.match(/^(?:head|face)-(\d+)-low\./);
-      if (low && ![0, 1, 2, 3, 4, 6].includes(+low[1])) return 'visitor-' + low[1];
+      if (low && [3, 4, 6].includes(+low[1])) return 'reserves';
+      if (low && ![0, 1, 2, 10].includes(+low[1])) return 'visitor-' + low[1];
       if (file.includes('-low.')) return 'cadets';
       if (file.startsWith('uniform')) return file.slice(0, -4);
       const face = file.match(/^(?:head|face)-(\d+)\./);
       if (face) return 'rider-' + face[1];
+      if (/^eyes-(0|1|2|10)\./.test(file) || file === 'eyebrow001.webp' || file === 'eyelashes03.webp') return 'cadets';
       return 'grooming';
     }
     if (/^world\/(?:ridge|slopes)/.test(key)) return 'range-light';

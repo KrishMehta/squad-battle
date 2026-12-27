@@ -20,7 +20,7 @@ export async function createRace(engine: Engine, setup: Setup): Promise<Activity
   const land = new RaceTerrain(engine.land, new Int16Array(data));
   const run = new Race(land, setup, (...args) => engine.cue(...args), announce => engine.checkpoint(announce));
   const { s, heat } = run;
-  await flock.prepare(heat.positions.map(p => p.model));
+  await Promise.all([flock.select(setup.rider), flock.prepare(heat.positions.map(p => p.model))]);
   const passes = buildPasses(stage.scene, stage.world.flow, land, stage.kit);
   const watch = buildWatch(stage.scene, stage.kit, land);
   const standards = new Standards(stage.scene, stage.kit, land);
