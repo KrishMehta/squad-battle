@@ -122,7 +122,7 @@ export async function createHeist(engine: Engine, setup: Setup, progress: (p: nu
     await env.prepare(s.player, f => progress(f * 0.47));
     rider = await createRider(setup.mode === 'practice' ? setup.rider : 0);
     progress(0.6);
-    actors = await createCast(env, setup);
+    actors = await createCast(env, setup, rider.group);
     progress(0.9);
   } catch (error) {
     rider?.dispose();
@@ -133,7 +133,6 @@ export async function createHeist(engine: Engine, setup: Setup, progress: (p: nu
   const cast = actors;
   const hero = rider;
   const hands = new Hands(env, hero);
-  const shade = env.art.shadow(hands.root, [0, 0, 0], 1.4, 1.29);
   const atlas = new Atlas(env.art, hands.paper, env.root.getObjectByName('Military map') as T.Mesh);
   const updateOffice = officeProps(env, atlas);
   try {
@@ -169,9 +168,6 @@ export async function createHeist(engine: Engine, setup: Setup, progress: (p: nu
       updateOffice(s, held);
       hands.pose(p, s.leaves, held, age <= 0.12 ? 0.125 : dt, s.elapsed, camera);
       atlas.update(s);
-      shade.position.copy(p);
-      shade.position.y += 0.036;
-      shade.visible = chamber(p.x, p.z)?.room !== 'stairs';
       cast.update(s, dt, camera);
       engine.grade.render(env.scene, camera, prefs.quality, 0, 1);
     },

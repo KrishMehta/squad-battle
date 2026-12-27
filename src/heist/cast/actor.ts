@@ -3,10 +3,12 @@ import * as T from 'three';
 import { createRider, type Rider, type RiderPose } from '../../rider';
 import { dressHair } from '../../rider/hair';
 import type { Point } from '../../sim/course';
-import { floorY, surfaceAt } from '../plan';
 import { angle, limit } from '../space';
+import { Contacts } from './contacts';
 import type { Dress, Wardrobe } from './livery';
 import { Track } from './track';
+
+export { Contacts };
 
 export type Identity = {
   name: string;
@@ -68,8 +70,6 @@ function fitFace(rider: Rider, variant: number) {
 }
 
 const centre = new T.Vector3();
-const normal = new T.Vector3();
-const up = new T.Vector3(0, 1, 0);
 const sphere = new T.Sphere(new T.Vector3(), 1.23);
 const matrix = new T.Matrix4();
 
@@ -84,60 +84,6 @@ export class View {
     this.eye.copy(camera.position);
     this.quality = quality;
     this.now += dt;
-  }
-}
-
-export class Contacts {
-  readonly mesh: T.InstancedMesh<T.PlaneGeometry, T.ShaderMaterial>;
-  private readonly transform = new T.Object3D();
-
-  constructor(root: T.Group) {
-    const mat = new T.ShaderMaterial({
-      transparent: true, depthWrite: false,
-      vertexShader: `
-        varying vec2 st;
-        void main() {
-          st = uv - .5;
-          gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position,1.);
-        }`,
-      fragmentShader: `
-        varying vec2 st;
-        void main() {
-          float edge = smoothstep(0.,.51,length(st));
-          gl_FragColor = vec4(.004,.003,.008,.74 * (1.-edge));
-          #include <colorspace_fragment>
-        }`
-    });
-    this.mesh = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, 176);
-    this.mesh.frustumCulled = false;
-    this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    this.mesh.name = 'Foot contact';
-    root.add(this.mesh);
-    this.clear();
-  }
-
-  clear() {
-    this.mesh.count = 0;
-    this.mesh.instanceMatrix.needsUpdate = true;
-  }
-
-  add(p: Point, size = 1) {
-    const { x, y, z } = p;
-    const dx = floorY(x - 0.1, z) - floorY(x + 0.1, z);
-    const dz = floorY(x, z - 0.1) - floorY(x, z + 0.1);
-    const t = this.transform;
-    t.position.set(x, y + (surfaceAt(x, z) === 'carpet' ? 0.025 : 0.009), z);
-    t.quaternion.setFromUnitVectors(up, normal.set(limit(dx, -0.11, 0.11), 0.2, limit(dz, -0.11, 0.11)).normalize());
-    t.scale.set(size * 0.92, 1, size * 0.704);
-    t.updateMatrix();
-    this.mesh.setMatrixAt(this.mesh.count++, t.matrix);
-  }
-
-  dispose() {
-    this.mesh.geometry.dispose();
-    this.mesh.material.dispose();
-    this.mesh.dispose();
-    this.mesh.removeFromParent();
   }
 }
 
@@ -197,7 +143,7 @@ export class Actor {
     group.visible = true;
     group.position.copy(p);
     group.rotation.y = -yaw;
-    if (near && d < 28) contacts?.add(p);
+    if (near && d < 28) contacts?.actor(group, d);
     this.interval += dt;
     const stride = d > 22 ? 0.128 : d > 11 ? 0.062 : 0;
     if (this.seen && this.interval < stride) return -1;

@@ -54,7 +54,7 @@ function inMess(actor: Actor, i: number, view: View, contacts: Contacts, dt: num
 
 /** This layer only reads Operation. The patrol, squad orders, detection
  * and encounter clocks continue to run when a character leaves the view. */
-export async function createCast(env: Interior, setup: Setup) {
+export async function createCast(env: Interior, setup: Setup, player: T.Group) {
   const { scene, engine } = env;
   const root = new T.Group();
   root.name = 'Watch and squad';
@@ -107,6 +107,7 @@ export async function createCast(env: Interior, setup: Setup) {
     update(s: Operation, dt: number, camera: T.PerspectiveCamera) {
       view.set(dt, camera, engine.prefs.quality);
       contacts.clear();
+      contacts.actor(player, 0, 1.48);
       signets.clear();
       const presenting = s.stage === 'present';
       for (const [i, actor] of mates.entries()) {
@@ -145,6 +146,7 @@ export async function createCast(env: Interior, setup: Setup) {
         inMess(actor, i, view, contacts, dt, talking ? mouth : undefined);
       }
       audience.update(view, contacts, s, dt);
+      contacts.settle();
     },
     dispose
   };
