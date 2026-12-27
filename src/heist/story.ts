@@ -68,10 +68,12 @@ export function encounter(s: Operation, field: Field) {
     }
   }
   if (s.detections && s.marked > 4.77 && occupied) {
+    const reading = s.page === 'inspect';
     s.returnPage = '';
     close(s);
     s.page = '';
-    tip(s, 'Break sight · Sprint to cover or signal Imogen', 3.8);
+    tip(s, reading ? 'Get to cover · Reopen the report in {plan} Evidence' :
+      'Break sight · Sprint to cover or signal Imogen', 3.8);
   }
   if (!s.captured) return;
   s.captured = false;

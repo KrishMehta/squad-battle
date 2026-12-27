@@ -343,6 +343,39 @@ test('The lamp key, officer’s pass and cooling valve give independent routes t
   }
 });
 
+test('A sentry can interrupt reading without losing the report or its text on a reload', () => {
+  const { game, s, tick, tap } = play();
+  game.begin();
+  s.player = entrant(0, -57);
+  s.player.pitch = -0.51;
+  s.player.flame = true;
+  s.guards = s.guards.filter(g => g.name === 'Ward');
+  Object.assign(s.guards[0], mobile(0.8, -56.64, -1.1));
+  Object.assign(mate(s, 'Imogen'), mobile(-1.6, -56.6));
+  tap('use');
+  assert.equal(s.page, 'inspect');
+  assert.equal(s.file, 'shift');
+  tick(305);
+  assert.equal(s.detections, 1);
+  assert.equal(s.page, '');
+  assert.match(s.tip, /Evidence/);
+  assert.equal(s.guards[0].mode, 'dazed');
+  assert.equal(s.graceUsed, true);
+  const resumed = new Mission({ ...setup, restored: game.save() });
+  const input = idleInput();
+  input.y = -1;
+  for (let j = 0; j < 135; j++) resumed.step(1 / 120, input);
+  input.y = 0;
+  input.pressed.add('plan');
+  resumed.step(1 / 120, input);
+  resumed.choose('notes');
+  assert.ok(pageFor(resumed.s)?.choices.some(c => c.key === 'read/shift'));
+  resumed.choose('read/shift');
+  assert.equal(resumed.s.page, 'inspect');
+  assert.equal(pageFor(resumed.s, true, true)?.body, dossier.shift.text);
+  assert.deepEqual(resumed.s.read, ['shift']);
+});
+
 test('An exhausted lookout and a single witness cannot silently end the whole mission on first contact', () => {
   const { game, s, tick } = play();
   game.begin();
