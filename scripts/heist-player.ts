@@ -25,6 +25,7 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
   const quiet = options.style === 'quiet';
   const fast = options.style === 'run';
   const study = options.read ?? false;
+  const expert = get().difficulty === 'expert';
   const delay = (seconds: number, frame?: string): Pilot => ({ ticks: Math.max(1, Math.round(seconds * 120)), frame });
   const key = (button: Action, frame?: string): Pilot => ({ ticks: 3, pressed: [button], frame });
   const choose = (id: string, frame?: string): Pilot => ({ ticks: 3, choose: id, frame });
@@ -251,13 +252,30 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
     yield choose('regroup');
     yield* go(4.25, 20);
     yield* go(0, -12);
+    if (expert) {
+      yield* go(0, -29.9);
+      yield* look(0, -38, 0.12);
+      yield* order('Imogen');
+    }
     yield* go(0, -42.45);
     yield* look(0, -44, -0.17);
     yield* together('Sawyer', 'Liam');
     for (let i = 0; i < 50 && !get().leaves.guard.released; i++) yield delay(0.12);
     yield* door('guard');
+    if (expert) {
+      yield* look(9, -48, -0.08);
+      yield* together('Quinn', 'Heaton');
+    }
     yield* read('shift');
+    if (expert) {
+      yield* look(6, -47, 0.025);
+      yield* order('Imogen');
+    }
     yield* go(0, -96.4);
+    if (expert) {
+      yield* look(18, -101, -0.06);
+      yield* order('Quinn');
+    }
     yield* door('office');
   }
   yield key('light');
@@ -335,15 +353,22 @@ export function* heistPlayer(get: () => Operation, options: Journey = {}): Gener
   } else {
     yield* look(0, -106, -0.15);
     yield* together('Rhiannon', 'Emery');
-    yield* go(1, -112, true);
-    yield* look(0, -106);
-    yield* order('Imogen');
+    if (!expert) {
+      yield* go(1, -112, true);
+      yield* look(0, -106);
+      yield* order('Imogen');
+    }
     yield* door('office', -1, true);
+    if (expert) {
+      yield* go(0, -97, true);
+      yield* look(0, -88, -0.19);
+      yield* order('Imogen');
+    }
     // Rally on the stair before the sprint through the officers’ gate.
     yield* go(0, -78, true);
     yield* look(-4, -68, -0.1);
     yield* order('Heaton');
-    for (let i = 0; i < 32 && !get().actions.includes('Heaton'); i++) yield delay(0.12);
+    for (let i = 0; i < 32 && get().mates.some(c => c.name === 'Heaton' && c.order === 'cast'); i++) yield delay(0.12);
     yield* door('guard', -1, true);
     yield* go(0, -5, true);
     yield* go(4.46, 18, true);

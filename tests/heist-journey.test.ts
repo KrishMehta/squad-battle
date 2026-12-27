@@ -67,6 +67,21 @@ test('Use all nine signets to break through the central gates and escape a pursu
   assert.ok(s.read.includes('shift') && s.prizes.includes('garrison'));
 });
 
+test('Break through the extra patrols in Squad Challenge with a rally and a second projection', () => {
+  const setup: Setup = { ...story, mode: 'challenge', difficulty: 'expert' };
+  const { s, restarts } = journey(setup, { route: 'centre', style: 'quiet', exit: 'same' },
+    ['concert-Quinn-Heaton', 'door-office']);
+  assert.deepEqual(restarts, ['concert-Quinn-Heaton', 'door-office']);
+  assert.equal(s.won, true);
+  assert.equal(s.verdict, 60);
+  assert.equal(s.guards.length, 11);
+  assert.equal(s.limit, 27 * 60);
+  assert.ok(s.returned < s.limit && s.graceUsed);
+  assert.ok(s.coordinated >= 4);
+  assert.ok(s.casts > s.actions.length);
+  assert.deepEqual(new Set(s.actions), new Set(team));
+});
+
 test('Cross the office and bring the chart out through a different wing', () => {
   const { s } = journey(story, { ...east, exit: 'west' });
   assert.equal(s.won, true);
