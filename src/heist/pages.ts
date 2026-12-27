@@ -127,9 +127,14 @@ export function pageFor(s: Operation, first = true, read = false): Prompt | unde
       return { tag: 'The General’s office', heading: 'A vulnerable crossing',
         body: compared(s) ? 'Eighty on the public roll. Twelve on the field return. Sixty-eight men have been reassigned. Last night a patrol was lost.' :
           'Glass Ford holds twelve. The chart shows fighting last night. Look on the desk and in the west cabinet for the written record.',
-        choices: [...fit, action('proof/0', compared(s) ? 'Pair the two accounts' : 'Look for the reports'), action('proof/1', 'Take the chart alone')],
+        choices: [...fit, ...(compared(s) && !s.recon.proven.includes(0) ? [action('evidence', 'Build the case', 'Find a witness')] : []),
+          action('proof/0', compared(s) ? 'Note the missing sixty-eight' : 'Look for the reports'), action('proof/1', 'Rely on the chart')],
         hint: 'Lift the two brass pins and bring a cadet close to help with the weight.' };
 
+    case 'replace':
+      return { tag: 'The General’s office', heading: 'The chart is loose',
+        body: 'An empty frame could draw the captain. We have the teaching copy and a clasp to hold it in place.',
+        choices: [...fit, action('roll', 'Roll the original now', 'Leave the frame bare'), back] };
     case 'lectern':
       return { tag: 'Battle Brief  /  Second Squad', heading: 'What will you present?',
         body: s.mode === 'challenge' ? 'Only the full military map can beat this field.' :

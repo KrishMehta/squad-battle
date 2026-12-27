@@ -1,3 +1,4 @@
+import { sheetReady } from './brief';
 import { regroupHint, rollReach, type Target } from './focus';
 import { dossier, pins, prizes, warMap, type File, type Submission } from './intelligence';
 import { turnDoor } from './locks';
@@ -82,7 +83,7 @@ function handle(s: Operation, f: File, field: Field) {
   }
 }
 
-export function chart(s: Operation, field: Field) {
+export function chart(s: Operation, field: Field, leaveBare = false) {
   const p = s.player;
   if (s.engaged.length < 2 || s.trace.length < 3) {
     s.note = '';
@@ -91,6 +92,8 @@ export function chart(s: Operation, field: Field) {
     return;
   }
   if (distance(p, warMap) > rollReach) return tip(s, 'Move closer to the centre of the chart to roll it up.');
+  // The last piece of the replacement may turn up after both pins are free.
+  if (!leaveBare && sheetReady(s) && !s.recon.fitted) return ask(s, 'replace');
   const helper = bearer(s);
   if (!helper) {
     caption(s, 'Violet', 'Too heavy. I need another pair of hands at the wall.');

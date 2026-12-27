@@ -10,7 +10,7 @@ import { watch } from './watch';
 
 export type Page = 'plan' | 'assign' | 'map' | 'notes' | 'members' | 'orders' | 'ward' | 'chart' | 'inspect'
   | 'lectern' | 'show' | 'case' | 'proof' | 'offer' | 'answer' | 'judgement' | 'evidence'
-  | 'shutters' | 'council' | 'leads' | 'relief' | 'mount' | 'compare' | 'deduce' | 'witness' | '';
+  | 'shutters' | 'council' | 'leads' | 'relief' | 'mount' | 'compare' | 'deduce' | 'witness' | 'replace' | '';
 export interface Ward { ticks: number[]; targets: number[]; ring: number; errors: number; help: number }
 export interface Message { by: string; line: string; age: number; hold: number }
 export interface Operation extends Squad {
@@ -141,7 +141,8 @@ export function ask(s: Operation, id: Page, returnPage: Page = '') {
 export function close(s: Operation) {
   const prev = s.page;
   const next = s.returnPage;
-  if (prev === 'mount') return ask(s, 'proof');
+  if (prev === 'mount') return ask(s, next || 'proof');
+  if ((prev === 'leads' || prev === 'evidence') && s.recon.origin === 'proof') return ask(s, 'proof');
   if (prev === 'compare') return ask(s, 'evidence', s.recon.origin);
   if (prev === 'deduce') return ask(s, 'compare', 'evidence');
   if (prev === 'evidence' && s.recon.origin === 'notes') return ask(s, 'notes', 'map');

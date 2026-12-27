@@ -65,7 +65,7 @@ export interface Recon {
   suggested: boolean;
   adviser: Name;
   consulted: Name[];
-  origin: 'plan' | 'map' | 'notes';
+  origin: 'plan' | 'map' | 'notes' | 'proof';
   watched: string[];
   watching: string;
   attention: number;

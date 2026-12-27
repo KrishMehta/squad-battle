@@ -188,6 +188,58 @@ test('Reaching the chart first never silently plants the copy. A fitted copy sup
   assert.ok(!s.guards.some(g => g.reason === 'map'));
 });
 
+test('The traced road links to a witness and returns to the decision at the wall', () => {
+  const m = underway(), { s } = m;
+  s.items.push('official', 'field');
+  s.read.push(...s.items);
+  s.trace.push(8, 7, 6);
+  ask(s, 'proof');
+  for (const key of ['evidence', 'finding/0', 'source/field', 'source/official', 'connect', 'conclude/1', 'back']) {
+    press(m, key);
+  }
+  assert.equal(s.page, 'proof');
+  assert.deepEqual(s.recon.proven, [0]);
+  assert.ok(!pageFor(s)?.choices.some(c => c.key === 'evidence'));
+  press(m, 'proof/0');
+  assert.equal(s.page, '');
+  assert.deepEqual(s.engaged, []);
+});
+
+for (const fit of [false, true]) test('Collect the last replacement part after lifting both pins and ' +
+  (fit ? 'swap maps' : 'leave the frame bare'), () => {
+  const m = underway(), { s } = m;
+  s.stage = 'study';
+  s.guards = [];
+  s.trace.push(8, 7, 6);
+  s.engaged.push(0, 1);
+  s.items.push(...copyFiles);
+  s.player = entrant(7.01, warMap.z);
+  s.player.yaw = Math.PI / 2;
+  Object.assign(mate(s, 'Rhiannon'), spot(6, -119.5));
+  const input = idleInput();
+  input.pressed.add('use');
+  m.step(1 / 120, input);
+  assert.equal(s.page, 'replace');
+  assert.ok(!s.folding);
+  press(m, 'mount');
+  press(m, 'back');
+  assert.equal(s.page, 'replace');
+  if (fit) {
+    press(m, 'mount');
+    while (s.recon.rotation) press(m, 'rotate');
+    for (const key of ['right', 'right', 'up', 'fit']) press(m, key);
+    assert.match(s.tip, /pins are free/);
+    m.step(1 / 120, input);
+  } else press(m, 'roll');
+  assert.equal(s.page, '');
+  assert.ok(s.folding > 0);
+  input.pressed.clear();
+  for (let i = 0; i < 324; i++) m.step(1 / 120, input);
+  assert.equal(s.carrying, true);
+  assert.equal(s.recon.swapped, fit);
+  assert.equal(s.alarm > 0, !fit);
+});
+
 test('Link a pair of reports, reject an unsupported answer and recover at the hearing', () => {
   const m = underway(), { s } = m;
   s.items.push('official', 'field', 'convoy');

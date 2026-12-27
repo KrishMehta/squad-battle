@@ -3,7 +3,7 @@ import type { Input, Setup } from '../contracts';
 import { preparations } from './brief';
 import { aim, target } from './focus';
 import { dossier, prizes, type Submission } from './intelligence';
-import { collect, discuss, extract, followRoad, inspect } from './investigation';
+import { chart, collect, discuss, extract, followRoad, inspect } from './investigation';
 import { exposure } from './lights';
 import { assistWards, rotateWard } from './locks';
 import { head, pointAlong, walk } from './motion';
@@ -87,6 +87,10 @@ export class Mission {
     if (key === 'resume' && s.stage !== 'present') return ask(s, '');
     if (s.page === 'witness' && key.startsWith('witness/')) return witness(s, key === 'witness/call', field);
     if (setShutters(s, key, field) || research(s, key, field)) return;
+    if (key === 'roll' && s.page === 'replace') {
+      ask(s, '');
+      return chart(s, field, true);
+    }
     if (key === 'map') return ask(s, 'map', s.page === 'plan' ? 'plan' : '');
     if (key === 'notes') return ask(s, 'notes', 'map');
     if (key === 'signal') return this.signal();

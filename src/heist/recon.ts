@@ -134,7 +134,9 @@ function adjust(s: Operation, key: string, field: Field) {
     field.cue('metal');
     ask(s, '');
     caption(s, 'Violet', 'The old sheet will drop into place when we take this one down.');
-    tip(s, 'Lift the two brass pins, then bring a cadet to the chart.', 7);
+    tip(s, s.engaged.length === 2 ? 'The pins are free. Roll up the chart with a cadet.' :
+      s.engaged.length === 1 ? 'Lift the last pin, then bring a cadet to the chart.' :
+        'Lift the two brass pins, then bring a cadet to the chart.', 7);
     return;
   }
   field.cue('paper', undefined, 0.5);
@@ -171,7 +173,7 @@ export function research(s: Operation, key: string, field: Field) {
     if (key === 'send' || key === 'delay') sign(s, field, key === 'delay');
     if (key === 'call') { dispatchRelief(s, field); ask(s, ''); }
   } else if (key === 'evidence' && (s.page === 'leads' || s.page === 'notes' || s.page === 'proof')) {
-    if (s.page === 'notes') q.origin = 'notes';
+    if (s.page === 'notes' || s.page === 'proof') q.origin = s.page;
     q.comment = '';
     ask(s, 'evidence', s.page);
   } else if (s.page === 'evidence' && action === 'finding' && questions[i]) {
@@ -211,8 +213,8 @@ export function research(s: Operation, key: string, field: Field) {
       q.comment = 'The record says otherwise. Compare both accounts again.';
       ask(s, 'compare', 'evidence');
     }
-  } else if (key === 'mount' && (s.page === 'chart' || s.page === 'proof') && sheetReady(s) && !q.fitted) {
-    ask(s, 'mount', 'proof');
+  } else if (key === 'mount' && (s.page === 'chart' || s.page === 'proof' || s.page === 'replace') && sheetReady(s) && !q.fitted) {
+    ask(s, 'mount', s.page);
   } else if (s.page === 'mount') adjust(s, key, field);
   else return false;
   return true;
