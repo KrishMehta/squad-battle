@@ -1,0 +1,170 @@
+// Check both camera perspectives on the real heist renderer. Run with
+// INTERIOR_SHOTS=.work/interior node scripts/interior-check.mjs
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import { chromium, webkit } from 'playwright';
+import { createServer } from 'vite';
+
+const shots = process.env.INTERIOR_SHOTS;
+const touch = !!process.env.INTERIOR_TOUCH;
+const bench = !!process.env.INTERIOR_BENCH;
+const filter = process.env.INTERIOR_ROOMS?.split(',');
+const kind = process.env.INTERIOR_BROWSER ?? 'chrome';
+const errors = new Set();
+const record = message => errors.add(String(message).slice(0, 700));
+let server, browser;
+try {
+  if (shots) await mkdir(shots, { recursive: true });
+  if (!process.argv[2]) {
+    server = await createServer({
+      cacheDir: '.work/interior/vite',
+      server: { host: '127.0.0.1', hmr: false, watch: null },
+      optimizeDeps: { include: ['three', 'meshoptimizer'], noDiscovery: true }
+    });
+    await server.listen();
+  }
+  const url = new URL('/__interior_check', process.argv[2] ?? server.resolvedUrls.local[0]);
+  browser = kind === 'webkit' ? await webkit.launch() : await chromium.launch({
+    channel: kind === 'chrome' ? 'chrome' : undefined,
+    args: process.platform === 'darwin' ? ['--use-angle=metal'] : []
+  });
+  const page = await browser.newPage({
+    viewport: touch ? { width: 895, height: 415 } : { width: 1200, height: 675 },
+    isMobile: touch, hasTouch: touch, deviceScaleFactor: touch ? 2 : 1
+  });
+  page.on('pageerror', record);
+  page.on('console', message => { if (message.type() === 'error') record(message.text()); });
+  page.on('response', r => { if (r.status() >= 400) record(r.status() + ' ' + r.url()); });
+  await page.route(url.href, route => route.fulfill({
+    contentType: 'text/html',
+    body: '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<link rel="icon" href="data:,"><style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas></canvas>'
+  }));
+  await page.exposeFunction('saveRoom', async name => {
+    if (shots) await page.screenshot({ path: join(shots, name + '.jpg'), type: 'jpeg', quality: 94, scale: 'css' });
+  });
+  await page.goto(url.href);
+  const result = await page.evaluate(async ({ bench, filter }) => {
+    const [{ createEngine }, { createHeist }, { entrant }, { openFloor }, { present, reveal }] =
+      await Promise.all([import('/src/engine.ts'), import('/src/heist/index.ts'), import('/src/heist/motion.ts'),
+        import('/src/heist/space.ts'), import('/src/heist/presentation.ts')]);
+    const engine = await createEngine(document.querySelector('canvas'));
+    const { renderer, prefs } = engine;
+    const start = performance.now();
+    const game = await createHeist(engine, { mode: 'story', difficulty: 'standard', rider: 0, seed: 8 });
+    const setup = Math.round(performance.now() - start);
+    const { s, field } = game.mission;
+    const { scene } = game.env;
+    const check = (ok, message) => { if (!ok) throw Error(message); };
+    // Send rays into the taller hall's side at and above the gym windows.
+    // The two rooms must keep independent backing even after crossing x=36.
+    const { rooms, openings, chamber } = await import('/src/heist/plan.ts');
+    const { Raycaster, Vector3 } = await import('/node_modules/three/build/three.module.js');
+    const { spaces } = game.env;
+    const leaves = structuredClone(s.leaves);
+    for (const [sign, hall] of [[1, rooms.brief], [-1, rooms.lecture]]) {
+      const shell = spaces.get(hall).walls;
+      shell.updateMatrixWorld(true);
+      const ray = new Raycaster(new Vector3(), new Vector3(-sign, 0, 0), 0.02, 1.9);
+      for (const y of [1, 4.8, 8.8, hall.height - 0.35]) for (let z = 68.8; z < 91.8; z += 1.5) {
+        ray.ray.origin.set(17 * sign, y, z);
+        check(ray.intersectObject(shell).length > 0, 'Gap at ' + [hall.id, y, z]);
+      }
+    }
+    for (const first of [true, false]) {
+      prefs.first = first;
+      const here = entrant(0, -110);
+      for (const open of [0, 0.01, 1, 0]) {
+        leaves.office.open = open;
+        game.env.update(0, here, leaves, []);
+        const visible = spaces.get(rooms.gallery).objects.visible;
+        check(visible === (open > 0), 'Closed or opening study door lost its sightline');
+      }
+      for (const leaf of Object.values(leaves)) leaf.open = 1;
+      for (const o of openings) {
+        const side = o.side;
+        const edge = sign => entrant(o.x + (side ? sign : 0), o.z + (side ? 0 : sign));
+        for (const sign of [-1, 1]) {
+          game.env.update(0, edge(sign), leaves, []);
+          const end = edge(-sign), hall = chamber(end.x, end.z);
+          const other = hall === rooms.gym ? game.env.gym.root : spaces.get(hall).objects;
+          check(other.visible, 'Hidden room across ' + o.id + ' from side ' + sign);
+        }
+      }
+      for (const id of Object.keys(leaves)) leaves[id].open = s.leaves[id].open;
+    }
+    const positions = {
+      table: [0, 101.34, 0, -0.37], gym: [0, 90, 0, 0.12], arcade: [0, 60, -1.53, 0.04],
+      court: [3, 49, -0.07, 0.04], stairs: [0, -11, 0, 0.3], tower: [-38, -73, -1.46, 0.21],
+      library: [-44, 47, -0.16, 0], scribe: [-36, -50, 0.04, -0.08], walk: [4, -37, -1.58, 0.03],
+      gallery: [-18, -100, 1.55, 0.03], door: [-0.6, -103.2, 0, 0.02], hall: [0, -108.5, 0, 0.075],
+      office: [-5, -115, 0.72, -0.08], return: [0, -123, Math.PI, 0.08],
+      desk: [0, -117.82, 0, -0.28], letters: [-0.08, -118.6, 0, -0.53, true],
+      drawer: [-5.72, -111, 0, -0.49, true], cabinet: [-6.36, -123, -1.62, 0.1, true],
+      map: [5, -116.81, Math.PI / 2, 0.1], pin: [7.3, -118.85, 1.55, 0, true],
+      brief: [43, 78, -1.5, 0.22], lecture: [-40, 78, 1.5, 0.2], speaker: [34, 75.54, Math.PI, 0.012]
+    };
+    renderer.info.autoReset = false;
+    const frames = {};
+    const rAF = () => new Promise(resolve => requestAnimationFrame(resolve));
+    const round = n => Math.round(n * 10) / 10;
+    const mean = values => values.reduce((a, b) => a + b, 0) / values.length;
+    for (const [label, [x, z, yaw, pitch, flame = false]] of Object.entries(positions)) {
+      if (filter && !filter.includes(label)) continue;
+      check(openFloor(x, z, s.leaves), label + ' sample is blocked');
+      if (label === 'speaker') {
+        s.prizes.push('map');
+        check(present(s, 'map', field), 'Presentation refused');
+        reveal(s, field);
+        s.show = 1.8;
+      } else {
+        s.stage = label === 'table' ? 'planning' : z < -106 ? 'study' : 'scout';
+        s.player = { ...entrant(x, z), yaw, pitch, flame };
+        s.drawer = Number(label === 'drawer');
+        s.elapsed = 35;
+      }
+      const before = JSON.stringify(s);
+      for (const first of [true, false]) {
+        prefs.first = first;
+        const key = label + (first ? '-first' : '-third');
+        for (let n = 0; n < 5; n++) game.render(1 / 15);
+        renderer.info.reset();
+        game.render(1 / 60);
+        const { calls, triangles } = renderer.info.render;
+        const { geometries, textures } = renderer.info.memory;
+        const stats = frames[key] = { calls, triangles, geometries, textures };
+        check(before === JSON.stringify(s), 'Renderer changed the mission in ' + key);
+        check(game.camera.matrixWorld.elements.every(Number.isFinite), 'Invalid camera for ' + key);
+        check(renderer.getContext().getError() === 0, 'WebGL error in ' + key);
+        await window.saveRoom(key);
+        if (!bench || !['table', 'court', 'hall', 'desk', 'speaker'].includes(label)) continue;
+        const dt = [], cpu = [];
+        let last = await rAF();
+        for (let n = 0; n < 64; n++) {
+          const time = await rAF();
+          const then = performance.now();
+          game.render(1 / 60);
+          if (n >= 12) {
+            dt.push(time - last);
+            cpu.push(performance.now() - then);
+          }
+          last = time;
+        }
+        stats.fps = round(1000 / mean(dt));
+        stats.ms95 = round(dt.sort((a, b) => a - b)[Math.floor(dt.length * 0.95)]);
+        stats.cpu = round(mean(cpu));
+      }
+    }
+    game.dispose();
+    check(!scene.children.length, 'Interior retained after disposal');
+    return { frames, setup, quality: prefs.quality };
+  }, { bench, filter });
+  assert.deepEqual([...errors], []);
+  console.log({ kind, touch, setupMs: result.setup, quality: result.quality });
+  console.table(result.frames);
+} finally {
+  await browser?.close();
+  await server?.close();
+}

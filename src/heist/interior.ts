@@ -6,14 +6,84 @@ import { Batch, random, type XYZ } from '../scene/kit';
 import type { Point } from '../sim/course';
 import { Atelier, Frame, gold, half, oak, walnut } from './craft';
 import { portal } from './doors';
+import { assemblyHall } from './halls';
 import { placeProp } from './joinery';
 import { lamps, type Lamp } from './lights';
 import { drape, lintel, shell, wall } from './masonry';
-import { ceiling, chamber, chambers, doors, floorY, openings, props, rugs, walls, type Chamber } from './plan';
+import { ceiling, chamber, chambers, doors, openings, props, rooms, rugs, walls, type Chamber, type Opening } from './plan';
 import { limit, type Leaves } from './space';
 
 const distanceTo = (r: Chamber, p: Point) => Math.hypot(
   Math.max(r.x0 - p.x, 0, p.x - r.x1), Math.max(r.z0 - p.z, 0, p.z - r.z1));
+
+// Keep every room intersected by a possible sightline through the open
+// doorways. Expand the openings by the maximum reach of the chase camera,
+// so standing on a threshold or swapping shoulders never cuts off a room.
+const links = new Map<Chamber, { to: Chamber; opening: Opening }[]>();
+const holders = new Map<Chamber, Set<Chamber>>();
+for (const r of chambers) {
+  links.set(r, []);
+  holders.set(r, new Set([r]));
+}
+for (const wall of walls) if (wall.other) holders.get(wall.other)!.add(wall.owner);
+for (const o of openings) {
+  const dx = o.side ? 0.2 : 0, dz = o.side ? 0 : 0.2;
+  const a = chamber(o.x - dx, o.z - dz)!, b = chamber(o.x + dx, o.z + dz)!;
+  const owner = chamber(o.x, o.z)!;
+  links.get(a)!.push({ to: b, opening: o });
+  links.get(b)!.push({ to: a, opening: o });
+  holders.get(a)!.add(owner);
+  holders.get(b)!.add(owner);
+}
+
+class Sightlines {
+  rooms = new Set<Chamber>();
+  envelopes = new Set<Chamber>();
+  doors = new Set<Opening>();
+  private margin = 0;
+  private chain = new Set<Chamber>();
+
+  update(room: Chamber, player: Point, leaves: Leaves, first: boolean) {
+    this.margin = first ? 0.8 : 5;
+    this.rooms.clear();
+    this.envelopes.clear();
+    this.doors.clear();
+    this.visit(room, player, leaves, -Infinity, Infinity, 0, 0);
+  }
+
+  private visit(room: Chamber, p: Point, leaves: Leaves, low: number, high: number, sx: number, sz: number) {
+    this.rooms.add(room);
+    this.chain.add(room);
+    for (const owner of holders.get(room)!) this.envelopes.add(owner);
+    for (const { to, opening: o } of links.get(room)!) {
+      if (o.door) {
+        this.doors.add(o);
+        if (leaves[o.id].open === 0) continue;
+      }
+      if (this.chain.has(to)) continue;
+      const x = o.x - p.x, z = o.z - p.z;
+      // A straight ray cannot reverse along either axis. A portal
+      // behind every possible camera position cannot be crossed.
+      const dx = o.side ? (o.x === room.x1 ? 1 : -1) : 0;
+      const dz = o.side ? 0 : (o.z === room.z1 ? 1 : -1);
+      if (dx * sx < 0 || dz * sz < 0 || dx * x + dz * z < -this.margin) continue;
+      const d = Math.hypot(x, z), radius = o.width / 2 + this.margin;
+      if (d <= radius) {
+        this.visit(to, p, leaves, low, high, sx, sz);
+        continue;
+      }
+      const spread = Math.asin(radius / d);
+      let heading = Math.atan2(x, z);
+      if (Number.isFinite(low)) {
+        const mid = (low + high) / 2;
+        heading = mid + Math.atan2(Math.sin(heading - mid), Math.cos(heading - mid));
+      }
+      const left = Math.max(low, heading - spread), right = Math.min(high, heading + spread);
+      if (left < right) this.visit(to, p, leaves, left, right, dx || sx, dz || sz);
+    }
+    this.chain.delete(room);
+  }
+}
 
 function fixture(art: Atelier, parent: T.Group, b: Batch, l: Lamp, r: Chamber) {
   const f = new Frame(b, l.x, l.y, l.z);
@@ -120,6 +190,7 @@ export class Interior {
   readonly hand = new T.PointLight(0x469cff, 0, 6, 1.82);
   readonly pool: T.PointLight[];
   readonly gym: ReturnType<typeof buildGym>;
+  private readonly sight = new Sightlines();
   private readonly lightRank = lamps.map((lamp, index) => ({ lamp, index, rank: 0 }));
   private readonly ghostLight = new T.DirectionalLight(0xffdfbd, 0.24);
 
@@ -176,6 +247,7 @@ export class Interior {
     shell(b, r, envelope, art);
     for (const w of walls) if (w.owner === r) wall(b, w);
     for (const o of openings) if (chamber(o.x, o.z) === r) lintel(b, o, envelope, art);
+    if (r.id === 'brief' || r.id === 'lecture') assemblyHall(art, envelope, b, r);
     b.bake(art.kit, envelope);
     for (const prop of props) if (prop.hall === r) placeProp(art, objects, b, prop);
     for (const [x0, x1, z0, z1] of rugs) {
@@ -235,19 +307,27 @@ export class Interior {
     scene.environmentIntensity = presentation ? 0.42 : planning ? 0.22 : 0.115;
     this.fill.intensity = presentation ? 1.41 : planning ? 1.12 : 0.64;
     this.ghostLight.intensity = presentation ? 0.72 : planning ? 0.51 : 0.24;
-    moon.target.position.set(Math.round(p.x), p.y + 1.2, Math.round(p.z));
+    const lecture = r.id === 'brief' || r.id === 'lecture';
+    const radius = lecture ? 26 : 14;
+    if (moon.shadow.camera.right !== radius) {
+      Object.assign(moon.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius });
+      moon.shadow.camera.updateProjectionMatrix();
+    }
+    if (lecture) moon.target.position.set((r.x0 + r.x1) / 2, 3, 85);
+    else moon.target.position.set(Math.round(p.x), p.y + 1.2, Math.round(p.z));
     moon.position.copy(moon.target.position).add(new T.Vector3(6.94, 13.08, -36));
-    this.gym.root.visible = p.z > 36 && Math.abs(p.x) < 36;
+    this.sight.update(r, p, leaves, engine.prefs.first);
+    this.gym.root.visible = this.sight.rooms.has(rooms.gym);
     if (this.gym.root.visible) this.gym.update(time);
     this.motes.material.uniforms.t.value = time;
     for (const [hall, g] of this.spaces) {
       const d = distanceTo(hall, p);
-      g.walls.visible = d < 77;
-      g.objects.visible = d < (engine.prefs.quality > 0 ? 51 : 37);
+      g.walls.visible = this.sight.envelopes.has(hall);
+      g.objects.visible = this.sight.rooms.has(hall) && d < (engine.prefs.quality > 0 ? 51 : 37);
     }
     for (const [i, o] of doors.entries()) {
       const node = this.portals[i];
-      node.root.visible = Math.hypot(o.x - p.x, o.z - p.z) < 61;
+      node.root.visible = this.sight.doors.has(o);
       if (node.root.visible) node.update(leaves[o.id], time);
     }
     for (const q of this.lightRank) {
