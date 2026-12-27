@@ -83,6 +83,8 @@ export class Rig {
   private readonly eyes: Vector3;
   private recoil = 0;
 
+  closeFist?: (side: number, curl: number) => void;
+
   constructor(readonly rider: Rider) {
     const mesh = rider.group.getObjectByName('Eyes') as SkinnedMesh;
     mesh.geometry.computeBoundingBox();
@@ -167,6 +169,7 @@ export class Rig {
     b['Scale' + k].absolute(shoulder.q.clone().slerp(arm.q, 0.74 + 0.26 * lift));
     b['Elbow' + k].absolute(arm.q.clone().slerp(fore.q, 0.5));
     b['Cuff' + k].absolute(fore.q.clone().slerp(hand.q, 0.5));
+    this.closeFist?.(s, curl);
     b['Fingers' + k].local(0, 0, -1.339 * s * curl);
     b['Tips' + k].local(0, 0, -1.616 * s * curl);
     b['Thumb' + k].local(-0.25 * curl, 1.69 * s * curl, -0.84 * s * curl);

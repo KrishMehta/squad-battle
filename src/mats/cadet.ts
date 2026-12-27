@@ -1,7 +1,8 @@
 import * as T from 'three';
 
-import { createRider, type Rider } from '../rider';
+import { createRider, presets, type Rider } from '../rider';
 import { dressHair } from '../rider/hair';
+import { fitFists } from './fists';
 import { matY } from './floor';
 import { bouts, clamp, smooth } from './match';
 import { Rig, v } from './rig';
@@ -148,6 +149,9 @@ export async function fighter(scene: T.Scene, model: number, bout = -1) {
   const rig = new Rig(rider);
   const resources = bout >= 0 ? visitor(rider, bout) : [];
   resources.push(...unarm(rider, model, bout >= 0), ...wrap(rider, model, bout >= 0 ? thread[bout] : 0x272128));
+  const uniform = rider.group.getObjectByName('Uniform') as T.SkinnedMesh;
+  const bare = model >= 6 ? rider.group.getObjectByName('Kit' + model) as T.SkinnedMesh : undefined;
+  rig.closeFist = fitFists(uniform, bare, presets[model].body === 'f');
   const grounded = contacts(scene, rig);
   grounded.hide();
   return {
