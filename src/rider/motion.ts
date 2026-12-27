@@ -205,6 +205,7 @@ export class Motion {
   private previous: RiderState = 'idle';
   private age = 0;
   private jumpSide = 1;
+  private crouchLead = 0;
   private swingAngle = 0;
   private pullAge = 0;
   private landingAge = 0;
@@ -314,8 +315,19 @@ export class Motion {
     // Let the shoulders lead the torso in first person so the collar
     // stays behind the lens when reaching low over a desk.
     const first = pose.reach?.first;
+    // Settle on the foot that was leading as the walk slowed. Keep that
+    // foot in front until the stagger has blended completely into a step.
+    const still =
+      w.crouch && !pose.support && !pose.leftFoot && !pose.rightFoot
+        ? envelope(1.04, 0.05, this.speed) * envelope(0.22, 0.04, abs(slope))
+        : 0;
+    const stagger = still * w.crouch;
+    if (w.crouch && (!stagger || !this.crouchLead)) this.crouchLead = cos(stride) > 0 ? -1 : 1;
     return {
       riding: pose.riding,
+      stagger,
+      still,
+      leadFoot: this.crouchLead,
       leftGrip: pose.leftGrip,
       rightGrip: pose.rightGrip,
       peek: pose.lean ?? 0,
@@ -373,26 +385,32 @@ export class Motion {
     const toeOff = envelope(0.426, 1, push) * (1 - envelope(0.139, 0.612, air));
     let z = span * (push - mix(0.462, 0.383, run) - envelope(0, 1, air));
     z += span * (0.093 + 0.071 * run) * sin(air * tau);
+    const front = side === c.leadFoot;
+    const rear = front ? 0 : c.stagger;
+    const heel = 1.12 * rear;
     const pitch =
-      walk * (0.115 * (1 - envelope(0.02, 0.23, push) + envelope(0.69, 1, air)) - (0.38 + 0.64 * run) * toeOff);
+      -heel + walk * (0.115 * (1 - envelope(0.02, 0.23, push) + envelope(0.69, 1, air)) - (0.38 + 0.64 * run) * toeOff);
     const h = lift * (0.056 + 0.226 * run + 0.051 * sprint) * (1.35 - 0.68 * air) * walk;
     const width = mix(0.116 - 0.045 * walk, 0.054, w.balance);
     const x = side * (width + land * 0.023 + w.crouch * 0.045) - lateral * z;
     z *= 1 - 0.65 * abs(lateral);
     z += side * 0.046 * w.idle;
+    if (c.stagger) z = mix(z, front ? -0.13 : 0.48, c.stagger);
     // A rolling foot pivots around the ball. As the heel rises the ankle
     // travels forward, leaving the toes planted through the push.
     z -= 0.094 * max(0, -sin(pitch)) + 0.121 * (1 - cos(pitch));
     const floor = surface(c.arc, slope, x, z);
     const rollUp = max(0, -sin(pitch)) * 0.134 + max(0, sin(pitch)) * 0.058;
-    const ankle = floor.point.addScaledVector(normalAt(floor.angle), h + boot + rollUp + (c.arc ? 0.003 : 0));
+    // Account for the thickness of the sole as the rear boot turns upright.
+    const pivot = heel ? 0.093 * (1 - cos(heel)) : 0;
+    const ankle = floor.point.addScaledVector(normalAt(floor.angle), h + boot - pivot + rollUp + (c.arc ? 0.003 : 0));
     const result: Step = {
       ankle,
       pitch: pitch + floor.angle,
-      toe: 0.47 * toeOff * walk,
-      yaw: -side * (0.127 - walk * 0.063),
+      toe: 0.47 * toeOff * walk + 0.926 * rear,
+      yaw: -side * (0.127 - walk * 0.063 + 0.097 * rear),
       roll: 0,
-      pole: vec(side * 0.152, sin(slope), -cos(slope))
+      pole: vec(side * (0.152 + 0.042 * c.stagger), sin(slope), -cos(slope))
     };
     if (pose.support && movingFloor(pose.support) && c.grounded > 0.001) {
       const target = settleBoot(
@@ -529,10 +547,14 @@ export class Motion {
   private torso(c: Sample, feet: Step[]) {
     const { t, w, walk, run, sprint, phase, stride, lean, fatigue, breathe, land, pull, press, relief, swing, bar } = c;
     const b = this.bones;
-    const yaw = -0.108 * cos(phase) * walk + 0.051 * sin(c.climbing) * (w.climb + w.rope + w.brace);
+    // Shift toward the leading knee unless a grip or reach sets the torso angle.
+    const shift = c.stagger * (1 - max(c.reach, c.leftGrip?.weight ?? 0, c.rightGrip?.weight ?? 0));
+    const yaw =
+      0.082 * shift * c.leadFoot - 0.108 * cos(phase) * walk + 0.051 * sin(c.climbing) * (w.climb + w.rope + w.brace);
     let sway = sin(stride + 0.45) * 0.029 * walk * (1 - run * 0.47);
     sway += lean * 0.046 + c.stumble * 0.095 * sin(4.2 * t) + 0.038 * w.pull * press;
     sway += (0.007 * sin(0.97 * t) + 0.006 * sin(0.38 * t)) * w.idle + 0.026 * w.win;
+    sway += 0.019 * c.leadFoot * shift;
     const bob = mix(0.894 - 0.022 * cos((stride - 0.24) * 2), 0.874 - 0.042 * cos(phase * 2), run);
     let hipHeight = mix(0.934, bob, walk);
     hipHeight += breathe * 0.38 - land * 0.205 - w.crouch * 0.358 - w.jump * 0.024 - c.stumble * 0.159;
@@ -545,7 +567,7 @@ export class Motion {
     const off =
       0.005 - c.reach * (0.245 + w.crouch * 0.074) +
       0.069 * land +
-      0.127 * w.crouch +
+      0.127 * w.crouch - 0.039 * shift +
       0.035 * w.exhausted +
       0.159 * w.pull * envelope(0.18, 0.45, pull) * (1 - envelope(0.52, 0.72, pull));
     // For a planted stride the foot remains on its contact plane and the
@@ -601,7 +623,7 @@ export class Motion {
       0.106 * sprint +
       0.189 * w.jump +
       0.279 * land +
-      0.657 * w.crouch +
+      0.657 * w.crouch + 0.063 * shift +
       c.reach * (0.773 - 0.46 * w.crouch) +
       0.096 * fatigue +
       0.521 * hardWork +
@@ -822,7 +844,14 @@ export class Motion {
       );
     if (land) wrist.lerp(origin.clone().add(vec(side * 0.187, -0.351, -0.332)), land);
     if (c.stumble) wrist.lerp(origin.clone().add(vec(side * 0.35, -0.322, -0.244 + 0.18 * side)), c.stumble);
-    if (w.crouch) wrist.lerp(vec(side * 0.241, 0.557 + 0.086 * oscillation, -0.279 - 0.137 * oscillation), w.crouch);
+    if (w.crouch) {
+      const low = vec(side * 0.241, 0.557 + 0.086 * oscillation, -0.279 - 0.137 * oscillation);
+      if (c.still) {
+        const front = side === c.leadFoot;
+        low.lerp(vec(side * 0.283, (front ? 0.678 : 0.579) + breathe, front ? -0.327 : -0.225), c.still);
+      }
+      wrist.lerp(low, w.crouch);
+    }
     if (w.slide) wrist.lerp(vec(side * 0.272, side > 0 ? 0.162 : 0.411, side > 0 ? 0.185 : -0.138), w.slide);
     if (w.pull)
       wrist.lerp(
