@@ -102,6 +102,10 @@ function scarf(b: Batch, color: number, formal = false) {
   const fit: Tailor = (p, a, i) => {
     p[1] += 0.009 * Math.sin(a * 3 + i * 0.72) + 0.037 * Math.cos(a);
     p[2] += 0.004 * Math.cos(7 * a + i * 0.27);
+    if (!formal) {
+      p[2] -= Math.max(0, Math.cos(a)) * 0.042;
+      p[1] -= Math.max(0, Math.cos(a)) * 0.031;
+    }
   };
   shell(b, 'paint', color, [
     [0.168, 0.156, 0.154, 0.007], [0.189, 0.15, 0.157, 0.006],

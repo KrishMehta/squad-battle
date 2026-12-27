@@ -6,7 +6,7 @@ import { angle, heading, limit } from '../space';
 import type { Operation } from '../state';
 import type { Actor, Contacts, Identity, View } from './actor';
 import { focus } from './gestures';
-import type { Wardrobe } from './livery';
+import { shell, type Wardrobe } from './livery';
 
 const gold = 0xf6c781;
 const red = 0x9e271f;
@@ -47,16 +47,43 @@ function buckles(b: Batch) {
 }
 
 function jacket(b: Batch) {
-  const blue = 0x1f283b;
-  b.box('paint', [0, -0.174, 0], [0.411, 0.468, 0.134], 0.054, blue);
-  b.rod('paint', [0, 0.025, 0], [0, 0.101, 0], 0.114, 17, 0x101828, 0.86);
-  b.rod('paint', [0, -0.382, 0], [0, -0.326, 0], 0.222, 16, 0x221c25, 0.91);
+  const blue = 0x343b50, leather = 0x181620, trim = 0x94583f;
+  // The lining is visible along the collar. Taper the folded hide through
+  // the waist and let the hanging sleeves fall a little below the hem.
+  shell(b, 'paint', blue, [
+    [-0.448, 0.19, 0.07], [-0.428, 0.188, 0.066], [-0.34, 0.171, 0.062],
+    [-0.221, 0.179, 0.073], [-0.105, 0.203, 0.081], [-0.033, 0.216, 0.069],
+    [0.008, 0.196, 0.06], [0.032, 0.117, 0.047], [0.034, 0.081, 0.036]
+  ], Math.PI, (p, a, i) => {
+    p[1] += 0.006 * Math.cos(4 * a);
+    p[2] += (0.006 + (8 - i) * 0.0012) * Math.sin(6 * a + 0.07 * i);
+  });
+  shell(b, 'paint', leather, [[-0.4, 0.19, 0.08], [-0.346, 0.184, 0.077]]);
+  shell(b, 'paint', leather, [
+    [0.027, 0.1, 0.053], [0.079, 0.087, 0.042], [0.079, 0.077, 0.028]
+  ]);
+  shell(b, 'paint', red, [[0.062, 0.072, 0.024], [0.079, 0.078, 0.031]]);
   for (const s of sides) {
-    b.box('paint', [s * 0.224, -0.16, 0], [0.113, 0.414, 0.144], 0.034, blue, [0, 0, s * 0.153]);
-    b.box('paint', [s * 0.24, -0.339, 0], [0.122, 0.079, 0.146], 0.015, 0x161621);
-    b.rod('brass', [s * 0.133, 0.049, -0.058], [s * 0.035, -0.125, -0.068], 0.004, 5, gold);
+    shell(b, 'paint', blue, [
+      [-0.477, 0.042, 0.039], [-0.319, 0.051, 0.043], [-0.257, 0.049, 0.052],
+      [-0.237, 0.054, 0.048], [-0.112, 0.071, 0.06], [-0.041, 0.07, 0.058],
+      [0.013, 0.055, 0.038], [0.019, 0.017, 0.016]
+    ], Math.PI, (p, a) => {
+      p[0] += s * (0.214 - p[1] * 0.128);
+      p[2] += Math.sin(4 * a + 5 * p[1]) * 0.007;
+    }, 22);
+    b.rod('paint', [s * 0.265, -0.411, 0], [s * 0.276, -0.488, 0], 0.055, 16, leather, 0.89);
+    b.rod('paint', [s * 0.268, -0.423, 0], [s * 0.269, -0.434, 0], 0.057, 16, trim);
+    b.beam('paint', [s * 0.089, 0.049, -0.052], [s * 0.019, -0.125, -0.088], 0.044, 0.014, 0.002, leather);
+    b.rod('brass', [s * 0.099, 0.044, -0.063], [s * 0.029, -0.125, -0.098], 0.003, 5, gold);
   }
-  for (let i = 0; i < 4; i++) b.box('brass', [0, -0.133 - i * 0.048, -0.071], [0.063, 0.012, 0.006], 0, gold);
+  for (let i = 0; i < 4; i++) {
+    const y = -0.149 - i * 0.054;
+    b.box('paint', [0, y, -0.084], [0.091, 0.023, 0.013], 0.004, leather);
+    for (const s of sides) b.rod('brass', [s * 0.032, y, -0.093], [s * 0.032, y, -0.086], 0.006, 7, gold);
+  }
+  b.box('brass', [0, -0.374, -0.081], [0.059, 0.043, 0.015], 0.003, gold);
+  b.box('paint', [0, -0.374, -0.092], [0.044, 0.027, 0.008], 0.002, leather);
 }
 
 function orders(b: Batch) {
@@ -94,15 +121,28 @@ export function speaker(actor: Actor, prop: T.Group, i: number, s: Operation, vi
     return;
   }
   const target = focus(judges[1]);
-  const yaw = heading(mount, target) + 0.86;
+  const lift = T.MathUtils.smoothstep(s.show, 0.14, 1.16) * (1 - T.MathUtils.smoothstep(s.show, 6.47, 7.26));
+  const yaw = heading(mount, target) + 0.828 + lift * (0.233 + 0.102 * Math.sin(s.show * 1.44));
   const next = actor.place(view, mount, yaw, dt, contacts);
   if (next < 0) return;
   const pose: RiderPose = { state: 'idle' };
-  const height = (i === 1 ? 1.436 : 1.284) + 0.031 * Math.sin(view.now * 3.67);
-  prop.position.set(0, height, -0.396);
-  const half = [0.147, 0.223, 0.151, 0.191][i];
-  for (const side of sides) actor.hand(pose, side, side * half, height, -0.393, 1,
-    [-side * 0.23, i === 0 ? -1 : 0.67, -0.82], [-side, 0.09, 0], i === 0 || i === 3 ? 0.69 : 0.374);
+  const height = (i === 1 ? 1.232 : 1.126) + lift * 0.207 + 0.014 * Math.sin(view.now * 3.67);
+  const reach = -0.318 - lift * 0.103;
+  const turn = -0.209 - lift * (0.133 + Math.sin(s.show * 2.21) * 0.089);
+  prop.position.set(0, height, reach);
+  prop.rotation.y = turn;
+  const half = [0.147, 0.194, 0.157, 0.191][i];
+  for (const side of sides) {
+    const x = Math.cos(turn) * side * half;
+    const z = reach - Math.sin(turn) * side * half;
+    if (i === 3) {
+      actor.hand(pose, side, x, height - 0.041, z - 0.002, 1, [0, 0.32, -0.91], [0, 0.93, 0.22], 0.46);
+    } else {
+      actor.hand(pose, side, x, height, z, 1, [-side * 0.23, i === 0 ? -1 : 0.67, -0.82],
+        [-side, 0.09, 0], i === 0 ? 0.69 : 0.374);
+    }
+  }
+  actor.nod = -0.069 * Math.sin(3.76 * s.show + i) - 0.19 * (1 - lift);
   actor.pose(next, pose, target, true);
 }
 
@@ -118,7 +158,7 @@ export function judge(actor: Actor, i: number, s: Operation, view: View, contact
   // in the next room takes the commandant behind the wall of the hall.
   const exit = briefing ? Math.max(0, s.intro - 10.18) : 0;
   const step = Math.max(0, exit - 0.46) * 1.81;
-  const radius = 2.75;
+  const radius = 1.28;
   const turn = limit((step - 5.14) / radius, 0, Math.PI / 2);
   const pos = presenting ? judges[i] : {
     x: 0.79 + radius * (1 - Math.cos(turn)) + Math.max(0, step - 5.14 - radius * turn),
