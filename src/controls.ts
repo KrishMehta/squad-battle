@@ -58,6 +58,7 @@ const labels: Record<Device, Record<string, string>> = {
   }
 };
 export function buttonName(key: string, leg: Leg, device: Device) {
+  if (key === 'rotate') return labels[device].look;
   if (device === 'pad' && key === 'use' && leg === 'race') return 'X';
   if (device === 'pad' && key === 'skip' && leg === 'mats') return 'D-pad ↓';
   if (device === 'keys' && key === 'skip' && leg === 'heist') return 'G';
@@ -305,6 +306,8 @@ export class Controls {
         h.nav(nav);
       }
       this.lastNav = nav;
+      // The left stick navigates choices. Only the right stick turns the paper.
+      if (layer === 'panel') this.analog[0] = this.analog[1] = 0;
     }
     for (let i = 0; i < p.buttons.length; i++) {
       if (!held(i)) {
@@ -324,7 +327,7 @@ export class Controls {
           if (i === 4 || i === 5) h.act(i === 4 ? 'galleryBack' : 'galleryNext');
           if (i === 3) h.act('spin');
           if (i === 2) h.act('zoom');
-        } else if (i === 9 || layer === 'panel' && (i === 12 || i === 15)) this.press('pad' + i, shared[i]);
+        } else if (i === 9 || layer === 'panel' && (i === 11 || i === 12 || i === 15)) this.press('pad' + i, shared[i]);
       } else this.press('pad' + i, pad[h.stage()][i] ?? shared[i]);
     }
   }

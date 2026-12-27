@@ -37,10 +37,12 @@ export class Overlay {
     this.level = -1;
   }
 
-  private controls(leg: Leg, prefs: Preferences, menu: boolean, intro: boolean) {
+  private controls(leg: Leg, prefs: Preferences, panel: string, intro: boolean) {
     const active = prefs.device === 'touch';
     this.touch.hidden = !active;
-    const stamp = [leg, active, menu, intro].join('/');
+    const menu = !!panel;
+    const inspect = panel === 'inspect';
+    const stamp = [leg, active, menu, inspect, intro].join('/');
     if (!active || stamp === this.layout) return;
     this.layout = stamp;
     const key = (name: string) => hold(name, buttonName(name, leg, 'touch'));
@@ -48,7 +50,7 @@ export class Overlay {
     const centre = hold('centre', 'Centre', icons.diamond);
     this.touch.innerHTML = '<div class="lens">' +
       hold('pause', 'Pause', icons.pause) + hold('view', 'Switch view', icons.view) +
-      (menu ? '' : centre + hold('shoulder', 'Switch shoulder', icons.arrow) +
+      (inspect ? centre : menu ? '' : centre + hold('shoulder', 'Switch shoulder', icons.arrow) +
         (leg === 'heist' ? hold('plan', 'Plan', icons.map) : '')) +
       '</div>' + (menu ? '' : '<div class="stick" data-hold="stick"><i></i></div>' + cast +
         '<div class="actions primary">' + touchActions[leg].map(key).join('') + '</div>' +
@@ -94,7 +96,7 @@ export class Overlay {
 
   draw(leg: Leg, prefs: Preferences, data: Hud, camera: PerspectiveCamera, panel: string) {
     const open = !!panel, small = prefs.immersive;
-    this.controls(leg, prefs, open, !!data.prompt?.includes('{skip}'));
+    this.controls(leg, prefs, panel, !!data.prompt?.includes('{skip}'));
     this.root.hidden = false;
     this.root.className = 'stage-' + leg + (small ? ' immersive' : '') + (open ? ' dialogue ' + panel : '');
     const fmt = (text?: string) => text ? kbd(text, leg, prefs.device) : '';

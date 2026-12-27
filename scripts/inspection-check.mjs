@@ -1,0 +1,112 @@
+// node --import tsx scripts/inspection-check.mjs http://127.0.0.1:5173/
+// Resume an actual document pickup in a fresh browser profile. Read the game
+// save at each pause so the same checks can run against the published HTML.
+import assert from 'node:assert/strict';
+import { chromium, firefox, webkit } from 'playwright';
+
+import { namespace } from '../src/archive.ts';
+import { newRun } from '../src/campaign.ts';
+import { journey } from './heist-journey.ts';
+import { frames, gamepad, touchPoint } from './input-devices.mjs';
+
+const url = process.argv[2] || 'http://127.0.0.1:5173/';
+const name = process.env.BROWSER || 'chrome';
+const run = newRun('story', 'heist', 0, 'standard', 8);
+journey(run, { route: 'east', style: 'quiet', exit: 'same', diversion: true }, [], (s, cmd) => {
+  if (cmd.frame === 'file-sealed') run.resume = structuredClone(s);
+});
+assert.equal(run.resume?.page, 'inspect');
+assert.equal(run.resume?.file, 'sealed');
+
+const browser = name === 'webkit' ? await webkit.launch() : name === 'firefox' ? await firefox.launch() :
+  await chromium.launch({
+    channel: name === 'chromium' ? undefined : name,
+    args: process.platform === 'darwin' ? ['--use-angle=metal'] : []
+  });
+
+async function inspect(touch) {
+  const page = await browser.newPage({
+    viewport: touch ? { width: 844, height: 390 } : { width: 1334, height: 810 },
+    isMobile: touch && name !== 'firefox', hasTouch: touch
+  });
+  try {
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.addInitScript(({ key, run }) => {
+      localStorage.setItem(key, JSON.stringify({ slots: { story: run }, last: 'story' }));
+    }, { key: namespace, run });
+    const pad = touch ? null : await gamepad(page);
+    const choose = async key => {
+      const button = page.locator('[data-key="' + key + '"]:visible');
+      if (touch) await button.tap();
+      else await button.click();
+    };
+    const tap = async key => {
+      const p = await touchPoint(page, key);
+      await page.touchscreen.tap(p.x, p.y);
+    };
+    const panel = page.locator('#dialog.pg-inspect:not([hidden])');
+    const verify = async (label, predicate) => {
+      await frames(page, 4);
+      if (touch) await tap('pause');
+      else await page.keyboard.press('p');
+      await page.locator('#menu.pause').waitFor();
+      const s = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).slots.story.resume, namespace);
+      assert.equal(s.page, 'inspect');
+      assert.equal(s.file, 'sealed');
+      assert.ok(predicate(s), label + ' at ' + [s.angle, s.tilt]);
+      await choose('resume');
+      await panel.waitFor();
+      await frames(page);
+    };
+    const reset = s => s.angle === 0 && s.tilt === 0;
+    const turned = s => Math.abs(s.angle) > 0.03;
+    await page.goto(url);
+    await choose('slots');
+    await choose('load/story');
+    await panel.waitFor();
+    await frames(page, 6);
+    if (touch) {
+      await choose('spin');
+      await verify('Rotate on touch', turned);
+      await tap('centre');
+      await verify('Centre returns the letter to its starting angle', reset);
+      await tap('view');
+      await choose('spin');
+      await tap('centre');
+      await verify('Third person touch reset', reset);
+    } else {
+      await page.keyboard.down('d');
+      await frames(page, 6);
+      await page.keyboard.up('d');
+      await verify('Keyboard rotation', turned);
+      await page.keyboard.press('z');
+      await verify('Keyboard reset', reset);
+      await pad.hold([], [0.9, 0, 0, 0]);
+      await frames(page, 6);
+      await pad.hold();
+      await verify('Navigating choices must leave the letter still', reset);
+      for (const view of ['first', 'third']) {
+        if (view === 'third') await pad.tap(12);
+        await pad.hold([], [0, 0, 0.95, -0.75]);
+        await frames(page, 6);
+        await pad.hold();
+        assert.match(await panel.locator('footer').innerText(), /right stick/i);
+        await verify('Right stick in ' + view, s => turned(s) && s.tilt > 0.01);
+        await pad.tap(11);
+        await verify('Right stick click in ' + view, reset);
+      }
+    }
+    assert.deepEqual(errors, []);
+    console.log(name, touch ? 'touch' : 'keyboard and controller', 'document rotation, reset and both views passed');
+  } finally {
+    await page.close();
+  }
+}
+
+try {
+  await inspect(false);
+  await inspect(true);
+} finally {
+  await browser.close();
+}

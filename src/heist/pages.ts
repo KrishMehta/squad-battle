@@ -101,7 +101,7 @@ export function pageFor(s: Operation, first = true, read = false): Prompt | unde
         tag: f.author, heading: f.name, body: readable ? f.text : undefined,
         choices: [action('back', s.returnPage ? 'Put away' : 'Keep in notes', undefined, true),
           action('text', readable ? 'Hide text' : 'Read text'), action('zoom', s.zoom ? 'Lower' : 'Closer'), action('spin', 'Rotate')],
-        hint: 'Drag to inspect  ·  {centre}  Reset'
+        hint: '{rotate} to inspect  ·  {centre}  Reset'
       };
     }
     case 'ward': {
