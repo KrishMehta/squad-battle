@@ -59,6 +59,7 @@ export async function createWorld(scene: Scene, quality: number) {
     flow,
     night,
     castle: castle.group,
+    ridges: range.meshes,
     samples: land.samples,
     shade: land.shade,
     update(_dt: number, time: number, camera: PerspectiveCamera) {

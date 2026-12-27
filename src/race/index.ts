@@ -13,6 +13,17 @@ import { Standards } from './standards';
 import { RaceTerrain } from './terrain';
 import { buildWatch } from './watch';
 
+// The launch camera turns past the climbing face and the far ridges.
+// Upload their maps while the riders load, before the camera moves.
+function prepareTakeoff({ stage, renderer }: Engine) {
+  for (const name of ['bark', 'fault', 'grit'] as const) {
+    const { map, normalMap } = stage.kit.mat[name];
+    if (map) renderer.initTexture(map);
+    if (normalMap) renderer.initTexture(normalMap);
+  }
+  for (const ridge of stage.world.ridges) renderer.initTexture(ridge.material.uniforms.radiance.value);
+}
+
 export async function createRace(engine: Engine, setup: Setup): Promise<Activity> {
   const { stage, grade, flock, lens, air, prefs } = engine;
   const { camera } = lens;
@@ -20,8 +31,10 @@ export async function createRace(engine: Engine, setup: Setup): Promise<Activity
   const land = new RaceTerrain(engine.land, new Int16Array(data));
   const run = new Race(land, setup, (...args) => engine.cue(...args), announce => engine.checkpoint(announce));
   const { s, heat } = run;
-  await Promise.all([flock.select(setup.rider), flock.prepare(heat.positions.map(p => p.model))]);
-  const passes = buildPasses(stage.scene, stage.world.flow, land, stage.kit);
+  const riders = Promise.all([flock.select(setup.rider), flock.prepare(heat.positions.map(p => p.model))]);
+  if (run.launching) prepareTakeoff(engine);
+  await riders;
+  const passes = buildPasses(stage, land);
   const watch = buildWatch(stage.scene, stage.kit, land);
   const standards = new Standards(stage.scene, stage.kit, land);
   const rider = new Riding(flock.hero, stage.kit);

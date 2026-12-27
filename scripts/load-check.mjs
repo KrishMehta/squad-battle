@@ -4,10 +4,13 @@ import assert from 'node:assert/strict';
 
 import { chromium, firefox, webkit } from 'playwright';
 
+import { summarise } from './play-profile.mjs';
 import { serve } from './serve.mjs';
 
 const name = process.env.BROWSER ?? 'chrome';
 const touch = process.env.PHONE === '1';
+const takeoff = process.env.TAKEOFF;
+if (takeoff) assert.ok(['first', 'third'].includes(takeoff));
 const kernel = name === 'webkit' ? webkit : name === 'firefox' ? firefox : chromium;
 const launch = kernel === chromium ? {
   channel: name === 'chromium' ? undefined : name, args: process.platform === 'darwin' ? ['--use-angle=metal'] : []
@@ -60,6 +63,13 @@ try {
     assert.equal(report[label].audio, 0, 'Wait for a user action before loading audio');
     assert.ok(report[label].artwork > 0);
   }
+  if (takeoff) {
+    await click('settings');
+    await click('tab/Camera');
+    if (takeoff === 'first') await click('view/race');
+    assert.match(await page.locator('#menu [data-key="view/race"]').innerText(), new RegExp(takeoff + ' person', 'i'));
+    await click('back');
+  }
   for (const leg of ['race', 'mats', 'heist']) {
     if (leg === 'mats') {
       await click('practice');
@@ -68,6 +78,24 @@ try {
     const start = await page.evaluate(() => performance.now());
     await click({ race: 'begin', mats: 'start/practice', heist: 'start/trial' }[leg]);
     await measure(leg, '#hud.stage-' + leg + ':not([hidden])', start);
+    if (leg === 'race' && takeoff) {
+      // Include the camera turn across the climbing face and the handover
+      // to the selected view. Use the same observation on production.
+      const intervals = await page.evaluate(async () => {
+        const start = await new Promise(requestAnimationFrame);
+        let last = start;
+        const times = [];
+        while (last - start < 12000) {
+          const next = await new Promise(requestAnimationFrame);
+          times.push(next - last);
+          last = next;
+        }
+        return times;
+      });
+      assert.match(await page.locator('#hud').textContent(), /m\/s/);
+      report.takeoff = { view: takeoff, ...summarise(intervals) };
+      console.log('takeoff', JSON.stringify(report.takeoff));
+    }
     await page.keyboard.press('p');
     await wait('#menu.pause');
     await click('home');

@@ -1,7 +1,8 @@
 import * as T from 'three';
 
 import type { Air } from '../scene/air';
-import { random, type Kit } from '../scene/kit';
+import type { Stage } from '../scene/stage';
+import { random } from '../scene/kit';
 import { clamp, ease, TAU } from '../sim/course';
 import { atmosphere, distantVertex, finish } from '../world/atmosphere';
 import type { RaceTerrain } from './terrain';
@@ -110,11 +111,11 @@ function cloudBanks() {
   });
 }
 
-export function buildPasses(scene: T.Scene, flow: T.Texture, land: RaceTerrain, kit: Kit) {
+export function buildPasses(stage: Stage, land: RaceTerrain) {
+  const { scene, kit, world: { flow, ridges } } = stage;
   const source = scene.getObjectByName('Fir, spruce and larch 5') as T.Mesh;
   const banks = cloudBanks();
-  const layers = Array.from({ length: 6 }, (_, i) => {
-    const mesh = scene.getObjectByName('High alpine ridgeline ' + i) as T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
+  const layers = ridges.map((mesh, i) => {
     const original = mesh.material;
     // Share the radiance uniform itself so live quality changes still
     // replace the correct texture, even when the player is in this leg.
