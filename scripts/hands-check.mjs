@@ -229,6 +229,8 @@ try {
     for (let i = 0; i < 268; i++) game.step(1 / 120, wheel);
     check(s.valve?.frozen, 'The wheel did not freeze');
     capture('ice');
+    custom('ice-away', 'ice', s => { s.player = entrant(44, -39); s.time += 35; });
+    custom('ice-return', 'ice', s => { s.time += 180; });
     // The night pass is a one-use way to talk through a real challenge.
     restore('file-decree');
     s.page = '';
@@ -381,18 +383,26 @@ try {
             }
           }
         }
-        if (s.valve) {
+        const valve = scene.getObjectByName(dossier.pump.name);
+        if (name === 'ice-away') check(!valve.visible, 'The distant bench was not culled');
+        if (['valve', 'ice', 'ice-return', 'steam', 'wheel', 'extended', 'turn-wheel', 'grasp-wheel'].includes(name)) {
+          check(valve.visible, 'Missing valve in ' + name);
+        }
+        if (s.valve && valve.visible) {
           const hub = scene.getObjectByName('Valve handwheel');
           const needle = scene.getObjectByName('Pressure needle');
           const cloud = scene.getObjectByName('Escaping steam');
           const frost = scene.getObjectByName('Rime on the valve');
           const grip = hub.localToWorld(hero.position.clone().set(0, 0.354, 0.219));
           info.grip = at('FingersR').sub(grip).toArray().map(round);
-          if (s.reach) check(Math.hypot(...info.grip) < 0.048, name + ' lost grip on the wheel');
+          if (s.reach?.x === dossier.pump.x && s.reach.z === dossier.pump.z) {
+            check(Math.hypot(...info.grip) < 0.048, name + ' lost grip on the wheel');
+          }
           info.needle = round(needle.rotation.z);
           check(frost.visible === s.valve.frozen, 'Ice on the wrong valve');
           if (name === 'steam') check(cloud.visible && info.needle > 1.4, 'No steam or pressure drop');
-          if (name === 'ice') check(info.needle > 1.4, 'Frozen valve still hot');
+          if (name === 'ice' || name === 'ice-return') check(info.needle > 1.4, 'Frozen valve still hot');
+          if (name === 'ice-return') check(frost.visible && !cloud.visible, 'Cooling effect replayed on return');
         }
         if (roll.visible) info.roll = screen(roll.position);
         if (glow.visible) info.glow = screen(glow.position);
