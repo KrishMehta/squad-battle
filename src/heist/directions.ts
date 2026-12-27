@@ -97,7 +97,7 @@ export function objective(s: Operation): Goal {
 }
 
 function prerequisite(s: Operation, gate: Opening): Goal | undefined {
-  if (gate.id === 'east' && !s.items.includes('pump')) return ['Turn the steam valve or ask Ridoc for ice', dossier.pump];
+  if (gate.id === 'east' && !s.items.includes('pump')) return ['Turn the valve or signal Ridoc', dossier.pump];
   if (s.items.includes('key') || s.items.includes('requisition')) return;
   if (gate.id === 'west') return ['Find the key on the western desk', dossier.key];
   if (gate.id === 'servants') return ['Look for the stair key at the back desk', dossier.requisition];

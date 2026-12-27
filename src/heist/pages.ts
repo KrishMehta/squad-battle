@@ -1,5 +1,5 @@
 import { leads, nextClue, sheetReady } from './brief';
-import { returning } from './directions';
+import { course } from './directions';
 import { fieldPrompt } from './field-pages';
 import { targetName } from './focus';
 import { dossier, posts, prizes } from './intelligence';
@@ -57,8 +57,7 @@ export function pageFor(s: Operation, first = true, read = false): Prompt | unde
     case 'map':
       return {
         tag: 'Basgiath  /  ' + room.name, heading: 'Command levels', art: 'floor',
-        body: returning(s) ? 'Take ' + prizes[plan.target].title.toLowerCase() + ' to the lectern at Battle Brief.' :
-          nextClue(s)?.title ?? approach[plan.entry],
+        body: plan.set ? course(s).goal[0] : nextClue(s)?.title ?? approach[plan.entry],
         choices: [search, action('notes', 'Evidence', String(s.read.length)), action('target', 'Objective', prizes[plan.target].title), action('entry', 'Way in', plan.entry),
           action('exit', 'Way out', plan.exit), plan.set ? action('signal', 'Squad orders') : action('plan', 'Planning'),
           action('back', 'Fold the plan', undefined, true)],
