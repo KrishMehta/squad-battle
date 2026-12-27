@@ -187,3 +187,28 @@ test('A judges’ decision uses falls first, then clean contact, with no fixed s
   const invalid = startMatch({ ...options, restored: { phase: 'award', revision: 1, bout: 3 } });
   assert.deepEqual(invalid, match(options));
 });
+
+test('A full keyboard replay can win each challenge and finish with Liam’s leg lock', async () => {
+  const { matControls } = await import('../scripts/mats-player.mjs');
+  const s = match({ ...options, seed: 8 });
+  const phases = new Set();
+  for (let i = 0; i < 5000 && s.phase !== 'done'; i++) {
+    phases.add(s.phase);
+    const keys = matControls(s);
+    const input = { ...idleInput(), ...keys, held: new Set(keys.held), pressed: new Set(keys.pressed) };
+    steps(s, 20, input);
+    for (const f of s.players) {
+      assert.ok(Number.isFinite(f.yaw));
+      assert.ok(f.stamina >= 0 && f.stamina <= 100);
+      assert.ok(f.balance >= 0 && f.balance <= 100);
+      assert.ok(radius(f) <= edge + 0.13);
+    }
+  }
+  assert.equal(s.phase, 'done');
+  assert.deepEqual(s.results.map(r => r.winner), [0, 0, 0, 0]);
+  assert.equal(s.results[3].finish, 'Leg lock');
+  assert.ok(s.record.counters > 0 && s.record.throws > 0 && s.record.pins > 0);
+  for (const phase of ['entry', 'fight', 'tie', 'throw', 'pin', 'rise', 'award']) assert.ok(phases.has(phase));
+  const elapsed = s.results.reduce((t, r) => t + r.seconds, 0);
+  assert.ok(Math.abs(elapsed - s.active) < 1e-6);
+});
