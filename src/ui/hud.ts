@@ -19,6 +19,8 @@ export class Overlay {
   private last = '';
   private marker = document.createElement('div');
   private target = new Vector3();
+  private guideLayout = '';
+  private guideBounds: { left: number; right: number; limit: number; above: boolean }[] = [];
   private level = -1;
 
   constructor() {
@@ -30,7 +32,7 @@ export class Overlay {
 
   clear() {
     this.root.hidden = this.touch.hidden = true;
-    this.layout = this.last = '';
+    this.layout = this.last = this.guideLayout = '';
     el('edge').style.opacity = '0';
     this.level = -1;
   }
@@ -51,6 +53,43 @@ export class Overlay {
       '</div>' + (menu ? '' : '<div class="stick" data-hold="stick"><i></i></div>' + cast +
         '<div class="actions primary">' + touchActions[leg].map(key).join('') + '</div>' +
         (intro ? hold('skip', 'Skip', '', 'skip') : ''));
+  }
+
+  // Keep the direction indicator clear of the actual text and controls.
+  // Measure only when their layout changes, never for each tick of a gauge.
+  private guideY(x: number, y: number, data: Hud) {
+    const layout = [this.layout, this.touch.hidden, this.root.className, innerWidth, innerHeight, data.title, data.objective,
+      data.detail, data.speaker, data.speech, data.prompt, data.hint, data.meters?.map(m => m.label)].join('|');
+    if (this.guideLayout !== layout) {
+      this.guideLayout = layout;
+      const mark = this.marker.getBoundingClientRect();
+      const dx = mark.width / 2 + 5, dy = mark.height / 2 + 6;
+      this.guideBounds.length = 0;
+      const reserve = (root: HTMLElement, selector: string, above: boolean) => {
+        for (const item of root.querySelectorAll(selector)) {
+          const box = item.getBoundingClientRect();
+          if (!box.width || !box.height) continue;
+          this.guideBounds.push({
+            left: (box.left - dx) * 100 / innerWidth, right: (box.right + dx) * 100 / innerWidth,
+            limit: (above ? box.bottom + dy : box.top - dy) * 100 / innerHeight, above
+          });
+        }
+      };
+      reserve(this.root, '.place, .time', true);
+      reserve(this.root, '.foot, .meters', false);
+      if (innerWidth <= innerHeight) reserve(el('game'), '#turn', true);
+      if (!this.touch.hidden) {
+        reserve(this.touch, '.lens', true);
+        reserve(this.touch, '.stick, .actions', false);
+      }
+    }
+    let top = 0, bottom = 100;
+    for (const box of this.guideBounds) {
+      if (x < box.left || x > box.right) continue;
+      if (box.above) top = Math.max(top, box.limit);
+      else bottom = Math.min(bottom, box.limit);
+    }
+    return Math.max(top, Math.min(y, bottom));
   }
 
   draw(leg: Leg, prefs: Preferences, data: Hud, camera: PerspectiveCamera, panel: string) {
@@ -89,10 +128,14 @@ export class Overlay {
       const edge = Math.max(1, Math.abs(point.x) / 0.85, Math.abs(point.y) / 0.67);
       const x = (point.x / edge + 1) * 50;
       const y = (1 - point.y / edge) * 50;
-      Object.assign(this.marker.style, { left: x + '%', top: y + '%' });
-      this.marker.className = behind || edge > 1 ? 'outside' : '';
-      this.marker.style.setProperty('--angle', Math.atan2(-point.y * innerHeight, point.x * innerWidth) + 'rad');
-      this.marker.lastElementChild!.textContent = mark.label;
+      const label = this.marker.lastElementChild!;
+      if (label.textContent !== mark.label) label.textContent = mark.label;
+      const top = leg === 'heist' ? this.guideY(x, y, data) : y;
+      const displaced = top !== y && !behind && edge <= 1;
+      Object.assign(this.marker.style, { left: x + '%', top: top + '%' });
+      this.marker.className = behind || edge > 1 || displaced ? 'outside' : '';
+      const angle = displaced ? Math.sign(y - top) * Math.PI / 2 : Math.atan2(-point.y * innerHeight, point.x * innerWidth);
+      this.marker.style.setProperty('--angle', angle + 'rad');
     }
   }
 }

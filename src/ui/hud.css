@@ -89,7 +89,9 @@ kbd {
 .immersive .gauge:not(.red) { display: none; }
 .dialogue .time { left: var(--left); right: auto; text-align: left; }
 .dialogue .foot { left: 4.8%; right: 42%; }
-#touch {
+#touch, #hud.stage-heist {
+  --lens-size: clamp(36px, 4.8vw, 50px);
+  --aux-size: clamp(40px, min(5.65vw, 12.4vh), 66px);
   --diameter: clamp(44px, min(7.1vw, 14.5vh), 78px);
   --gap: .44rem;
   --stick-size: clamp(102px, min(16vw, 31.4vh), 185px);
@@ -112,7 +114,7 @@ kbd {
 #touch button[data-held] { border-color: #f5dcad; background: #8e6b44b5; }
 .lens, .actions, .stick, #touch .skip { position: absolute; }
 .lens { left: 50%; transform: translateX(-50%); top: max(8px, env(safe-area-inset-top)); display: flex; gap: var(--gap); }
-#touch .lens button { width: clamp(36px, 4.8vw, 50px); height: clamp(36px, 4.8vw, 50px); font-size: 16px; background: #040a1366; }
+#touch .lens button { width: var(--lens-size); height: var(--lens-size); font-size: 16px; background: #040a1366; }
 #touch .stick {
   width: var(--stick-size);
   height: var(--stick-size);
@@ -129,7 +131,7 @@ kbd {
   left: calc(var(--left) + var(--stick-size) + var(--gap));
   right: auto;
   grid-template-columns: repeat(2, var(--diameter));
-  --diameter: clamp(40px, min(5.65vw, 12.4vh), 66px);
+  --diameter: var(--aux-size);
 }
 #touch .skip { right: var(--right); bottom: calc(var(--lift) + 2 * (var(--diameter) + var(--gap))); }
 [data-input="touch"] #hud { font-size: clamp(14px, 1.93vw, 24px); }
@@ -142,12 +144,41 @@ kbd {
 [data-input="touch"] .place { max-width: 32%; }
 [data-input="touch"] .time { max-width: 29%; }
 [data-input="touch"] #hud:not(.dialogue) .foot { inset-inline: 28%; bottom: max(2vh, env(safe-area-inset-bottom)); }
-[data-input="touch"] .stage-heist:not(.dialogue) .foot { left: 35% !important; }
+[data-input="touch"] #hud.stage-heist:not(.dialogue) .foot {
+  left: max(32vw, var(--left) + var(--stick-size) + 2 * var(--aux-size) + 2 * var(--gap) + .5em);
+  right: max(25vw, var(--right) + 3 * var(--diameter) + 2 * var(--gap) + .5em);
+}
+[data-input="touch"] #hud.stage-heist:not(.dialogue) :is(.place, .time) {
+  max-width: min(32vw, 50vw - 2.5 * var(--lens-size) - 2 * var(--gap) - max(var(--left), var(--right)) - .55em);
+}
+@media (orientation: portrait) and (max-width: 730px) {
+  [data-input="touch"] #hud.stage-heist ~ #turn { top: max(20vh, 152px); }
+  [data-input="touch"] #hud.stage-heist:not(.dialogue) :is(.place, .time) {
+    top: calc(max(8px, env(safe-area-inset-top)) + var(--lens-size) + .68em);
+    max-width: 44vw;
+  }
+  [data-input="touch"] #hud.stage-heist:not(.dialogue) .foot {
+    inset-inline: var(--left) var(--right);
+    bottom: calc(var(--lift) + var(--stick-size) + 3.8em);
+  }
+  [data-input="touch"] #hud.stage-heist .meters {
+    bottom: calc(var(--lift) + var(--stick-size) + .6rem);
+    width: 38%;
+  }
+}
+@media (orientation: portrait) and (max-width: 370px) {
+  #hud.stage-heist, #hud.stage-heist ~ #touch {
+    --gap: .15rem;
+    --diameter: 40px;
+    --stick-size: 84px;
+    --aux-size: 36px;
+  }
+}
 [data-input="touch"] .foot kbd { font: 600 .93em var(--book); border: none; padding: 0; background: transparent; }
 [data-input="touch"] .prompt, [data-input="touch"] .hint { line-height: 1.15; }
 @media (max-height: 535px) {
   #hud { font-size: clamp(13px, min(1.91vw, 3.9vh), 19px); }
-  #touch { --gap: .24rem; }
+  #touch, #hud.stage-heist { --gap: .24rem; }
   .time small, .place small { margin-top: .08em; }
   .words { padding: 0; }
   .foot { gap: .22em; }
