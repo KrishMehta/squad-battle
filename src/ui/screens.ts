@@ -179,9 +179,10 @@ export function acknowledgements() {
     'Dialogue, scenarios and game rules are original adaptations.</p>' +
     '<p>Alpine terrain adapted from swissALTI3D, ©swisstopo. Materials and scans by Poly Haven contributors. ' +
     'Typeset in Cinzel and Crimson Pro. Built with Three.js and meshoptimizer.</p>' +
-    '<p>The soundtrack and effects were created for Squad Battle using OpenAI Sound.</p>' +
+    '<p>Original music and new effects created with OpenAI Sound. Additional sounds from The Gauntlet and War Games, ' +
+    'including Kenney, VSCO 2 and Yellowstone recordings.</p>' +
     '<p><a rel="noopener" target="_blank" href="' + credits + '">Asset and software credits</a> · ' +
-    '<a rel="noopener" target="_blank" href="' + license + '">Source licence</a></p>');
+    '<a rel="noopener" target="_blank" href="' + license + '">The Gauntlet source licence</a></p>');
 }
 
 export function pause(run: Run, failed: boolean) {
