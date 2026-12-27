@@ -81,6 +81,10 @@ button.lit { font-weight: 550; }
 button:is(:enabled:focus-visible, :enabled:hover), a:hover, summary:hover { color: #fff2d4; }
 :is(a, button, input, summary):focus-visible, [data-input="pad"] button:focus { outline: 1px solid var(--gold); outline-offset: -1px; }
 .scroll { overflow-y: auto; min-height: 0; overscroll-behavior: contain; touch-action: pan-y; }
+[data-input="touch"] :is(.scroll, .source-text) {
+  scrollbar-width: none;
+  background: linear-gradient(var(--thumb, transparent, transparent)) right 1px top / 2px 100% no-repeat;
+}
 .seal { color: var(--gold); filter: drop-shadow(0 3px 7px #04060e); }
 .seal svg { width: 100%; height: auto; }
 .rule, .rule i, .home button::after, .home button::before {

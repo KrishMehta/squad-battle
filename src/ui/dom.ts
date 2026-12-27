@@ -30,6 +30,22 @@ export const button = (key: string, name: string, detail = '', cl = '', disabled
   '<button data-key="' + escape(key) + '" class="' + cl + '"' + (disabled ? ' disabled' : '') + '><span>' +
   escape(name) + '</span>' + (detail ? '<small>' + escape(detail) + '</small>' : '') + '</button>';
 
+// Touch browsers normally hide the scroll bar until a swipe has already started.
+function markScroll(node: HTMLElement) {
+  if (node.hidden || document.body.dataset.input !== 'touch') return;
+  for (const list of node.querySelectorAll<HTMLElement>('.scroll, .source-text')) {
+    const shown = list.clientHeight, span = list.scrollHeight - shown;
+    if (!shown || span < 2) {
+      list.style.removeProperty('--thumb');
+      continue;
+    }
+    const size = Math.max(12, shown ** 2 / list.scrollHeight);
+    const offset = (shown - size) * Math.min(1, Math.max(0, list.scrollTop / span));
+    list.style.setProperty('--thumb', 'var(--line) ' + offset + 'px, var(--gold) ' + offset + 'px ' +
+      (offset + size) + 'px, var(--line) ' + (offset + size) + 'px');
+  }
+}
+
 export function setContents(node: HTMLElement, html: string) {
   const focus = node.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.key : '';
   const scroll = node.querySelector<HTMLElement>('.scroll');
@@ -40,6 +56,7 @@ export function setContents(node: HTMLElement, html: string) {
     const next = node.querySelector<HTMLElement>('.scroll');
     if (next) next.scrollTop = y;
   }
+  if (document.body.dataset.input === 'touch') requestAnimationFrame(() => markScroll(node));
 }
 
 export function navigate(node: HTMLElement, dir: string) {
@@ -64,6 +81,10 @@ export function navigate(node: HTMLElement, dir: string) {
 }
 
 export function register(node: HTMLElement, choose: (key: string) => void) {
+  const refresh = () => markScroll(node);
+  node.addEventListener('scroll', refresh, true);
+  node.addEventListener('toggle', refresh, true);
+  window.addEventListener('resize', refresh);
   node.addEventListener('click', e => {
     const target = e.target as Element;
     const b = target.closest<HTMLElement>('button[data-key]');
