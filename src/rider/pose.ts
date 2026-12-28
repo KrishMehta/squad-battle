@@ -57,6 +57,8 @@ export interface RiderPose {
   lean?: number;
   /** Transfer weight over planted boots as the hands reach across a desk. */
   reach?: { amount: number; first: boolean };
+  /** Distance in metres to sit back on the heels while reading against a wall. */
+  drawBack?: number;
   gazePitch?: number;
   gazeYaw?: number;
   riding?: RidingPose;

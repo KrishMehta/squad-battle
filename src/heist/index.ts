@@ -172,10 +172,13 @@ export async function createHeist(engine: Engine, setup: Setup, progress: (p: nu
       const held = props(s);
       if (witness) held.listening = witness.raise;
       const challenge = held.passAge !== undefined && held.passAge < 2.06 && !close;
-      eyes.place(p, prefs, dt, s.leaves, bodies, close, hero, held.offering, challenge);
+      const inspection = s.page === 'inspect' ? s.zoom : undefined;
+      const { stance, drawBack } = eyes.place(p, prefs, dt, s.leaves, bodies, hero, {
+        close, offering: held.offering, checking: challenge, inspection, atlas: held.atlas
+      });
       env.update(s.elapsed, p, s.leaves, s.extinguished, planning, presenting);
       updateOffice(s, held);
-      hands.pose(p, s.leaves, held, age <= 0.12 ? 0.125 : dt, s.elapsed, camera);
+      hands.pose(stance, s.leaves, held, age <= 0.12 ? 0.125 : dt, s.elapsed, camera, drawBack);
       atlas.update(s);
       cast.update(s, dt, camera, witness);
       engine.grade.render(env.scene, camera, prefs.quality, 0, 1);

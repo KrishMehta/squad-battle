@@ -339,6 +339,7 @@ export class Motion {
       leftGrip: pose.leftGrip,
       rightGrip: pose.rightGrip,
       peek: pose.lean ?? 0,
+      drawBack: pose.drawBack ?? 0,
       reach: reach * (first ? 0.335 : 1),
       extend: reach * (first ? 0.334 : 0.051),
       gazePitch: pose.gazePitch ?? 0,
@@ -577,8 +578,11 @@ export class Motion {
     // Rise from the crouch or hinge down from standing. The ankles stay
     // planted. The normal leg solver below limits the forward hip shift.
     hipHeight += c.reach * (-0.072 + w.crouch * 0.224);
+    // Sit lower as the spine straightens, keeping the eyes level with
+    // the page. The leg solver below still uses the planted feet.
+    hipHeight -= 0.312 * w.crouch * c.drawBack;
     const off =
-      0.005 - c.reach * (0.245 + w.crouch * 0.074) +
+      0.005 + 0.43 * c.drawBack - c.reach * (0.245 + w.crouch * 0.074) +
       0.069 * land +
       0.127 * w.crouch - 0.039 * shift +
       0.035 * w.exhausted +
@@ -636,7 +640,7 @@ export class Motion {
       0.106 * sprint +
       0.189 * w.jump +
       0.279 * land +
-      0.657 * w.crouch + 0.063 * shift +
+      0.657 * w.crouch + 0.063 * shift - 1.27 * c.drawBack +
       c.reach * (0.773 - 0.46 * w.crouch) +
       0.096 * fatigue +
       0.521 * hardWork +

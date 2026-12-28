@@ -172,7 +172,7 @@ export class Hands {
     env.scene.add(this.root, rider.group);
   }
 
-  pose(p: Player, leaves: Leaves, hold: Hold, dt: number, clock: number, camera?: T.PerspectiveCamera) {
+  pose(p: Player, leaves: Leaves, hold: Hold, dt: number, clock: number, camera?: T.PerspectiveCamera, drawBack = 0) {
     const { rider, paper, env, roll } = this;
     const r = chamber(p.x, p.z)!;
     const amount = env.engine.prefs.reduced ? 0 : Math.min(1, p.speed / 1.9);
@@ -186,7 +186,7 @@ export class Hands {
     const gradient = r.room === 'stairs' ? limit((floorY(forward.x, forward.z) - p.y) / 0.24, -0.37, 0.37) : 0;
     const pose: RiderPose = {
       state: p.crouching ? 'crouch' : p.speed > 0.1 ? 'move' : 'idle',
-      speed, slope: Math.atan(gradient), phase: p.gait, stamina: p.stamina, lean: p.lean,
+      speed, drawBack, slope: Math.atan(gradient), phase: p.gait, stamina: p.stamina, lean: p.lean,
       gazePitch: limit(look, -0.91, 0.68) * 0.85, wind: r.id === 'court' ? 0.72 : 0.14,
       strafe: limit((p.vx * Math.cos(p.yaw) + p.vz * Math.sin(p.yaw)) / 2.3, -1, 1)
     };
@@ -205,7 +205,7 @@ export class Hands {
     const lens = eyes ? Math.tan((camera?.fov ?? env.engine.prefs.fov) * Math.PI / 360) : 0.695;
     const aspect = camera?.aspect ?? 1.7;
     const ratio = limit(0.684 / lens, 0.675, 1.44);
-    const eye = eyes && camera ? camera.position : relative(p, p.yaw, 0.127 + 0.182 * low, 0.42 * p.lean, height);
+    const eye = eyes && camera ? camera.position : relative(p, p.yaw, 0.127 + 0.182 * low - drawBack, 0.42 * p.lean, height);
     const inView = (depth: number, x: number, y: number, pad: number) => {
       const pitch = limit(look, -0.69, 0.42);
       const c = Math.cos(pitch), s = Math.sin(pitch);
@@ -245,6 +245,11 @@ export class Hands {
     paper.visible = reading && !object;
     const inspecting = !!file && !hold.offering;
     this.scale += ((inspecting ? hold.zoom ?? 0 : 0) - this.scale) * weight;
+    const shoulder = !eyes && inspecting ? env.engine.prefs.shoulder : 0;
+    // Keep the page inside the reach of the downhill arm. When the
+    // rider leans, the shoulders move less than the eye.
+    const lean = inspecting ? p.lean : 0;
+    const tuck = T.MathUtils.smoothstep(Math.abs(lean), 0.34, 1) * (0.036 + 0.188 * low);
     const turn = inspecting ? hold.turn ?? 0 : 0, tilt = inspecting ? hold.incline ?? 0 : 0;
     const range = file && inspecting ? distanceTo(p, file) : Infinity;
     const take = pickup(hold.pickupAge, range, env.engine.prefs.reduced);
@@ -256,7 +261,8 @@ export class Hands {
       const depth = hold.offering ? limit(0.393 * ratio ** 0.75 * Math.min(1, 1.76 / aspect), 0.217, 0.483) :
         limit((0.366 - 0.092 * this.scale) * ratio ** 0.71, 0.207, 0.49);
       const xOffset = hold.offering ? -0.646 : -0.238;
-      const target = inView(depth, eyes ? xOffset : 0, hold.offering ? -0.192 : 0.055, 0.078);
+      const dx = eyes ? xOffset : (shoulder * 0.074 - 0.08 * lean) / (depth * lens * aspect);
+      const target = inView(depth, dx, hold.offering ? -0.192 : 0.055, 0.078);
       const flip = limit(Math.cos(turn) * 2.71, -1, 1);
       target.y += breathe * 0.51;
       object.position.copy(origin).lerp(target, t);
@@ -282,17 +288,17 @@ export class Hands {
       const slope = Math.sin(turn) ** 2 + Math.max(0, Math.sin(tilt) * Math.cos(turn));
       const reachScale = inspecting ? 1 - (0.241 - 0.07 * this.scale) * T.MathUtils.smoothstep(slope, 0, 0.96) : 1;
       const distance = hold.atlas ? 0.317 : 0.398 - this.scale * 0.066;
-      let depth = reachScale * limit(distance * ratio ** 0.746, 0.239, hold.atlas ? 0.334 : 0.438);
+      let depth = reachScale * (1 - tuck) * limit(distance * ratio ** 0.746, 0.239, hold.atlas ? 0.334 : 0.438);
       let portion = 0.658 + this.scale * 0.135;
-      let dx = aspect > 2 ? -Math.min(0.302, 0.842 / aspect) : -0.217;
+      let dx = aspect > 2 ? -Math.min(0.302, 0.842 / aspect) : -limit(0.431 / aspect, 0.217, 0.342);
       let dy = 0.016 + this.scale * 0.053;
       if (hold.atlas) {
         portion = Math.min(0.674, aspect * 0.317);
         // A wide viewport must not pull the far corner beyond the arm.
         const span = portion * 1400 / 920;
-        dx = Math.min(-0.421, -0.884 + span / aspect);
+        dx = -Math.min(0.421, 1.023 / aspect);
         const leftRay = lens * (span - dx * aspect);
-        const reach = 0.434 - 0.055 * Math.abs(p.lean);
+        const reach = 0.434 - (0.055 + 0.017 * low) * Math.abs(p.lean);
         depth = Math.min(depth, reach / Math.hypot(leftRay, 0.55));
       } else if (presentation) {
         portion = Math.min(0.323, aspect * (0.29 - 0.048 * ratio) / 1.6);
@@ -305,7 +311,7 @@ export class Hands {
       }
       if (eyes && hold.offering) depth = Math.min(depth, (presentation ? 0.373 : 0.333) / (-dx * lens * aspect));
       const display = !eyes && hold.offering;
-      const front = inView(depth, eyes ? dx : 0, dy, 0.043);
+      const front = inView(depth, eyes ? dx : (shoulder * 0.092 - 0.08 * lean) / (depth * lens * aspect), dy, 0.043);
       if (display) {
         // Turn the submission out to the officers past the selected shoulder.
         const lower = 0.143 * (hold.listening ?? 0);
@@ -333,7 +339,7 @@ export class Hands {
         paper.quaternion.copy(camera.quaternion);
         paper.rotateY(turn).rotateX(pitch).rotateZ(0.016);
       } else {
-        paper.rotation.set(limit(look, -0.46, 0.26) + pitch, -p.yaw + turn, 0.016, 'YXZ');
+        paper.rotation.set(limit(look, -0.46, 0.26) + pitch, -p.yaw + turn + shoulder * 0.13, 0.016, 'YXZ');
         if (atlas) paper.quaternion.slerp(camera.quaternion, t);
       }
       let clearance = 1;
