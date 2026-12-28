@@ -34,9 +34,10 @@ try {
     };
     const plan = async () => page.evaluate(async () => {
       const { game } = await import('/src/main.ts');
-      const { env, mission } = game.heist;
+      const { env, mission, atlas } = game.heist;
       const position = name => env.root.getObjectByName(name).position.x;
-      return { ...mission.s.plan, blue: position('Approach counter'), brass: position('Return counter') };
+      return { ...mission.s.plan, revision: atlas.paper.material.map.version,
+        blue: position('Approach counter'), brass: position('Return counter') };
     });
     const mark = async (x, z, legend = false) => {
       const [left, top] = await page.evaluate(async ([x, z, legend]) => {
@@ -84,10 +85,15 @@ try {
     await page.waitForTimeout(750);
     await snap('plan');
     assert.equal(await page.locator('#dialog.held-map').count(), touch ? 0 : 1);
+    const still = await plan();
+    await page.waitForTimeout(510);
+    assert.equal((await plan()).revision, still.revision, 'An idle planning map was uploaded again');
     for (const [x, wing] of [[38, 'East'], [0, 'Centre'], [-40, 'West']]) {
+      const before = await plan();
       await mark(x, 26);
       const state = await plan();
       assert.equal(state.entry, wing);
+      if (before.entry !== wing) assert.ok(state.revision > before.revision, 'Approach stayed on the old map');
       assert.ok(Math.abs(state.blue - Math.sign(x) * 0.689) < 0.09);
       assert.ok(Math.abs(state.blue - state.brass) > 0.13);
     }
@@ -112,6 +118,9 @@ try {
     await (touch ? use('plan') : page.keyboard.press('m'));
     await wait('#dialog.pg-map');
     await page.waitForTimeout(440);
+    const deployed = await plan();
+    await page.waitForTimeout(510);
+    assert.ok((await plan()).revision > deployed.revision, 'The live map stopped tracking the squad');
     await snap('deployed');
     await mark(0, -120);
     await wait('#dialog.pg-members');

@@ -71,6 +71,7 @@ export class Atlas {
   private point = new Vector2();
   private last = '';
   private lastUpdate = -1;
+  private lastPin = '';
   private traced = 0;
   private marked?: Pen;
   constructor(readonly art: Atelier, readonly paper: Hands['paper'], private readonly renderer: WebGLRenderer) {}
@@ -79,8 +80,13 @@ export class Atlas {
     const page = this.art.print('route', () => sheet(1400, 920));
     const ink = this.art.sheets.get('route')!;
     const key = [s.plan.set, s.plan.target, s.plan.entry, s.plan.exit, s.items.length, s.recon.lead, s.recon.suggested].join(':');
-    if (key !== this.last || s.elapsed - this.lastUpdate > 0.21) {
+    // Until deployment the squad and the watch stand still. Only the
+    // player pin or a change to the plan can move the ink.
+    const pin = s.plan.set ? '' : [s.player.x, s.player.z, s.player.yaw].join(':');
+    const moving = s.plan.set || pin !== this.lastPin;
+    if (key !== this.last || (moving && s.elapsed - this.lastUpdate > 0.21)) {
       mark(ink, this.art, s);
+      this.lastPin = pin;
       page.map!.needsUpdate = true;
       this.last = key;
       this.lastUpdate = s.elapsed;
