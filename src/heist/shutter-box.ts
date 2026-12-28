@@ -4,6 +4,7 @@ import { Batch, random } from '../scene/kit';
 import { Atelier, Frame, gold, oak, walnut } from './craft';
 import type { Hardware } from './hand-props';
 import { sheet, stamp } from './paper';
+import { floors } from './shutters';
 
 const levels = [-0.114, 0.046, 0.206];
 const wings = [-0.24, 0, 0.24];
@@ -31,7 +32,7 @@ function engraving() {
   c.textBaseline = 'middle';
   c.font = 'bold 34px "Cinzel Variable", Georgia';
   for (const [i, name] of ['WEST', 'CENTRE', 'EAST'].entries()) c.fillText(name, x(wings[i]), 53);
-  for (const [i, name] of ['COVERED WALK', 'ADMINISTRATION', 'COMMAND'].entries()) {
+  for (const [i, name] of floors.entries()) {
     const v = y(levels[i]);
     c.fillStyle = brass;
     c.fillRect(37, v - 34, 259, 68);
@@ -40,7 +41,7 @@ function engraving() {
     c.strokeRect(43, v - 28, 247, 56);
     c.font = 'bold 30px "Cinzel Variable", Georgia';
     c.fillStyle = '#29190e';
-    c.fillText(name, 166, v + 1, 226);
+    c.fillText(name.toUpperCase(), 166, v + 1, 226);
     c.strokeStyle = brass;
     for (const u of wings) {
       c.beginPath();
