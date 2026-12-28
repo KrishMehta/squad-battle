@@ -2,11 +2,12 @@ import * as T from 'three';
 
 import type { RiderPose } from '../../rider';
 import type { Batch } from '../../scene/kit';
-import { angle, heading, limit } from '../space';
+import { angle, heading, lerp, limit } from '../space';
 import type { Operation } from '../state';
 import type { Actor, Contacts, Identity, View } from './actor';
 import { focus } from './gestures';
 import { shell, type Wardrobe } from './livery';
+import { frontRow, type Testimony } from './witness';
 
 const gold = 0xf6c781;
 const red = 0x9e271f;
@@ -146,7 +147,9 @@ export function speaker(actor: Actor, prop: T.Group, i: number, s: Operation, vi
   actor.pose(next, pose, target, true);
 }
 
-export function judge(actor: Actor, i: number, s: Operation, view: View, contacts: Contacts, dt: number) {
+const ease = T.MathUtils.smoothstep;
+
+export function judge(actor: Actor, i: number, s: Operation, view: View, contacts: Contacts, dt: number, witness: Testimony) {
   const official = i === 1;
   const presenting = s.stage === 'present';
   const briefing = s.stage === 'planning' && s.intro < 19.2 && official;
@@ -170,46 +173,93 @@ export function judge(actor: Actor, i: number, s: Operation, view: View, contact
   const yaw = facing + angle(turn - facing) * T.MathUtils.smoothstep(exit, 0, 0.58);
   const next = actor.place(view, pos, yaw, dt, contacts);
   if (next < 0) return;
-  const reaction = s.mood === 1 ? 1 : s.mood === 2 ? -1 : 0;
   const t = view.now + i * 2.87;
-  const speaks = official && ((briefing && s.intro < 11.2) || s.part > 4);
+  const other = witness && !witness.returning ? focus(witness.pos) : undefined;
+  const questioning = s.page === 'case' || s.page === 'witness';
+  const question = questioning && !other ? 1 - ease(s.pageTurn, 1.25, 2.24) : 0;
+  const verdict = s.part === 5;
+  const speaks = official && !other && (briefing ? s.intro < 10.2 : question > 0.2 || verdict && s.show < 8.7);
   const pose: RiderPose = { state: step ? 'move' : 'idle', phase: step * 4.01, speed: step ? 1.81 : 0 };
-  actor.nod = !presenting ? 0.026 * Math.sin(t * 4.2) :
-    reaction < 0 ? -0.093 : reaction * -0.102 * (1 + Math.sin(t * 5.21));
-  if (!exit) {
-    if (reaction > 0 && !official) {
+  const approved = s.mood === 1;
+  let look = other ?? target;
+  actor.nod = 0.023 * Math.sin(t * 2.6);
+  if (!exit && official) {
+    // The Commandant gives the floor to the witness, then delivers the ruling.
+    const award = verdict ? ease(s.show, 0.12, 0.72) * (1 - ease(s.show, 3.1, 4.42)) : 0;
+    const gesture = briefing ? 0.89 : Math.max(question, award);
+    const lift = gesture * (0.196 + 0.079 * Math.sin(t * 3.57));
+    actor.hand(pose, 1, 0.032 + gesture * 0.21, 1.074 + lift, -0.227 - gesture * 0.23,
+      1, [-0.8 + gesture * 0.69, -0.34 + gesture * 0.61, -0.71], [0, 1, 0.16], 0.39 - 0.24 * gesture);
+    actor.hand(pose, -1, -0.078, 1.022, -0.172, 0.92, [1, -0.33, -0.24], [0, 0.31, 1], 0.501);
+    if (speaks) actor.nod -= 0.058 * Math.sin(t * 4.2);
+    if (s.mood === 2) pose.gazeYaw = 0.129 * Math.sin(t * 3.1);
+  } else if (!exit) {
+    // One officer scrutinises the evidence. The instructor looks across
+    // to the Commandant for the ruling before joining the applause.
+    const delay = i === 0 ? 0.85 : 1.39;
+    if (!other && (question > 0 || verdict && s.show < delay + 0.58)) look = focus(judges[1]);
+    if (approved && s.show > delay) {
+      const clap = ease(s.show, delay, delay + 0.55);
       for (const side of sides) {
-        actor.hand(pose, side, side * (0.082 + 0.061 * Math.sin(t * 11.2)), 1.281 + side * 0.026, -0.311, 1,
-          [0.023, 0.72, -0.631], [-side, 0, 0], 0.096);
+        actor.hand(pose, side, side * (0.087 + 0.056 * Math.sin(t * (10.78 + i * 0.53))), 1.272 + side * 0.031,
+          -0.321, clap, [0.023, 0.72, -0.631], [-side, 0, 0], 0.096);
       }
+      actor.nod -= 0.069 * (1 + Math.sin(t * 5.21));
+    } else if (i === 0) {
+      const study = s.part === 4 && !other ? ease(s.show, 0.16, 1.08) : 0;
+      actor.hand(pose, -1, 0.136, 1.15, -0.195, 1, [1, 0.1, -0.16], [0, 1, 0.25], 0.38);
+      actor.hand(pose, 1, 0.038, 1.272 + 0.213 * study, -0.198 + 0.066 * study,
+        1, [-0.63 + 0.38 * study, 0.56, -0.17], [-0.31, 0.04, 1], 0.51);
+      actor.nod -= 0.072 * study;
     } else {
-      actor.hand(pose, 1, speaks ? 0.249 : 0.087, speaks ? 1.241 + 0.128 * Math.sin(t * 2.85) : 1.104,
-        speaks ? -0.343 : -0.244, 0.886, [-0.4, speaks ? 0.17 : -0.6, -0.71], [0, 1, 0.16], 0.172);
-      actor.hand(pose, -1, -0.068, 1.083, -0.191, 0.838, [1, -0.37, -0.25], [0, 0.31, 1], 0.488);
-      if (reaction < 0) pose.gazeYaw = 0.14 * sinSlow(t);
+      actor.hand(pose, -1, -0.195, 1.028, -0.022, 0.934, [0.31, -0.801, -0.36], [1, 0, 0], 0.356);
+      pose.lean = 0.107 * Math.sin(0.74 * t);
+      actor.nod += 0.057 * Math.cos(t * 1.86);
     }
   }
-  actor.pose(next, pose, exit ? undefined : target, speaks, reaction > 0 ? 0.28 : 0);
+  actor.pose(next, pose, exit ? undefined : look, speaks, approved ? 0.28 : 0);
 }
 
-const sinSlow = (t: number) => Math.sin(t * 3.1);
-
-export function reserve(actor: Actor, i: number, s: Operation, view: View, contacts: Contacts, dt: number) {
-  const x = i < 5 ? 26 + (i - 2) * 0.835 : 43 + (i - 6.5) * 0.865;
-  const pos = { x, y: 0, z: 81.94 + 0.118 * Math.cos(i * 4.63) };
-  const target = s.part < 4 ? focus(mount) : s.part === 4 ? lectern : focus(judges[1]);
-  const next = actor.place(view, pos, heading(pos, target), dt, contacts);
+export function reserve(actor: Actor, i: number, s: Operation, view: View, contacts: Contacts, dt: number, witness: Testimony) {
+  const answering = witness?.index === i ? witness : undefined;
+  const x = i < 5 ? 25.2 + (i - 3) * 0.92 : 43 + (i - 6.5) * 0.865;
+  const pos = answering?.pos ?? (i < 3 ? frontRow(i) : { x, y: 0, z: 81.94 + 0.118 * Math.cos(i * 4.63) });
+  const centre = focus(judges[1]);
+  const target = s.part < 4 ? focus(mount) : s.part === 4 ? lectern : centre;
+  const yaw = heading(pos, s.part < 4 ? target : lectern);
+  const turn = s.part === 5 ? ease(s.show, 0.12, 0.84) : 0;
+  const stance = yaw + angle(heading(pos, centre) - yaw) * turn;
+  const facing = answering ? lerp(stance + (answering.pivoting ? 2 * Math.PI : 0), answering.yaw, answering.turn) : stance;
+  const next = actor.place(view, pos, facing, dt, contacts);
   if (next < 0) return;
   const t = view.now + i * 1.26;
-  const cheer = s.mood === 1;
+  const cheer = s.mood === 1 && s.show > 0.25 + (i % 3) * 0.091;
   const pose: RiderPose = { state: cheer ? 'win' : 'idle' };
+  actor.nod = s.mood === 2 ? -0.124 : Math.sin(t * 1.94) * 0.029;
+  if (answering) {
+    const { speed, phase, raise, speaking, returning } = answering;
+    pose.speed = speed;
+    pose.phase = phase;
+    pose.state = speed > 0.09 ? 'move' : 'idle';
+    const speak = ease(speaking, 0.08, 0.61);
+    actor.nod -= 0.06 * Math.sin(t * 3.87) * raise;
+    actor.hand(pose, 1, 0.246, 1.847 - speak * (0.596 + 0.086 * Math.sin(t * 4.92)), -0.25 - 0.16 * speak,
+      raise, [-0.18, 1 - speak, -0.31 - 0.55 * speak], [-1 + speak, speak, -0.42], 0.172);
+    const look = returning ? undefined : speaking > 0 ? centre : lectern;
+    actor.pose(next, pose, look, speaking > 0.15 && speaking < 2.57);
+    return;
+  }
   if (cheer && i % 2) {
     actor.hand(pose, 1, 0.279, 1.94 + 0.09 * Math.sin(t * 8.3), -0.136, 1,
       [0.1, 1, 0], [-1, 0, 0], 0.93);
   } else if (cheer) {
     for (const side of sides) actor.hand(pose, side, side * (0.094 + 0.07 * Math.sin(t * 11.4)),
       1.272 + side * 0.036, -0.314, 1, [0, 1, -0.6], [-side, 0, 0], 0.119);
+  } else if (i === 0) {
+    actor.hand(pose, 1, 0.182, 1.012, -0.059, 0.943, [-0.26, -1, -0.4], [-1, 0, 0], 0.293);
+  } else if (i === 2) {
+    actor.hand(pose, -1, -0.09, 1.012, -0.136, 0.912, [1, -0.71, 0], [0, 0.22, 1], 0.385);
   }
-  actor.nod = s.mood === 2 ? -0.124 : Math.sin(t * 1.94) * 0.029;
-  actor.pose(next, pose, target, false, cheer ? 0.74 : 0);
+  const look = witness && !witness.returning ? focus(witness.pos) : target;
+  actor.pose(next, pose, look, false, cheer ? 0.74 : 0);
 }

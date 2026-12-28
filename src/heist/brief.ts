@@ -83,6 +83,7 @@ export interface Recon {
   documents: string[];
   proven: number[];
   witnesses: number[];
+  appeals?: { fact: number; began: number; answered: number }[];
   disputed: number;
   comment: string;
 }

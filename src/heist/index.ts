@@ -6,6 +6,7 @@ import { Atlas } from './atlas';
 import { Eyes } from './camera';
 import { createCast } from './cast';
 import { stairSupport } from './cast/steps';
+import { testimony } from './cast/witness';
 import { Hands, type Hold } from './hands';
 import { heistHud, suspicion } from './hud';
 import { dossier, pins } from './intelligence';
@@ -94,7 +95,7 @@ function officeProps(env: Interior, atlas: Atlas) {
 }
 
 function props(s: Operation): Hold {
-  const showing = s.stage === 'present' && (s.page === 'offer' || s.page === 'case');
+  const showing = s.stage === 'present' && (s.page === 'offer' || s.page === 'case' || s.page === 'witness');
   const present = showing && s.selection === 'map';
   const file = s.page === 'inspect' ? s.file : showing && !present ?
     Object.keys(dossier).find(key => dossier[key].submit === s.selection) : undefined;
@@ -167,14 +168,16 @@ export async function createHeist(engine: Engine, setup: Setup, progress: (p: nu
       age += dt;
       const close = !!s.page || !!s.reach || (planning && p.speed < 0.6);
       const bodies = presenting ? [] : [...s.mates, ...s.guards];
+      const witness = presenting ? testimony(s) : undefined;
       const held = props(s);
+      if (witness) held.listening = witness.raise;
       const challenge = held.passAge !== undefined && held.passAge < 2.06 && !close;
       eyes.place(p, prefs, dt, s.leaves, bodies, close, hero, held.offering, challenge);
       env.update(s.elapsed, p, s.leaves, s.extinguished, planning, presenting);
       updateOffice(s, held);
       hands.pose(p, s.leaves, held, age <= 0.12 ? 0.125 : dt, s.elapsed, camera);
       atlas.update(s);
-      cast.update(s, dt, camera);
+      cast.update(s, dt, camera, witness);
       engine.grade.render(env.scene, camera, prefs.quality, 0, 1);
     },
     hud() { return heistHud(s, prefs); },

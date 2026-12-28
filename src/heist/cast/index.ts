@@ -15,6 +15,7 @@ import { companion, focus, onWatch } from './gestures';
 import { Wardrobe } from './livery';
 import { display, judge, leaders, reserve, rivals, speaker } from './presentation';
 import { projection, Signets } from './projection';
+import type { Testimony } from './witness';
 
 const support: Record<string, Identity> = {
   Nadine: { name: 'Nadine', model: 1, style: 'copper', portrait: 0, height: 0.966 },
@@ -104,7 +105,7 @@ export async function createCast(env: Interior, setup: Setup, player: T.Group) {
   scene.add(root);
 
   return {
-    update(s: Operation, dt: number, camera: T.PerspectiveCamera) {
+    update(s: Operation, dt: number, camera: T.PerspectiveCamera, witness: Testimony) {
       view.set(dt, camera, engine.prefs.quality);
       contacts.clear();
       contacts.actor(player, 0, 1.48);
@@ -112,7 +113,7 @@ export async function createCast(env: Interior, setup: Setup, player: T.Group) {
       const presenting = s.stage === 'present';
       for (const [i, actor] of mates.entries()) {
         if (presenting) {
-          reserve(actor, i, s, view, contacts, dt);
+          reserve(actor, i, s, view, contacts, dt, witness);
           continue;
         }
         const c = s.mates[i];
@@ -138,7 +139,7 @@ export async function createCast(env: Interior, setup: Setup, player: T.Group) {
       }
       if (presenting) shade.hide();
       else projection(shade, s, view, dt);
-      for (const [i, actor] of panel.entries()) judge(actor, i, s, view, contacts, dt);
+      for (const [i, actor] of panel.entries()) judge(actor, i, s, view, contacts, dt, witness);
       for (const [i, actor] of speakers.entries()) speaker(actor, props[i], i, s, view, contacts, dt);
       const talking = s.line.by === 'Off-duty guards' && s.line.age < s.line.hold;
       for (const [i, actor] of pair.entries()) {

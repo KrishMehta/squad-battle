@@ -35,6 +35,7 @@ export interface Hold {
   reach?: Point;
   extend?: number;
   unfold?: number;
+  listening?: number;
   present?: boolean;
   offering?: boolean;
   drawer?: number;
@@ -307,7 +308,8 @@ export class Hands {
       const front = inView(depth, eyes ? dx : 0, dy, 0.043);
       if (display) {
         // Turn the submission out to the officers past the selected shoulder.
-        front.copy(relative(p, p.yaw, 0.572, 0.123 * env.engine.prefs.shoulder, height + 0.073));
+        const lower = 0.143 * (hold.listening ?? 0);
+        front.copy(relative(p, p.yaw, 0.572, 0.123 * env.engine.prefs.shoulder, height + 0.073 - lower));
       }
       front.y += breathe * 0.51;
       let available = Math.min(depth, front.distanceTo(eye));

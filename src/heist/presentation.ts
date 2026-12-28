@@ -86,6 +86,8 @@ export function argue(s: Operation, choice: number, field: Field) {
 export function witness(s: Operation, support: boolean, field: Field) {
   const fact = s.recon.disputed;
   if (s.page !== 'witness' || !s.recon.proven.includes(fact) || s.recon.witnesses.includes(fact)) return;
+  s.recon.appeals ??= [];
+  s.recon.appeals.push({ fact, began: s.elapsed - s.pageTurn, answered: s.elapsed });
   if (support) {
     s.answers++;
     s.recon.witnesses.push(fact);
@@ -93,14 +95,13 @@ export function witness(s: Operation, support: boolean, field: Field) {
     s.recon.comment = findings[fact].result;
   }
   s.recon.disputed = -1;
-  ask(s, 'case');
   nextQuestion(s, field);
 }
 
 function nextQuestion(s: Operation, field: Field) {
   const list = questions[s.selection];
   s.challenge++;
-  if (s.challenge < list.length) return;
+  if (s.challenge < list.length) return ask(s, 'case');
   const precise = s.answers === list.length;
   const corroborated = compared(s);
   const value = prizes[s.selection].value;
