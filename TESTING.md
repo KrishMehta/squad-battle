@@ -78,13 +78,17 @@ Use the real-time controller to leave the browser clock, animation, persistence 
 node scripts/play-live.mjs http://127.0.0.1:5173/ first
 node scripts/play-live.mjs http://127.0.0.1:5173/ third
 node scripts/play-live.mjs http://127.0.0.1:5173/ switch
+BROWSER=webkit PHONE=1 node scripts/play-live.mjs http://127.0.0.1:5173/ first
+SLOWDOWN=4 PHONE=1 node scripts/play-live.mjs http://127.0.0.1:5173/ third
 ```
+
+`PHONE=1` selects touch menus, 844 × 390 CSS pixels and a pixel ratio of 3. The browser clock still drives the campaign. The script supplies movement at each simulation step and activates enabled dialogue choices. In a live phone run, switching uses the touch control’s action directly. Use the stepped touch campaigns above for actual taps and hit testing. `SLOWDOWN` affects Chromium CPU work.
 
 The report includes elapsed wall time, simulation steps, frame count, median, 95th and 99th percentiles, worst frame, frames over 34 ms, GPU, resolution and graphics quality. It checks the final standings and result history. For shorter samples set `PROFILE=sample` on a campaign run. Exclude screenshots from frame measurements.
 
 ### Full Runs In Chrome
 
-Chrome 159 used the Apple M5 Pro through Metal. The tests ran separately in fresh browser profiles against a local Vite build. High graphics and adaptive resolution were enabled. The drawing buffer stayed at 1440 × 900. Timings cover active play and include drawing, audio and normal saves. The figures describe browser animation intervals. GPU execution time and input latency were not measured.
+On revision `4737066`, Chrome 159 used the Apple M5 Pro through Metal. The tests ran separately in fresh browser profiles against a local Vite build. High graphics and adaptive resolution were enabled. The drawing buffer stayed at 1440 × 900. Timings cover active play and include drawing, audio and normal saves. The figures describe browser animation intervals. GPU execution time and input latency were not measured.
 
 | View | Race | Mats | Heist | Total | Intervals | FPS in each event | 95th percentile | Longest |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -141,13 +145,17 @@ node scripts/audio-check.mjs
 
 The signal check confirms the initially selected plan and contextual order. The valve check compares a silent release to a noisy one and checks the guard’s memory and the state after reloading. The checkpoint check loses a raid to the watch, retries from the study, infiltration or scouting, then reloads and checks the clock, patrols and earlier event results. Inspection checks exercise physical and typeset documents. The hearing check reloads during an objection and tests the witness choice. The hand checks include the limits of the field of view, either shoulder at the hearing, mask visibility, grips, a crouched reach over the desk, paper corners, selecting points on the held plan and leaving a frozen valve behind before returning to it. The cast test samples the chart transfer in both views. For a touch layout use `HAND_BROWSER=webkit HAND_TOUCH=1`, `CAST_BROWSER=webkit CAST_TOUCH=1` or `INTERIOR_BROWSER=webkit INTERIOR_TOUCH=1` with the matching script.
 
+The camera tests cover standing and crouching near the map frame, a shelf on the left, a blocked shoulder view and returning to walking at 30, 60 and 90 Hz. During inspection the renderer can shift the rider's upper body to give the paper room. The simulation keeps the same player position, lean and detection state.
+
+Use `HAND_PRACTICE=1` for the larger gloves or `HAND_VIEW=1024x768` for a tablet. The hand test checks the skinned thumb and fingertips against the curved sheet, verifies that the braid leaves the page clear and checks that the transcript fits beside it. It also projects map samples back to the printed room locations and checks for thumbs covering the labels. With `HAND_MATRIX=1` the full check covered 212 views in Chrome and another 212 in touch WebKit. Eight focused checks of 76 poses each covered the two uniform sizes and layouts from 740 × 540 to 1992 × 560, including 874 × 292 with the browser controls open.
+
 The input check includes a simulated standard Gamepad API device and simultaneous touch contacts. Input and plan checks also test button centres with a 62 px safe area on each side and a visible height of 292 px. Chrome, Edge, Firefox and Playwright WebKit ran on macOS.
 
 ### Mobile Safari
 
-XCTest drove Mobile Safari on an iPhone 16 Pro simulator running iOS 26.5. With two tabs open, Safari left 874 × 292 CSS pixels for the game. The test selected Story, mat practice and Time Trial, changed views during each event, used the pause controls, exited and resumed a saved flight. It also changed a squad assignment, studied the map and queued and released Farsight.
+XCTest drove Mobile Safari in Xcode Simulator on an iPhone 16 Pro with iOS 26.5 and an iPhone 17 Pro with iOS 27.0. With two tabs open, Safari left 874 × 292 CSS pixels for the game. The test selected Story, mat practice and Time Trial, changed views during each event, used the pause controls, exited and resumed a saved flight. It also changed a squad assignment, studied the map and queued and released Farsight.
 
-An isolated preview loaded checkpoints from a winning campaign. The tests swiped through the evidence list, compared the public brief with the field return, proved the missing infantry count, traced the supply road and fitted the teaching copy. They also changed the office light, opened earlier checkpoints, rotated a letter and confirmed that its readable text stayed open across a camera change and reload.
+An isolated preview loaded checkpoints from a winning campaign. The tests swiped through the evidence list, compared the public brief with the field return, proved the missing infantry count, traced the supply road and fitted the teaching copy. They also changed the office light, opened earlier checkpoints, rotated a letter and confirmed that its readable text stayed open across a camera change and reload. The iOS 27 tests called Liam during an objection, stood by a disputed answer, heard the other two witnesses offer evidence and reached both decisions.
 
 The simulator and touch emulation use the Mac's hardware. Physical phones, physical controllers and desktop Safari remain unverified.
 
