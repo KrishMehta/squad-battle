@@ -63,15 +63,19 @@ function rings(c: Ink, s: Operation) {
   c.restore();
 }
 
-function markup(page: Prompt, prefs: Preferences) {
+function decisions(page: Prompt, prefs: Preferences) {
   const choices = page.choices.map(b => button(b.key, b.label, b.detail,
     (b.featured ? 'lit ' : '') + (b.key === page.initial ? 'default-action ' : '') +
     (b.key.startsWith('post/') ? 'outpost' : ''), b.disabled)).join('');
-  const prompt = '<div class="decisions"><header><span class="eyebrow">' + escape(page.tag) +
+  return '<header><span class="eyebrow">' + escape(page.tag) +
     '</span><h2>' + escape(page.heading) + '</h2>' +
     (page.body ? '<p>' + escape(page.body) + '</p>' : '') + '</header>' +
     '<div class="choices scroll">' + choices + '</div>' +
-    (page.hint ? '<footer>' + kbd(page.hint, 'heist', prefs.device) + '</footer>' : '') + '</div>';
+    (page.hint ? '<footer>' + kbd(page.hint, 'heist', prefs.device) + '</footer>' : '');
+}
+
+function markup(page: Prompt, prefs: Preferences) {
+  const prompt = '<div class="decisions">' + decisions(page, prefs) + '</div>';
   if (!page.art) return prompt;
   if (page.sources) {
     const text = page.sources.map(id => {
@@ -191,6 +195,9 @@ export class TacticalUI {
           if (detail && choice.detail) detail.textContent = choice.detail;
           buttons[i].classList.toggle('lit', !!choice.featured);
         });
+      } else if (!changed && page.art && !page.sources && this.root.querySelector('#vellum')) {
+        // Keep the drawing surface and any pointer capture during a puzzle.
+        setContents(this.root.querySelector<HTMLElement>('.decisions')!, decisions(page, prefs));
       } else setContents(this.root, markup(page, prefs));
       this.previous = stamp;
       this.key = layout;

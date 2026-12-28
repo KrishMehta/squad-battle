@@ -1,7 +1,29 @@
 import type { Heist } from '../heist';
 import { aligned } from '../heist/brief';
 import { dossier } from '../heist/intelligence';
-import { dispatch, stamp, vellum, type Pen } from '../heist/paper';
+import { dispatch, sheet, stamp, vellum, type Pen } from '../heist/paper';
+
+// Each sheet is opaque. Cache its soft silhouette once, without blurring
+// the type or redrawing a full-resolution shadow on every movement.
+function paperShadow(width: number, height: number, blur: number, colour: string) {
+  const w = width + 4 * blur, h = height + 4 * blur;
+  let mask: HTMLCanvasElement;
+  return (c: Pen, drop: number) => {
+    if (!mask) {
+      const pen = sheet(Math.ceil(w / 4), Math.ceil(h / 4));
+      mask = pen.canvas;
+      pen.shadowColor = colour;
+      pen.shadowBlur = blur / 4;
+      pen.shadowOffsetX = mask.width;
+      pen.fillRect(blur / 2 - mask.width, blur / 2, width / 4, height / 4);
+    }
+    c.drawImage(mask, -w / 2, drop - h / 2, w, h);
+  };
+}
+
+const letterShadow = paperShadow(860, 1112, 32, '#07080db8');
+const sheetShadow = paperShadow(1370, 856, 46, '#050303bd');
+const uprightShadow = paperShadow(856 * 0.72, 1370 * 0.72, 46, '#050303bd');
 
 function brass(c: Pen, x: number, y: number, fixed: boolean) {
   c.save();
@@ -48,13 +70,11 @@ export function frameSheet(c: Pen, heist: Heist) {
   }
   c.save();
   c.translate(offset[0] * 47, offset[1] * 47);
+  const shadow = rotation % 2 ? uprightShadow : sheetShadow;
+  shadow(c, 18);
   c.rotate(rotation * Math.PI / 2);
   if (rotation % 2) c.scale(0.72, 0.72);
-  c.shadowBlur = 46;
-  c.shadowOffsetY = 18;
-  c.shadowColor = '#050303bd';
   c.drawImage(drawing, -685, -428, 1370, 856);
-  c.shadowBlur = c.shadowOffsetY = 0;
   stamp(c, 0, -351, 176, '#653723');
   for (const x of [-1, 1]) for (const y of [-1, 1]) {
     c.save();
@@ -84,9 +104,7 @@ export function documents(c: Pen, heist: Heist) {
     if (id) {
       const file = dossier[id];
       const mat = art.print('doc-' + id, () => dispatch(file.name, file.author, file.text));
-      c.shadowBlur = 32;
-      c.shadowOffsetY = 16;
-      c.shadowColor = '#07080db8';
+      letterShadow(c, 16);
       c.drawImage(mat.map!.image as HTMLCanvasElement, -430, -556, 860, 1112);
     } else {
       const paper = art.print('empty', () => vellum(774, 1000, 113));

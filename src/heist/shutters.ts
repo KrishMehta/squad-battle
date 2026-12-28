@@ -5,7 +5,7 @@ import { action, back, type Prompt } from './prompts';
 import { routes } from './squad';
 import { ask, caption, record, tip, type Operation } from './state';
 
-export const floors = ['Covered walk', 'Administration', 'Command'];
+export const floors = ['Covered walk', 'Offices', 'Command'];
 export const circuits = [
   ['West stair', 'Grand stair', 'Service stair'],
   ['Registry', 'Officers', 'Dispatch'],
@@ -54,13 +54,13 @@ export function shutterPrompt(s: Operation): Prompt {
       phase === 'dark' ? 'The shutters are down. They will open again when the spring runs out.' :
         'One wing on each level. The more lamps you shutter, the sooner the light returns. Choose your route and when to cast it into shadow.';
   const hint = trigger === 'signal' ? 'Open {signal} and choose Douse the lamps when you reach the watch.' :
-    trigger === 'chart' ? 'Choose the way back. You can also trip the catch early with {signal}.' :
+    trigger === 'chart' ? 'Wind the spring. You can still use {signal} to douse the lamps early.' :
       'Useful for a quick ascent. Keep the blue flame low or the watch can still see you.';
   return {
     tag: 'Lamplighter’s passage  /  ' + (seconds ? seconds + ' seconds' : 'One spring'),
     heading: 'Patrol lamps', art: 'shutters', body,
     choices: [
-      ...floors.map((floor, i) => action('row/' + i, floor, routes[rows[i]] ?? 'Lit', rows[i] >= 0, !ready)),
+      ...floors.map((floor, i) => action('row/' + i, floor, routes[rows[i]] ?? 'Lit', rows[i] >= 0, !ready)).reverse(),
       action('timing', 'Release', timing[trigger], false, !ready),
       action('wind', trigger === 'now' ? 'Lower the shutters' : 'Wind the spring', seconds ? seconds + ' s' : 'Select a wing',
         !!seconds, !ready || !seconds),

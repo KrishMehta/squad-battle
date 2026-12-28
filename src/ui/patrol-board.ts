@@ -1,5 +1,5 @@
-import { stamp, type Pen } from '../heist/paper';
-import { circuits } from '../heist/shutters';
+import { sheet, stamp, type Pen } from '../heist/paper';
+import { circuits, floors } from '../heist/shutters';
 import { routes } from '../heist/squad';
 import type { Operation } from '../heist/state';
 import { random } from '../scene/kit';
@@ -29,9 +29,14 @@ function collar(c: Pen, x: number, y: number, radius: number) {
   disk(c, x, y, radius, metal);
 }
 
-function brassLamp(c: Pen, x: number, y: number, shutter: boolean, active: boolean) {
-  c.save();
-  c.translate(x, y);
+// Only three versions of the lantern can appear on the nine circuits.
+const lamps: HTMLCanvasElement[] = [];
+
+function brassLamp(shutter: boolean, active: boolean) {
+  const id = shutter ? active ? 2 : 1 : 0;
+  if (lamps[id]) return lamps[id];
+  const c = sheet(352, 352);
+  c.translate(176, 176);
   collar(c, 0, 0, 100);
   disk(c, 0, 0, 94, '#150e08');
   collar(c, 0, 0, 89);
@@ -66,7 +71,8 @@ function brassLamp(c: Pen, x: number, y: number, shutter: boolean, active: boole
     collar(c, side * 109, 0, 17);
     disk(c, side * 109, 0, 6, '#482f17');
   }
-  c.restore();
+  lamps[id] = c.canvas;
+  return lamps[id];
 }
 
 export function patrolBoard(c: Pen, s: Operation) {
@@ -111,10 +117,10 @@ export function patrolBoard(c: Pen, s: Operation) {
     c.strokeRect(97, y - 42, 361, 84);
     c.fillStyle = '#312219';
     c.font = '600 47px "Cinzel Variable", Georgia';
-    c.fillText(['Walk', 'Offices', 'Command'][row], 277, y + 3);
+    c.fillText(floors[row], 277, y + 3, 333);
     for (const [wing, x] of columns.entries()) {
       const down = q.rows[row] === wing;
-      brassLamp(c, x, y, down, q.phase === 'dark');
+      c.drawImage(brassLamp(down, q.phase === 'dark'), x - 176, y - 176);
       c.font = '500 62px "Crimson Pro Variable", Georgia';
       c.fillStyle = down ? '#bceaff' : '#f6e7c9';
       c.fillText(circuits[row][wing], x, y + 151);
