@@ -267,7 +267,7 @@ details p { margin-top: .6em; }
   .home .rule { margin-block: .5dvh 1.85dvh; }
   .home button { font-size: clamp(13px, 3.75vh, 19px); height: min(7.55vh, 8.75dvh); }
   .disclaimer { font-size: 9px; bottom: max(1.35vh, env(safe-area-inset-bottom)); }
-  .pane { width: min(44%, 390px); }
+  .pane { width: min(44%, 390px); margin-block: var(--top) var(--bottom); }
   .pane header, .pane .tabs { margin-bottom: .5em; }
   .pane .eyebrow { font-size: .68rem; margin-bottom: .18em; }
   .pane h2 { font-size: 1.38rem; }

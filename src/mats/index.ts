@@ -83,7 +83,7 @@ export async function createMats(engine: Engine, setup: Setup): Promise<Activity
   };
 
   return {
-    camera: lens.camera,
+    scene, camera: lens.camera,
     get bout() { return s.bout; },
     step(dt, input) {
       const count = s.checkpoints;

@@ -122,7 +122,7 @@ const slider = (o: Options, key: keyof Options, name: string, min = 0, max = 1, 
   valueText(key, Number(o[key])) + '</output></label>';
 export const valueText = (key: keyof Options, n: number) => key === 'fov' ? n + '°' : Math.round(n * 100) + '%';
 
-export function settings(o: Options, c: Selection) {
+export function settings(o: Options, c: Selection, changed: boolean) {
   const flip = (key: keyof Options, name: string, val?: string) => button('option/' + key, name, val ?? (o[key] ? 'On' : 'Off'));
   const tabs = (['Display', 'Camera', 'Sound'] as const).map(k => button('tab/' + k, k, '', c.tab === k ? 'selected' : '')).join('');
   const display = flip('difficulty', 'New campaign', guides[o.difficulty]) +
@@ -140,7 +140,8 @@ export function settings(o: Options, c: Selection) {
   const sound = flip('muted', 'Mute sound') + slider(o, 'master', 'Master') + slider(o, 'music', 'Music') +
     slider(o, 'effects', 'Effects') + slider(o, 'ambience', 'Ambience');
   return pane(header('Preferences', 'Settings') + '<div class="tabs">' + tabs + '</div>',
-    c.tab === 'Camera' ? camera : c.tab === 'Display' ? display : sound);
+    c.tab === 'Camera' ? camera : c.tab === 'Display' ? display : sound,
+    changed ? button('back', 'Apply and return', '', 'back') : back);
 }
 
 export function controls(c: Selection, d: Device) {

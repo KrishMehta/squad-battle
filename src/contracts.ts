@@ -1,4 +1,4 @@
-import type { PerspectiveCamera, WebGLRenderer } from 'three';
+import type { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import type { Stage } from './scene/stage';
 import type { Grade } from './scene/grade';
 import type { Chase } from './scene/chase';
@@ -82,6 +82,7 @@ export interface Outcome {
   stats?: [string, string][];
 }
 export interface Activity {
+  scene: Scene;
   camera: PerspectiveCamera;
   step(dt: number, input: Input): void; // 1/120 s
   render(dt: number): void; // renders through grade or renderer, handle aspect via renderer.domElement

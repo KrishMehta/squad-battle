@@ -249,7 +249,7 @@ class Competition {
       case 'records': layout = ui.recordScreen(a); break;
       case 'practice': layout = ui.practice(c); break;
       case 'gallery': layout = ui.gallery(c, d); break;
-      case 'settings': layout = ui.settings(this.options, c); break;
+      case 'settings': layout = ui.settings(this.options, c, this.prefs.quality !== this.options.quality); break;
       case 'credits': layout = ui.acknowledgements(); break;
       case 'help': layout = ui.controls(c, d); break;
       case 'pause': layout = ui.pause(r!, a.failed, a.limited); break;
@@ -403,7 +403,8 @@ class Competition {
     else if (field === 'quality') o.quality = (o.quality + 1) % 4;
     else if (field === 'shoulder') o.shoulder *= -1;
     else if (typeof o[field as keyof Options] === 'boolean') Object.assign(o, { [field]: !o[field as keyof Options] });
-    this.configure(true, field === 'adaptive' || field === 'quality');
+    this.configure();
+    if (field === 'adaptive' && this.resolution.resetAdaptive()) this.resizePaused();
     if (this.page === 'settings') this.paint();
   }
 
@@ -415,7 +416,34 @@ class Competition {
     else if (!this.prefs.immersive) this.notice(first ? 'First person' : 'Third person', 1.15);
   }
 
+  private async applyGraphics() {
+    // Switching lighting can require a new shader for every visible
+    // material. Prepare just the chosen preset while play is paused.
+    const { options, prefs, engine, activity } = this;
+    const lighting = (prefs.quality >= 2) !== (options.quality >= 2);
+    this.loadingPage('Preparing graphics', 'Display settings');
+    await frames();
+    this.progress(0.26);
+    await frames();
+    if (this.page !== 'loading') return;
+    this.resolution.configure(options.quality);
+    if (lighting) {
+      this.progress(0.48);
+      await engine.grade.prepare(activity?.scene ?? engine.stage.scene, activity?.camera ?? this.cinema.camera, prefs.quality);
+    }
+    if (this.page !== 'loading') return;
+    this.progress(0.9);
+    if (activity) this.resizePaused();
+    else this.cinema.render(0);
+    this.progress(1);
+    await frames();
+    if (this.page === 'loading') this.show(this.previous.pop() ?? 'title');
+  }
+
   private back() {
+    if (this.page === 'settings' && this.options.quality !== this.prefs.quality) {
+      return void this.applyGraphics().catch(e => this.error(e));
+    }
     if (this.page === 'gallery') return void this.home().catch(e => this.error(e));
     if (this.page === 'departure') return this.show('result');
     if (this.page === 'pause') return this.show('active');

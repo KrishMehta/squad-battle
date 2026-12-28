@@ -159,7 +159,7 @@ export async function createHeist(engine: Engine, setup: Setup, progress: (p: nu
   }
   let age = 0;
   return {
-    camera, mission, env, atlas,
+    scene: env.scene, camera, mission, env, atlas,
     step(dt, input) { mission.step(dt, input, prefs.recenter); },
     choose(key) { mission.choose(key); },
     render(dt) {

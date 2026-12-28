@@ -89,7 +89,7 @@ export async function createRace(engine: Engine, setup: Setup): Promise<Activity
   }
 
   return {
-    camera,
+    scene: stage.scene, camera,
     step(dt: number, input: Input) {
       sky.step(dt, input, prefs);
       run.step(input, prefs.invert, dt);

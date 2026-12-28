@@ -65,7 +65,9 @@ The three-hour clock takes 33 minutes at Standard speed, 36 on Guided and 27 on 
 
 ## Settings
 
-Choose difficulty for a new campaign under Display. Use Guided for more help, Light graphics on slower devices and Adaptive resolution for variable frame rates. Increase Night shadow detail if the corridors are too dark on your display. This leaves the guards' sight unchanged. Immersive HUD hides secondary cues. Readable documents opens a typeset copy. Camera includes the three starting views, field of view, chase distance, shoulder, recentering, sensitivity for each input, inversion, reduced motion, horizon stabilisation, bob, shake and blur. Sound separates music, effects and ambience.
+Choose difficulty for a new campaign under Display. Use Guided for more help. Select **Graphics** to cycle through Light, Balanced, High and Cinema. Choose **Apply and return** or press `Esc` to prepare the selected preset. Use Light on slower devices. Adaptive resolution adjusts the pixel count and keeps your chosen lighting.
+
+Increase **Night shadow detail** if the corridors are too dark on your display. This leaves the guards' sight unchanged. Immersive HUD hides secondary cues. Readable documents opens a typeset copy. Camera includes the three starting views, field of view, chase distance, shoulder, recentering, sensitivity for each input, inversion, reduced motion, horizon stabilisation, bob, shake and blur. Sound separates music, effects and ambience.
 
 ## Build And Test
 
