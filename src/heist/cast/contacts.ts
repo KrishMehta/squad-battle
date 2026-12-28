@@ -1,7 +1,8 @@
 import * as T from 'three';
 
 import type { Point } from '../../sim/course';
-import { chamber, floorY, surfaceAt, turnX, turnZ } from '../plan';
+import { chamber, floorY, surfaceAt } from '../plan';
+import { tread } from './steps';
 
 const capacity = 256;
 
@@ -91,17 +92,10 @@ export class Contacts {
       // The walkable ramp cuts through the individual treads in masonry.ts.
       // Keep only the sole patches here. Each shrinks to zero at a riser.
       if (yaw == null) return;
-      const spiral = room.id === 'spiral';
-      const count = spiral ? 42 : 36, rise = 6 / count;
-      const step = (floor - room.base) / rise;
-      if (step > 0 && step < count) {
-        const i = Math.floor(step);
-        const length = spiral ? Math.hypot(x - turnX, z - turnZ) * Math.PI / count : 0.5;
-        margin = Math.min(step - i, i + 1 - step) * length;
-        floor = room.base + (i + (spiral ? 0.45 : 0.5)) * rise;
-      } else {
-        margin = spiral ? Math.abs(x - turnX) : Math.max(z - room.z1 + 2, room.z0 + 2 - z);
-      }
+      const { step, count, length, offset } = tread(room, x, z);
+      const i = Math.floor(step);
+      margin = length * (step < 0 ? -step : step >= count ? step - count : Math.min(step - i, i + 1 - step));
+      floor = room.base + T.MathUtils.clamp(i + offset, 0, count) * 6 / count;
     } else if (room.id === 'gym' && floor > 0) {
       margin = 5 - Math.max(Math.abs(x), Math.abs(z - 80));
     }

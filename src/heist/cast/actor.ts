@@ -6,6 +6,7 @@ import type { Point } from '../../sim/course';
 import { angle, limit } from '../space';
 import { Contacts } from './contacts';
 import type { Dress, Wardrobe } from './livery';
+import { stairSupport } from './steps';
 import { Track } from './track';
 
 export { Contacts };
@@ -208,7 +209,7 @@ export class Actor {
 }
 
 export async function person(root: T.Group, dress: Wardrobe, data: Identity, quality: number) {
-  const rider = await createRider(data.model, !data.detailed || quality === 0);
+  const rider = await createRider(data.model, !data.detailed || quality === 0, stairSupport());
   if (data.detailed && quality > 0 && quality < 3) await rider.setLowCostume(true);
   const actor = new Actor(data, rider, dress);
   root.add(actor.group);

@@ -5,6 +5,7 @@ import { createRider, type Rider } from '../rider';
 import { Atlas } from './atlas';
 import { Eyes } from './camera';
 import { createCast } from './cast';
+import { stairSupport } from './cast/steps';
 import { Hands, type Hold } from './hands';
 import { heistHud, suspicion } from './hud';
 import { dossier, pins } from './intelligence';
@@ -120,7 +121,7 @@ export async function createHeist(engine: Engine, setup: Setup, progress: (p: nu
   let rider: Rider | undefined, actors: Awaited<ReturnType<typeof createCast>> | undefined;
   try {
     await env.prepare(s.player, f => progress(f * 0.47));
-    rider = await createRider(setup.mode === 'practice' ? setup.rider : 0);
+    rider = await createRider(setup.mode === 'practice' ? setup.rider : 0, false, stairSupport(s.player));
     progress(0.6);
     actors = await createCast(env, setup, rider.group);
     progress(0.9);
@@ -132,6 +133,11 @@ export async function createHeist(engine: Engine, setup: Setup, progress: (p: nu
   }
   const cast = actors;
   const hero = rider;
+  // Restore the moving gait before the first stair contact is sampled.
+  const start = s.player;
+  if (setup.restored && start.speed > 0.1 && chamber(start.x, start.z)?.room === 'stairs') {
+    hero.update(0.1, { state: start.crouching ? 'crouch' : 'move', speed: start.speed, phase: start.gait });
+  }
   const hands = new Hands(env, hero);
   const atlas = new Atlas(env.art, hands.paper, env.root.getObjectByName('Military map') as T.Mesh);
   const updateOffice = officeProps(env, atlas);

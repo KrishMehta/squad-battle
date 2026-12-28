@@ -7,7 +7,7 @@ import { artBuffer, ArtSampler } from '../art';
 import { TieredTextures } from '../textures';
 import { dressHair } from './hair';
 import { cornea, skin, trainingKit } from './surface';
-import { Motion } from './motion';
+import { Motion, type BootPlacement } from './motion';
 import { holdCarving } from './keepsake';
 import { createTailoring } from './proportions';
 import { presets, type RiderPose } from './pose';
@@ -161,7 +161,7 @@ export function prepareViolet() {
   if (!connection?.saveData) void Promise.allSettled(partsFor(0, false));
 }
 
-export async function createRider(preset = 0, background = false): Promise<Rider> {
+export async function createRider(preset = 0, background = false, placeBoot?: BootPlacement): Promise<Rider> {
   const index = Number.isInteger(preset) && presets[preset] ? preset : 0;
   const [uniform, head] = await Promise.all(partsFor(index, background));
   const releaseHead = useHead(head);
@@ -215,7 +215,7 @@ export async function createRider(preset = 0, background = false): Promise<Rider
     carving.geometry = portrait ? inHand! : belt;
     if (masks[carvingIndex]) masks[carvingIndex].geometry = carving.geometry;
   }
-  const motion = new Motion(group, skeleton, parts, index);
+  const motion = new Motion(group, skeleton, parts, index, placeBoot);
   let ghost = false;
   function update(dt: number, pose: RiderPose = {}) {
     if (showing !== !!pose.portrait && carving) displayCarving(!!pose.portrait);

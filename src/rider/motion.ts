@@ -151,6 +151,13 @@ type Step = {
   pole: Vector3;
   contactRotation?: Quaternion;
 };
+
+/** Optional adjustment in rider space before the pelvis and leg chains are solved. */
+export type BootPlacement = (group: Group, foot: Step, gait: {
+  side: number; slope: number; height: number; roll: number; air: number; walk: number;
+  phase: number; duty: number; speed: number; crouch: number; time: number;
+}) => void;
+
 type Sample = ReturnType<Motion['sample']>;
 type Grip = {
   target: Vector3;
@@ -216,7 +223,8 @@ export class Motion {
     private readonly group: Group,
     skeleton: Skeleton,
     parts: SkinnedMesh[],
-    private readonly index: number
+    private readonly index: number,
+    private readonly placeBoot?: BootPlacement
   ) {
     for (const bone of skeleton.bones) {
       this.bones[bone.name] = new Joint(bone, bone.parent instanceof Bone ? this.bones[bone.parent.name] : undefined);
@@ -398,7 +406,8 @@ export class Motion {
     if (c.stagger) z = mix(z, front ? -0.13 : 0.48, c.stagger);
     // A rolling foot pivots around the ball. As the heel rises the ankle
     // travels forward, leaving the toes planted through the push.
-    z -= 0.094 * max(0, -sin(pitch)) + 0.121 * (1 - cos(pitch));
+    const roll = 0.094 * max(0, -sin(pitch)) + 0.121 * (1 - cos(pitch));
+    z -= roll;
     const floor = surface(c.arc, slope, x, z);
     const rollUp = max(0, -sin(pitch)) * 0.134 + max(0, sin(pitch)) * 0.058;
     // Account for the thickness of the sole as the rear boot turns upright.
@@ -541,6 +550,10 @@ export class Motion {
         result.pitch = result.toe = result.yaw = 0;
       } else ankle.add(vec(0, boot, 0).applyQuaternion(angles(result.pitch, result.yaw, result.roll)));
     }
+    if (!goal) this.placeBoot?.(this.group, result, {
+      side, slope: floor.angle, height: h + boot - pivot + rollUp, roll, air, walk,
+      phase: u, duty, speed: this.speed, crouch: w.crouch, time: t
+    });
     return result;
   }
 
