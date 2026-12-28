@@ -17,6 +17,7 @@ export { presets, type RiderPose, type RiderState, type Contact } from './pose';
 export interface Rider {
   /** Position at the soles. Rotate about Y, with zero facing along -Z. */
   group: THREE.Group;
+  readonly body: (typeof presets)[number]['body'];
   /** Normalized gait cycle. Left heel contact is 0, right heel contact is .5. */
   readonly stridePhase: number;
   update(dt: number, pose?: RiderPose): void;
@@ -230,6 +231,7 @@ export async function createRider(preset = 0, background = false, placeBoot?: Bo
   update(0);
   return {
     group,
+    body: presets[index].body,
     get stridePhase() {
       return motion.stridePhase;
     },

@@ -5,6 +5,7 @@ import type { Grasp } from '../rider/pose';
 import { Batch } from '../scene/kit';
 import type { Point } from '../sim/course';
 import { Frame, gold, half, oak, walnut, type Atelier } from './craft';
+import { gloveShadows, holdEdge, paperDepth } from './document-grip';
 import { cradle, cup, pickup, pinch, reach } from './hand-contact';
 import { Hardware } from './hand-props';
 import { dossier, files } from './intelligence';
@@ -105,6 +106,7 @@ export class Hands {
   private reaching = 0;
   private carrying = 0;
   private reading = 0;
+  private readonly shadePage: () => void;
   private readonly handBone: T.Object3D;
   private readonly tip: T.Object3D;
   private readonly wrist = new T.Vector3();
@@ -131,6 +133,7 @@ export class Hands {
       return c;
     }).clone();
     this.reverse.side = T.BackSide;
+    this.shadePage = gloveShadows(rider.group, face, this.reverse);
     this.reverse.emissiveIntensity = 0.19;
     this.paper.add(new T.Mesh(this.paper.geometry, this.reverse));
     this.paper.castShadow = this.paper.receiveShadow = true;
@@ -273,22 +276,33 @@ export class Hands {
       // Keep the dispatch clear of the controls and the officers in view.
       // The plan is itself a pointing surface in the first-person camera.
       const atlas = hold.atlas && eyes && camera;
-      const depth = limit((hold.atlas ? 0.317 : 0.398 - this.scale * 0.066) * ratio ** 0.746, 0.239, 0.496);
+      // Draw the far edge towards the reader before a turn exceeds the
+      // reach of the outside arm. Projected text size stays the same.
+      const slope = Math.sin(turn) ** 2 + Math.max(0, Math.sin(tilt) * Math.cos(turn));
+      const reachScale = inspecting ? 1 - (0.241 - 0.07 * this.scale) * T.MathUtils.smoothstep(slope, 0, 0.96) : 1;
+      const distance = hold.atlas ? 0.317 : 0.398 - this.scale * 0.066;
+      let depth = reachScale * limit(distance * ratio ** 0.746, 0.239, hold.atlas ? 0.334 : 0.438);
       let portion = 0.658 + this.scale * 0.135;
-      let dx = aspect > 2 ? -0.302 : -0.217;
+      let dx = aspect > 2 ? -Math.min(0.302, 0.842 / aspect) : -0.217;
       let dy = 0.016 + this.scale * 0.053;
       if (hold.atlas) {
         portion = Math.min(0.674, aspect * 0.317);
-        dx = -0.421;
+        // A wide viewport must not pull the far corner beyond the arm.
+        const span = portion * 1400 / 920;
+        dx = Math.min(-0.421, -0.884 + span / aspect);
+        const leftRay = lens * (span - dx * aspect);
+        const reach = 0.434 - 0.055 * Math.abs(p.lean);
+        depth = Math.min(depth, reach / Math.hypot(leftRay, 0.55));
       } else if (presentation) {
         portion = Math.min(0.323, aspect * (0.29 - 0.048 * ratio) / 1.6);
-        dx = -0.608;
+        dx = -Math.min(0.608, 0.348 + 0.55 / aspect);
         dy = -0.126;
       } else if (hold.offering) {
         portion = Math.min(0.441, 0.24 * aspect);
-        dx = -0.654;
+        dx = -Math.min(0.654, 0.34 + 0.677 / aspect);
         dy = -0.031;
       }
+      if (eyes && hold.offering) depth = Math.min(depth, (presentation ? 0.373 : 0.333) / (-dx * lens * aspect));
       const display = !eyes && hold.offering;
       const front = inView(depth, eyes ? dx : 0, dy, 0.043);
       if (display) {
@@ -361,36 +375,24 @@ export class Hands {
         const a = Math.max(0, Math.abs(x) - edge) * w / radius;
         const curl = radius * Math.sin(a) / w;
         pos.setX(i, Math.sign(x) * (Math.min(Math.abs(x), edge) + curl));
-        const ripple = 0.004 * Math.sin(7 * x + y * 3 + 1.7 * clock) * (0.55 + y);
-        pos.setZ(i, (0.033 * x * x + ripple) * flex + radius * (1 - Math.cos(a)));
+        pos.setZ(i, paperDepth(x, y, clock) * flex + radius * (1 - Math.cos(a)));
       }
       pos.needsUpdate = true;
       paper.geometry.computeVertexNormals();
-      // Slide along the bottom edge while the other hand releases and
-      // regrips the reverse. One hand always keeps hold of the paper.
-      const normal = this.aim.set(0, 0, 1).applyQuaternion(paper.quaternion);
-      const facing = normal.dot(this.corner.copy(eye).sub(paper.position).normalize());
-      const handedness = hold.file ? lerp(1, limit(facing * 2.18, -1, 1), twist) : 1;
-      const sideGrip = Math.abs(handedness);
+      // Slide the open hand under the bottom edge as the page turns.
       for (const side of [-1, 1]) {
-        // Give the text the same margin when a close desk brings the
-        // edge of the sheet and the fingers nearer the reader.
-        const margin = (1 - clearance) * sideGrip;
-        const inset = atlas && side < 0 ? 1.008 : presentation ? 1.025 : 1.091 + margin * 0.26;
-        const x = side * handedness * edge * w * lerp(0.881, inset, twist);
-        const fraction = side > 0 ? lerp(0.494, 0.321, sideGrip ** 3) : atlas ? 0.416 : 0.281;
-        const y = -h * (hold.offering && file ? 0.446 : lerp(0.494, fraction + margin * 0.171, twist));
-        const z = handedness * lerp(0.011, side < 0 ? 0.021 : 0.005 + 0.026 * (1 - open), twist);
-        const target = new T.Vector3(x, y, z).applyQuaternion(paper.quaternion).add(paper.position);
-        const fingers = grip(side, side > 0 ? take?.grasp ?? t : (take?.support ?? t) * sideGrip ** 2);
-        if (side > 0 && sideGrip < 1) {
-          fingers.fingers = [lerp(-0.53, -0.31, sideGrip), lerp(0.58, 0.68, sideGrip), lerp(-0.77, -0.94, sideGrip)];
-          fingers.curl += 0.174 * (1 - sideGrip);
-        }
+        const x = side * edge * w * lerp(0.881, presentation ? 1.025 : 1.091, twist);
+        const fraction = side > 0 ? 0.321 : atlas ? 0.416 : 0.281;
+        const y = -h * (hold.offering && file ? 0.446 : lerp(0.494, fraction + (1 - clearance) * 0.171, twist));
+        const z = lerp(0.011, side < 0 ? 0.021 : 0.005 + 0.026 * (1 - open), twist);
+        const target = new T.Vector3(x, y, z);
+        const fingers = grip(side, side > 0 ? take?.grasp ?? t : take?.support ?? t);
         if (side < 0) {
           fingers.fingers = [0.27, 0.55, -0.91];
           fingers.thumb = [-0.16, 0.21, -0.36];
         }
+        holdEdge(paper, rider.group.quaternion, clock, side, Math.min(t, twist, open), rider.body === 'm', target, fingers);
+        target.applyQuaternion(paper.quaternion).add(paper.position);
         if (side > 0) { pose.rightHand = target; pose.rightGrip = fingers; }
         else { pose.leftHand = target; pose.leftGrip = fingers; }
       }
@@ -438,6 +440,7 @@ export class Hands {
     this.pass.visible = age >= 0 && age < passDuration && !reading && !hold.reach && !signal && !carrying;
     if (this.pass.visible) showPass(this.pass, pose, p, age, inView, lens, aspect, eyes, env.engine.prefs.shoulder);
     rider.update(dt, pose);
+    if (paper.visible) this.shadePage();
     this.flame.visible = this.glow > 0.035;
     if (this.flame.visible) {
       this.handBone.getWorldPosition(this.wrist);
@@ -466,10 +469,11 @@ export class Hands {
     }
     if (reading && !this.flame.visible) {
       // A little light reflected from the vellum reaches the leather.
-      env.hand.position.copy(relative(object?.position ?? paper.position, p.yaw, -0.183, 0.035, -0.076));
+      env.hand.position.copy(object ? relative(object.position, p.yaw, -0.183, 0.035, -0.076) :
+        relative(paper.position, p.yaw, -0.15, 0, -0.063));
       env.hand.color.set(0xffdbad);
       env.hand.decay = 1.27;
-      env.hand.intensity = 0.134;
+      env.hand.intensity = object ? 0.134 : 0.239;
     }
     if (hold.shutters) {
       this.shutters?.update(hold.shutters.rows, hold.shutters.active, env.engine.prefs.reduced ? 1 : dt);
