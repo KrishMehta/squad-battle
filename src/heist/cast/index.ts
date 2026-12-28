@@ -89,7 +89,7 @@ export async function createCast(env: Interior, setup: Setup, player: T.Group) {
   const mess = messGuards.map((_, i) => make({ name: 'Off duty ' + i, model: i ? 3 : 4, portrait: i + 6, style: 'mess' }));
   const echo = make({ ...support.Quinn, name: 'Projection', ghost: true });
   const jobs = [...companions, ...watchmen, ...officials, ...competitors, ...mess, echo,
-    assembly(root, quality).then(value => audience = value)];
+    assembly(root, quality, engine.renderer).then(value => audience = value)];
   const failed = (await Promise.allSettled(jobs)).find(result => result.status === 'rejected');
   if (failed) {
     dispose();

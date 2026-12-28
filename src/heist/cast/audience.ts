@@ -11,7 +11,7 @@ import type { Contacts, View } from './actor';
 
 const models = [1, 7, 6, 3, 2, 5];
 
-export async function assembly(root: T.Group, quality: number) {
+export async function assembly(root: T.Group, quality: number, renderer: T.WebGLRenderer) {
   const loaded = await Promise.allSettled(models.map(i => createRider(i, true)));
   const crowd: Rig[] = [];
   for (const r of loaded) if (r.status === 'fulfilled') crowd.push(new Rig(r.value));
@@ -22,6 +22,8 @@ export async function assembly(root: T.Group, quality: number) {
   }
   await MeshoptSimplifier.ready;
   const map = atlas(crowd, quality);
+  // The audience first appears on the cut to the hearing.
+  renderer.initTexture(map);
   const { cloth, shadow, impulse } = materials(map);
   const audience = new T.Group();
   audience.name = 'Battle Brief audience';

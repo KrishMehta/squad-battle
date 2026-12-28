@@ -144,8 +144,10 @@ export async function createHeist(engine: Engine, setup: Setup, progress: (p: nu
   const updateOffice = officeProps(env, atlas);
   try {
     const ready = engine.grade.prepare(env.scene, camera, prefs.quality);
-    // Ink the two comparison sheets while the GPU prepares the rooms.
-    atlas.classroom();
+    // Upload both wall charts during loading. The office and the exchange
+    // can then use the full sheets on the first frame they are visible.
+    engine.renderer.initTexture(env.art.globe.map!);
+    engine.renderer.initTexture(atlas.classroom().map!);
     env.art.print('empty', () => vellum(774, 1000, 113));
     progress(0.96);
     await ready;
