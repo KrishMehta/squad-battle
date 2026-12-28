@@ -1,6 +1,6 @@
 # Deploy Squad Battle
 
-The private [squad-game repository](https://github.com/KrishMehta/squad-game) feeds the dedicated Vercel project `krishvmehta-squad-battle`. The public URL is [krishvmehta.com/squad-battle](https://krishvmehta.com/squad-battle). Anyone with the address can play without signing in. The page is intentionally absent from the portfolio, navigation, other games and sitemap. The search directives do not restrict access.
+The private [Squad Battle repository](https://github.com/KrishMehta/squad-battle) feeds the dedicated Vercel project `krishvmehta-squad-battle`. The public URL is [krishvmehta.com/squad-battle](https://krishvmehta.com/squad-battle). Anyone with the address can play without signing in. The page is intentionally absent from the portfolio, navigation, other games and sitemap. The search directives do not restrict access.
 
 ## Release From Main
 
