@@ -189,6 +189,21 @@ try {
         p.lean = name === 'atlas-lean' ? -1 : 0;
       });
     }
+    for (const [name, base] of [['wall-page', 'file-sealed'], ['wall-zoom', 'zoom'], ['wall-back', 'reverse'],
+      ['wall-atlas', 'atlas'], ['shelf-atlas', 'atlas'], ['lean-back', 'reverse']]) {
+      custom(name, base, s => {
+        const shelf = name === 'shelf-atlas', lean = name === 'lean-back';
+        const p = s.player = shelf ? entrant(-7.2, -124) : lean ? entrant(0, -114) : entrant(8.17, -116.8);
+        p.yaw = shelf || lean ? 0 : Math.PI / 2;
+        p.pitch = -0.152;
+        p.crouching = true;
+        p.low = 1;
+        p.lean = shelf ? -0.55 : lean ? 1 : 0;
+        s.reach = undefined;
+        if (s.page === 'inspect') s.returnPage = 'notes';
+        check(openFloor(p.x, p.z, s.leaves), name + ' is not traversable');
+      });
+    }
     custom('stride', 'gallery-run', (_, p) => { p.gait = Math.PI - 0.47; });
     custom('guarded', 'gallery-low', (_, p) => { p.flame = false; p.speed = 1.14; p.gait = 0; });
     // Drive both releases through the same interaction and signet paths as play.
@@ -313,7 +328,7 @@ try {
         check(mm >= -1.5 && mm <= 6, label + ' ' + key + ' clearance ' + round(mm) + ' mm');
       }
     };
-    const heldOpen = /^(file-(sealed|official|convoy|decree)|tilt|reverse|zoom(-back)?|atlas(-lean|-near)?|reveal|offer-(convoy|garrison))$/;
+    const heldOpen = /^(file-(sealed|official|convoy|decree)|tilt|reverse|wall-(page|zoom|back|atlas)|shelf-atlas|lean-back|zoom(-back)?|atlas(-lean|-near)?|reveal|offer-(convoy|garrison))$/;
     return {
       states: [...states.keys()],
       render(name, first, fov, shoulder) {
@@ -382,6 +397,21 @@ try {
           if (first && /^(zoom|tilt|turned|file-|reveal|unfold|atlas|side|edge)/.test(name)) {
             check(info.paper.every(v => Math.abs(v) < 0.99), name + ' cropped evidence');
           }
+          if (s.page === 'inspect' && !pickup) {
+            check(info.paper.every(v => Math.abs(v) < 0.99), name + ' document outside frame');
+            if (!first && game.camera.near > 0.05) {
+              // Test the rendered silhouette. The head joint alone misses the braid.
+              const [left, low, right, high] = info.paper;
+              const point = hero.position.clone();
+              for (const mesh of [face, hero.getObjectByName('Hair')]) {
+                for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
+                  mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld).project(game.camera);
+                  if (point.y < low || point.y > high) continue;
+                  check(shoulder > 0 ? point.x < left : point.x > right, name + ' document behind ' + mesh.name);
+                }
+              }
+            }
+          }
           if (first && (name === 'reveal' || name.startsWith('offer-'))) {
             check(info.paper[2] < -0.28, 'Evidence covers officers');
           }
@@ -397,7 +427,7 @@ try {
             }
           }
           if (first && s.page === 'map') {
-            check(info.paper[2] < 0.085 && info.paper[0] < -0.83, 'Move map clear of orders');
+            check(info.paper[2] < 0.085 && info.paper[0] < -Math.min(0.83, 1.96 / game.camera.aspect), 'Move map clear of orders');
             const uv = paper.geometry.attributes.uv;
             for (let i = 0; i < uv.count; i += 13) {
               const u = uv.getX(i), v = uv.getY(i);
@@ -473,6 +503,21 @@ try {
         }
         hud?.draw('heist', prefs, game.hud(), game.camera, s.page || '');
         tactical?.draw(game, prefs, false);
+        if (ui && info.paper && s.page === 'inspect' && !pickup && innerWidth > innerHeight) {
+          const panel = document.querySelector('#dialog .decisions').getBoundingClientRect();
+          check((info.paper[2] + 1) * innerWidth / 2 < panel.left, name + ' under the transcript');
+        }
+        if (first && (name === 'wall-atlas' || name === 'shelf-atlas')) {
+          const [left, bottom, right, top] = info.paper;
+          const v = hero.position.clone();
+          // From either side the thumb must stay in the unprinted margin.
+          for (const { i, key } of pads) {
+            if (!key.endsWith('thumb')) continue;
+            uniform.getVertexPosition(i, v).applyMatrix4(uniform.matrixWorld).project(game.camera);
+            const u = (v.x - left) / (right - left);
+            if (v.y > bottom && v.y < top) check(u < 0.18 || u > 0.82, name + ' room behind ' + key);
+          }
+        }
         return info;
       },
       dispose() {
@@ -489,6 +534,11 @@ try {
       'gallery-signal', 'gallery-carry', 'carry-near', 'side', 'side-back', 'edge-left', 'zoom-back', 'key', 'wax',
       'file-clasp', 'file-sealed', 'zoom', 'tilt', 'turned', 'reverse', 'atlas', 'atlas-lean', 'atlas-near', 'reveal',
       'offer-garrison', 'offer-convoy', 'offer-seal', 'offer-steel'];
+    for (const label of ['wall-page', 'wall-zoom', 'wall-back', 'lean-back', 'wall-atlas', 'shelf-atlas']) {
+      cases.push(label + '_52', label + '_88');
+      if (!label.endsWith('atlas')) cases.push(label + '_69_t', label + '_69_left');
+    }
+    cases.push('file-sealed_52_left', 'reverse_88_left', 'zoom_69_left', 'zoom-back_52_t');
     cases.push('pass_69_left', 'pass-wave_69_left', 'reveal_52_t', 'reveal_88_t', 'reveal_52_left', 'reveal_69_left', 'reveal_88_left');
     cases.push('pick-sealed-11', 'pick-sealed-23', 'pick-clasp-11', 'pick-clasp-23',
       'pick-sealed-34_52', 'pick-sealed-34_88', 'pick-sealed-34_69_t', 'pick-clasp-34_69_t',
