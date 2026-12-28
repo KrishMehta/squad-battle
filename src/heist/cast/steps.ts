@@ -42,10 +42,10 @@ function plant(room: Chamber, x: number, z: number, prev: Site | undefined, dt: 
   // Keep the loaded foot on its tread through slight changes in heading.
   // At rest the pose depends only on the saved position and orientation.
   const i = prev && walk > 0.98 && step >= prev.index - 0.415 && step < prev.index + 0.815
-    ? prev.index : clamp(Math.floor(step + 0.3), -1, count);
+    ? prev.index : clamp(Math.floor(step + 0.36), -1, count);
   const level = room.base + (6 / count) * clamp(i + offset, 0, count);
   const center = i < 0 ? Math.min(step, -0.44) : i >= count ? Math.max(step, count + 0.18) :
-    i + clamp(step - i, 0.24, 1 - 0.184 / length);
+    i + clamp(step - i, 0.24, 1 - 0.206 / length);
   const shift = (center - step) * length;
   const next = { x: x + shift * tx, z: z + shift * tz, level, index: i };
   if (!prev) return next;
@@ -54,10 +54,13 @@ function plant(room: Chamber, x: number, z: number, prev: Site | undefined, dt: 
   // Limit the speed of the correction even on a change of direction.
   const d = Math.hypot(next.x - prev.x, next.z - prev.z, next.level - prev.level);
   const t = Math.min(1 - Math.exp(-dt * 31), dt * 3.67 / Math.max(0.01, d));
-  const rise = clamp((next.level - prev.level) * 11, -1, 1);
-  const up = t + (rise < 0 ? 1.33 : 2.6) * rise * t * (1 - t) * smoothstep(d, 0.05, 0.18);
-  return { x: lerp(prev.x, next.x, t), z: lerp(prev.z, next.z, t),
-    level: lerp(prev.level, next.level, clamp(up, t * 0.15, 1)), index: i };
+  // Wait for the heel to clear the old tread before lowering it.
+  const run = (prev.x - next.x) * tx + (prev.z - next.z) * tz;
+  const up = next.level < prev.level ? t * (1 - smoothstep(run, 0.036, 0.108)) :
+    t + 3.95 * t * (1 - t) * smoothstep(d, 0.05, 0.18);
+  const raised = lerp(prev.level, next.level, Math.min(1, up));
+  const across = t * (1 - smoothstep(next.level - raised, 0.004, 0.058));
+  return { x: lerp(prev.x, next.x, across), z: lerp(prev.z, next.z, across), level: raised, index: i };
 }
 
 export function stairSupport(velocity?: Velocity): BootPlacement {
@@ -106,7 +109,7 @@ export function stairSupport(velocity?: Velocity): BootPlacement {
     const y = lerp(from.level, to.level, smoothstep(air, 0.155 - along * 0.155, 0.845 - along * 0.155));
     const rx = (lerp(from.x, to.x, next) - p.x) / size;
     const rz = (lerp(from.z, to.z, next) - p.z) / size;
-    const lift = 0.076 * sin(PI * air) * walk;
+    const lift = 0.105 * sin(PI * air) * walk;
     const lateral = side * Math.max(0.059 - 0.37 * walk, side * (c * rx - s * rz + 0.076 * sin(foot.yaw)));
     foot.ankle.x = lerp(foot.ankle.x, lateral, weight);
     foot.ankle.z = lerp(foot.ankle.z, s * rx + c * rz + 0.076 * cos(foot.yaw) - roll, weight);

@@ -56,6 +56,26 @@ test('A planted boot stays fixed while the body moves uphill or downhill', () =>
   }
 });
 
+test('A heel clears the upper stair before settling on the lower one', () => {
+  for (const hz of [30, 60, 90]) {
+    const group = new Group();
+    group.rotation.y = Math.PI;
+    const support = stairSupport();
+    place(group, 0, -80.52);
+    const top = pose(group, support, 0).sole.y;
+    place(group, 0, -80.29);
+    let passed = false;
+    for (let i = 1; i <= hz / 2; i++) {
+      const { sole } = pose(group, support, i / hz);
+      const heel = tread(rooms.honour, sole.x, sole.z - 0.148).step;
+      if (heel >= 13) assert.ok(sole.y >= top - 0.002, 'Heel caught the stair at ' + hz + ' Hz');
+      else passed = true;
+    }
+    assert.ok(passed);
+    assert.ok(Math.abs(pose(group, support, 0.6).sole.y - (top - 1 / 6)) < 0.001);
+  }
+});
+
 test('A resumed pose drops old stair targets and leaves a level floor alone', () => {
   const group = new Group();
   group.scale.setScalar(1.04);
