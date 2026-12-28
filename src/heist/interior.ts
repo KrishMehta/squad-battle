@@ -174,6 +174,7 @@ export class Interior {
   readonly hand = new T.PointLight(0x469cff, 0, 6, 1.82);
   readonly pool: T.PointLight[];
   readonly gym: ReturnType<typeof buildGym>;
+  private readonly ridges: T.Mesh[];
   private readonly sight = new Sightlines();
   private readonly shadows = new Map<Chamber, {
     enclosure: (on: boolean) => void; furniture: (on: boolean) => void;
@@ -190,16 +191,10 @@ export class Interior {
     scene.environment = stage.scene.environment;
     scene.environmentIntensity = 0.105;
     stage.darken(1);
-    stage.scene.traverse(child => {
-      if (child.name.startsWith('High alpine ridgeline') || child.name === 'Sun and upper cloud vault') {
-        const clone = child.clone(false);
-        clone.visible = true;
-        clone.frustumCulled = child.name !== 'Sun and upper cloud vault';
-        scene.add(clone);
-      }
-    });
-    poolShadow.castShadow = prefs.quality > 0;
-    poolShadow.shadow.mapSize.setScalar([512, 512, 1024, 1536][prefs.quality]);
+    this.ridges = stage.world.ridges.map(mesh => mesh.clone(false));
+    for (const ridge of this.ridges) ridge.visible = true;
+    scene.add(stage.world.vault.clone(false), ...this.ridges);
+    this.setQuality(prefs.quality);
     poolShadow.shadow.camera.layers.enable(HEAD_SHADOW_LAYER);
     poolShadow.shadow.camera.near = 0.21;
     poolShadow.shadow.bias = -0.00025;
@@ -208,7 +203,6 @@ export class Interior {
     scene.add(poolShadow, poolShadow.target);
     moon.castShadow = true;
     moon.shadow.camera.layers.enable(HEAD_SHADOW_LAYER);
-    moon.shadow.mapSize.setScalar([768, 1024, 2048, 3072][prefs.quality]);
     Object.assign(moon.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 0.5, far: 90 });
     moon.shadow.camera.updateProjectionMatrix();
     moon.shadow.bias = -0.00024;
@@ -222,6 +216,24 @@ export class Interior {
     scene.add(this.gym.root);
     this.portals = doors.map(o => portal(o, art));
     for (const p of this.portals) root.add(p.root);
+  }
+
+  setQuality(quality: number) {
+    // The outdoor stage owns these buffers and replaces them when the
+    // terrain changes resolution. Never render a discarded mesh again.
+    const { moon, poolShadow, ridges, engine } = this;
+    for (const [i, ridge] of ridges.entries()) ridge.geometry = engine.stage.world.ridges[i].geometry;
+    poolShadow.castShadow = quality > 0;
+    const maps = [
+      [moon.shadow, [768, 1024, 2048, 3072][quality]],
+      [poolShadow.shadow, [512, 512, 1024, 1536][quality]]
+    ] as const;
+    for (const [shadow, size] of maps) {
+      if (shadow.mapSize.x === size) continue;
+      shadow.map?.dispose();
+      shadow.map = null;
+      shadow.mapSize.setScalar(size);
+    }
   }
 
   build(r: Chamber) {
@@ -291,8 +303,7 @@ export class Interior {
     const { moon, scene, engine } = this;
     const night = presentation ? 0.58 : planning ? 0.75 : 1;
     engine.stage.darken(night);
-    const sky = engine.stage.scene.getObjectByName('Sun and upper cloud vault') as T.Mesh<T.BufferGeometry,T.ShaderMaterial>;
-    sky.material.uniforms.weatherTime.value = time;
+    engine.stage.world.weatherTime.value = time;
     const study = 1 - smooth(distanceTo(rooms.office, p), 0, 5);
     // Raise reflected light on a dim display. Lamp output and the
     // exposure used by the patrols stay independent of this setting.

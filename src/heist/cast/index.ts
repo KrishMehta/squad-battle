@@ -105,6 +105,9 @@ export async function createCast(env: Interior, setup: Setup, player: T.Group) {
   scene.add(root);
 
   return {
+    async costumes(quality: number) {
+      await Promise.all(all.filter(a => a.data.detailed).map(a => a.rider.setLowCostume(quality < 3)));
+    },
     update(s: Operation, dt: number, camera: T.PerspectiveCamera, witness: Testimony) {
       view.set(dt, camera, engine.prefs.quality);
       contacts.clear();

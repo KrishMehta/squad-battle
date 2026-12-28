@@ -73,7 +73,12 @@ try {
       await menu('pause');
     }
     const before = await state();
-    const samples = [];
+    const camera = await page.evaluate(async () => {
+      const { game } = await import('/src/main.ts');
+      window.pausedMission = game.heist?.mission;
+      return game.activity?.camera.uuid ?? null;
+    });
+    const samples = [], uniforms = [];
     for (const count of [4, 1, 1, 1, 1]) {
       await choose('settings');
       await choose('tab/Display');
@@ -100,7 +105,41 @@ try {
       const width = Math.floor(viewport.width * Math.min(deviceScaleFactor, cap / viewport.width));
       assert.deepEqual(changes, expected === start ? [] : [{ quality: expected, loading: true, visible: true, width }]);
       assert.equal(await state(), before, 'Paused simulation changed in ' + scene);
+      const resources = await page.evaluate(async () => {
+        const { game } = await import('/src/main.ts');
+        const { activity, heist } = game;
+        const scene = activity?.scene;
+        const mat = scene?.getObjectByName('Hand-stitched competition mat');
+        const report = { camera: activity?.camera.uuid ?? null, mat: mat?.material.map.image.width ?? null };
+        if (heist) {
+          const { moon, pool, poolShadow } = heist.env;
+          report.sameMission = window.pausedMission === heist.mission;
+          report.ridges = game.engine.stage.world.ridges.filter(
+            mesh => scene.getObjectByName(mesh.name)?.geometry === mesh.geometry).length;
+          report.lights = pool.length;
+          report.moon = moon.shadow.map.width;
+          report.lantern = poolShadow.castShadow ? poolShadow.shadow.map.width : 0;
+          report.beams = scene.getObjectByName('Moonlit dust').geometry.attributes.position.count;
+          report.uniform = scene.getObjectByName('Rhiannon').getObjectByName('Uniform').geometry.attributes.position.count;
+        }
+        return report;
+      });
+      assert.equal(resources.camera, camera, 'Replaced live camera on ' + scene);
+      if (scene === 'mats' || scene === 'heist') assert.equal(resources.mat, expected ? 2048 : 1024, scene + ' mat texture');
+      if (scene === 'heist') {
+        assert.equal(resources.sameMission, true);
+        assert.equal(resources.ridges, 6, 'Heist windows still use discarded terrain');
+        assert.equal(resources.lights, expected ? 6 : 4);
+        assert.equal(resources.moon, [768, 1024, 2048, 3072][expected]);
+        assert.equal(resources.lantern, [0, 512, 1024, 1536][expected]);
+        assert.equal(resources.beams, 3 * (expected ? 12 : 7) * 25 * 9);
+        uniforms[expected] = resources.uniform;
+      }
       samples.push(...changes.map(r => r.quality));
+    }
+    if (scene === 'heist') {
+      assert.equal(uniforms[1], uniforms[2]);
+      assert.ok(uniforms[3] > uniforms[2], 'Cinema cadet uniform should use full geometry');
     }
     if (scene !== 'title') {
       await choose('resume');

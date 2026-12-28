@@ -38,8 +38,9 @@ export async function createWorld(scene: Scene, quality: number) {
     valley(weatherTime, weather, stone, quality),
     academy(weatherTime, quality)
   ]);
+  const vault = sky(weatherTime, clouds);
   group.add(
-    sky(weatherTime, clouds),
+    vault,
     ...range.meshes,
     land.group,
     wind(weatherTime, flow, castle.chimneys),
@@ -58,6 +59,8 @@ export async function createWorld(scene: Scene, quality: number) {
   return {
     flow,
     night,
+    vault,
+    weatherTime,
     castle: castle.group,
     ridges: range.meshes,
     samples: land.samples,

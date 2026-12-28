@@ -114,9 +114,12 @@ function props(s: Operation): Hold {
 
 export async function createHeist(engine: Engine, setup: Setup, progress: (p: number) => void = () => {}): Promise<Heist> {
   const mission = new Mission(setup, engine.cue, () => engine.checkpoint(), () => engine.prefs.first);
+  return heistView(engine, setup, mission, new Eyes(), progress);
+}
+
+async function heistView(engine: Engine, setup: Setup, mission: Mission, eyes: Eyes, progress: (p: number) => void): Promise<Heist> {
   const { s } = mission;
   const env = new Interior(engine);
-  const eyes = new Eyes();
   const { camera } = eyes;
   const { prefs } = engine;
   let rider: Rider | undefined, actors: Awaited<ReturnType<typeof createCast>> | undefined;
@@ -136,12 +139,19 @@ export async function createHeist(engine: Engine, setup: Setup, progress: (p: nu
   const hero = rider;
   // Restore the moving gait before the first stair contact is sampled.
   const start = s.player;
-  if (setup.restored && start.speed > 0.1 && chamber(start.x, start.z)?.room === 'stairs') {
+  if (start.speed > 0.1 && chamber(start.x, start.z)?.room === 'stairs') {
     hero.update(0.1, { state: start.crouching ? 'crouch' : 'move', speed: start.speed, phase: start.gait });
   }
   const hands = new Hands(env, hero);
   const atlas = new Atlas(env.art, hands.paper, engine.renderer);
   const updateOffice = officeProps(env, atlas);
+  function dispose() {
+    cast.dispose();
+    hands.dispose();
+    env.dispose();
+    engine.stage.darken(0);
+  }
+
   try {
     const ready = engine.grade.prepare(env.scene, camera, prefs.quality);
     // Upload both wall charts during loading. The office and the exchange
@@ -152,11 +162,10 @@ export async function createHeist(engine: Engine, setup: Setup, progress: (p: nu
     progress(0.96);
     await ready;
   } catch (error) {
-    cast.dispose();
-    hands.dispose();
-    env.dispose();
+    dispose();
     throw error;
   }
+
   let age = 0;
   return {
     scene: env.scene, camera, mission, env, atlas,
@@ -197,6 +206,17 @@ export async function createHeist(engine: Engine, setup: Setup, progress: (p: nu
     },
     get result() { return s.won == null ? undefined : outcome(s); },
     save() { return mission.save(); },
-    dispose() { cast.dispose(); hands.dispose(); env.dispose(); engine.stage.darken(0); }
+    async refreshQuality(previous, report) {
+      // Light uses smaller meshes, fewer lamps and a different crowd atlas.
+      // Keep all patrols, orders and the player's live camera intact.
+      if ((previous === 0) !== (prefs.quality === 0)) {
+        dispose();
+        return heistView(engine, setup, mission, eyes, report);
+      }
+      env.setQuality(prefs.quality);
+      if (previous === 3 || prefs.quality === 3) await cast.costumes(prefs.quality);
+      return this;
+    },
+    dispose
   };
 }

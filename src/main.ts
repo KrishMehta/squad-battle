@@ -127,7 +127,8 @@ class Competition {
   }
 
   private resizePaused() {
-    if (this.page !== 'active' && this.scene === 'activity' && this.activity) this.activity.render(0);
+    if (this.page === 'active' || this.page === 'loading' || this.page === 'error') return;
+    if (this.scene === 'activity') this.activity?.render(0);
   }
 
   configure(persist = true, changeResolution = false) {
@@ -419,21 +420,30 @@ class Competition {
   private async applyGraphics() {
     // Switching lighting can require a new shader for every visible
     // material. Prepare just the chosen preset while play is paused.
-    const { options, prefs, engine, activity } = this;
-    const lighting = (prefs.quality >= 2) !== (options.quality >= 2);
+    const { options, prefs, engine } = this;
+    const previous = prefs.quality;
+    const lighting = (previous >= 2) !== (options.quality >= 2);
     this.loadingPage('Preparing graphics', 'Display settings');
     await frames();
     this.progress(0.26);
     await frames();
     if (this.page !== 'loading') return;
     this.resolution.configure(options.quality);
-    if (lighting) {
-      this.progress(0.48);
+    const current = this.activity;
+    if (current?.refreshQuality) {
+      this.activity = await current.refreshQuality(previous, p => this.progress(0.3 + p * 0.48));
+      if (this.page !== 'loading') return;
+    }
+    const { activity } = this;
+    // A rebuilt heist has already prepared every room and the new cast.
+    const rebuilt = this.heist && activity !== current;
+    if (lighting && !rebuilt) {
+      this.progress(0.8);
       await engine.grade.prepare(activity?.scene ?? engine.stage.scene, activity?.camera ?? this.cinema.camera, prefs.quality);
     }
     if (this.page !== 'loading') return;
     this.progress(0.9);
-    if (activity) this.resizePaused();
+    if (activity) activity.render(0);
     else this.cinema.render(0);
     this.progress(1);
     await frames();

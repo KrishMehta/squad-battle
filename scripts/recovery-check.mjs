@@ -59,8 +59,13 @@ try {
     ext?.loseContext();
     return !!ext;
   });
-  if (lost) await wait('#menu.error');
-  else {
+  if (lost) {
+    await wait('#menu.error');
+    // An orientation change must leave the recovery controls usable.
+    await page.setViewportSize({ width: 844, height: 390 });
+    await wait('#menu.error [data-key="reload"]:visible');
+    await page.setViewportSize(viewport);
+  } else {
     await page.keyboard.press('p');
     await wait('#menu.pause');
   }

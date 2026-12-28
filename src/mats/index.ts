@@ -9,14 +9,16 @@ import { fillGym } from './crowd';
 import { buildGym } from './gym';
 import { matHud, matResult } from './hud';
 import { lightGym } from './lighting';
-import { bouts, riderFor, startMatch, type CueListener } from './match';
+import { bouts, riderFor, startMatch, type CueListener, type Match } from './match';
 import type { Rig } from './rig';
 
 export async function createMats(engine: Engine, setup: Setup): Promise<Activity> {
+  return matView(engine, startMatch(setup), new MatCamera());
+}
+
+async function matView(engine: Engine, s: Match, lens: MatCamera): Promise<Activity> {
   const { renderer, prefs, grade, stage } = engine;
-  const s = startMatch(setup);
   const scene = new Scene();
-  const lens = new MatCamera();
   const gym = buildGym(stage.kit, { night: false, quality: prefs.quality });
   const lights = lightGym(scene, engine);
   scene.add(gym.root);
@@ -111,6 +113,11 @@ export async function createMats(engine: Engine, setup: Setup): Promise<Activity
       };
     },
     save: () => structuredClone(s),
+    async refreshQuality(previous) {
+      if ((previous === 0) === (prefs.quality === 0)) return this;
+      dispose();
+      return matView(engine, s, lens);
+    },
     get result() { return s.phase === 'done' ? matResult(s) : undefined; },
     dispose
   };

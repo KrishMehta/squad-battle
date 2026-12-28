@@ -89,6 +89,7 @@ export interface Activity {
   hud(): Hud;
   audio(): SoundFrame;
   save(): unknown; // JSON serialisable
+  refreshQuality?(previous: number, progress: (p: number) => void): Promise<Activity>;
   result?: Outcome;
   dispose(): void;
   bout?: number; // mats, zero-based

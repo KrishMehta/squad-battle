@@ -52,15 +52,38 @@ async function inspect(touch) {
       assert.equal(await transcript.isVisible(), expected, 'Explicit text choice changed with the camera');
       if (expected) assert.match(await transcript.innerText(), /Glass Ford|wagons as ordered/i);
     };
-    const verify = async (label, predicate) => {
-      await frames(page, 4);
+    const read = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)).slots.story.resume, namespace);
+    const pause = async () => {
       if (touch) await tap('pause');
       else await page.keyboard.press('p');
       await page.locator('#menu.pause').waitFor();
-      const s = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).slots.story.resume, namespace);
+    };
+    let changed = false;
+    const verify = async (label, predicate) => {
+      await frames(page, 4);
+      await pause();
+      const s = await read();
       assert.equal(s.page, 'inspect');
       assert.equal(s.file, 'sealed');
       assert.ok(predicate(s), label + ' at ' + [s.angle, s.tilt]);
+      if (!changed) {
+        // Keep a tilted document in hand when the entire interior is rebuilt.
+        assert.ok(Math.abs(s.angle) > 0.03);
+        await choose('settings');
+        await choose('tab/Display');
+        const quality = page.locator('[data-key="option/quality"]');
+        const target = /light/i.test(await quality.innerText()) ? /high/i : /light/i;
+        for (let i = 0; i < 3 && !target.test(await quality.innerText()); i++) await choose('option/quality');
+        assert.match(await quality.innerText(), target);
+        await choose('back');
+        await choose('resume');
+        await panel.waitFor();
+        await frames(page, 4);
+        await pause();
+        const after = await read();
+        for (const key of ['page', 'file', 'angle', 'tilt', 'zoom', 'items', 'engaged']) assert.deepEqual(after[key], s[key], key);
+        changed = true;
+      }
       await choose('resume');
       await panel.waitFor();
       await frames(page);
@@ -119,7 +142,7 @@ async function inspect(touch) {
       }
     }
     assert.deepEqual(errors, []);
-    console.log(name, touch ? 'touch' : 'keyboard and controller', 'document rotation, reset, explicit text choice and both views passed');
+    console.log(name, touch ? 'touch' : 'keyboard and controller', 'document rotation, preset change, reset, explicit text choice and both views passed');
   } finally {
     await page.close();
   }
