@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 
 import { chromium, firefox, webkit } from 'playwright';
 
+import { serve } from './serve.mjs';
+
 const [url = 'http://127.0.0.1:5173/', view = 'first'] = process.argv.slice(2);
 const name = process.env.BROWSER ?? 'chrome';
 const phone = process.env.PHONE === '1';
@@ -15,6 +17,7 @@ const browser = await kernel.launch(kernel === chromium ? {
   channel: name === 'chromium' ? undefined : name, args: process.platform === 'darwin' ? ['--use-angle=metal'] : []
 } : {});
 
+const preview = process.env.RELEASE === '1' ? await serve() : null;
 try {
   const viewport = phone ? { width: 844, height: 390 } : { width: 1440, height: 900 };
   const deviceScaleFactor = phone ? 3 : 1;
@@ -32,7 +35,20 @@ try {
     if (msg.type() === 'error' || msg.text().startsWith('QA ')) console.log(msg.text().slice(0, 500));
   });
   page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
-  await page.goto(url);
+  if (preview) {
+    assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname));
+    // Give only this local browser session access to the minified game instance.
+    // The files in dist and the public build keep their original exports.
+    const entry = new URL('/assets/squad-battle/build/index-*.mjs', preview.url);
+    await page.route(entry.href, async route => {
+      const response = await route.fetch();
+      const code = await response.text();
+      const instance = code.match(/getPropertyValue\([`'"]--shade[`'"]\)\s*&&\s*([\w$]+)\.init\(\)/)?.[1];
+      assert.ok(instance, 'Missing game entry point in the release build');
+      await route.fulfill({ response, body: code + '\nexport { ' + instance + ' as game };' });
+    });
+  }
+  await page.goto(preview?.url ?? url);
   const click = key => {
     const button = page.locator('#menu [data-key="' + key + '"]');
     return phone ? button.tap() : button.click();
@@ -44,10 +60,12 @@ try {
     await click('back');
   }
 
-  await page.evaluate(async ({ view, phone }) => {
+  await page.evaluate(async ({ view, phone, url, release }) => {
+    const load = path => import(new URL(path, url).href);
+    const entry = release ? document.querySelector('script[type="module"][src*="/build/index-"]').src : '/src/main.ts';
     const [{ game }, { raceControls }, { matControls }, { heistPlayer }, { summarise, measureSwaps }, plan] = await Promise.all([
-      import('/src/main.ts'), import('/scripts/race-player.mjs'), import('/scripts/mats-player.mjs'),
-      import('/scripts/heist-player.ts'), import('/scripts/play-profile.mjs'), import('/src/heist/plan.ts')
+      load(entry), load('/scripts/race-player.mjs'), load('/scripts/mats-player.mjs'),
+      load('/scripts/heist-player.ts'), load('/scripts/play-profile.mjs'), load('/src/heist/plan.ts')
     ]);
     const renderer = game.engine.renderer;
     const gl = renderer.getContext();
@@ -149,7 +167,7 @@ try {
       console.log('QA completed ' + leg + ' ' + result.performance.fps + ' fps · ' + wall.toFixed(2) +
         ' s elapsed · ' + ticks + ' simulation ticks');
     };
-  }, { view, phone });
+  }, { view, phone, url, release: !!preview });
   const until = async selector => {
     const state = await page.waitForSelector(selector + ', #menu.error, #menu.pause', { timeout: 3600000 });
     assert.ok(await state.evaluate((element, sel) => element.matches(sel), selector), 'Unexpected interruption ' + errors.join(' '));
@@ -162,7 +180,7 @@ try {
   await click('board');
   const report = await page.evaluate(() => window.runProfile);
   const book = await page.evaluate(() => JSON.parse(localStorage.getItem('squad-battle.v1')));
-  console.log(JSON.stringify({ browser: name, viewport, deviceScaleFactor, slowdown, view, ...report }));
+  console.log(JSON.stringify({ browser: name, version: browser.version(), release: !!preview, viewport, deviceScaleFactor, slowdown, view, ...report }));
   for (const leg of ['race', 'mats', 'heist']) {
     assert.ok(report[leg].outcome.won);
     assert.ok(report[leg].wall + 0.1 >= report[leg].ticks / 120);
@@ -178,5 +196,6 @@ try {
   assert.equal(book.history.length, 3);
   assert.deepEqual(errors, []);
 } finally {
+  preview?.server.close();
   await browser.close();
 }
