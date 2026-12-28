@@ -46,6 +46,7 @@ function commandFrame(root: T.Group, art: Atelier, b: Batch) {
   const field = art.panel(root, art.globe, f.at(0, 2.05, 0.128), 4.5, 2.8125, f.yaw);
   field.name = 'Military map';
   art.globe.emissiveIntensity = 0.16;
+  art.globe.side = T.FrontSide;
   for (const k of [-1, 1]) {
     for (const [inset, w, front] of [[0.016, 0.051, 0.163], [0.093, 0.114, 0.192],
       [0.154, 0.025, 0.202], [0.205, 0.084, 0.175]]) {

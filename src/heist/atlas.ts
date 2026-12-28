@@ -1,10 +1,10 @@
-import { FrontSide, Raycaster, Vector2, type Mesh, type PerspectiveCamera } from 'three';
+import { CanvasTexture, Raycaster, Vector2, type PerspectiveCamera, type WebGLRenderer } from 'three';
 
 import { annotate, mapX, mapY } from './campus';
 import type { Atelier } from './craft';
 import { course } from './directions';
 import type { Hands } from './hands';
-import { campaignMap, sheet, traceRoad, type Pen } from './paper';
+import { campaignMap, inkBounds, sheet, traceRoad, type Pen } from './paper';
 import type { Operation } from './state';
 
 function circle(c: Pen, x: number, y: number, r: number) {
@@ -12,12 +12,8 @@ function circle(c: Pen, x: number, y: number, r: number) {
   c.arc(x, y, r, 0, 2 * Math.PI);
 }
 
-function mark(c: Pen, art: Atelier, s: Operation, floor: boolean) {
-  c.drawImage(art.sheets.get(floor ? 'campus' : 'war')!.canvas, 0, 0);
-  if (!floor) {
-    traceRoad(c, s.trace);
-    return;
-  }
+function mark(c: Pen, art: Atelier, s: Operation) {
+  c.drawImage(art.sheets.get('campus')!.canvas, 0, 0);
   annotate(c, s.plan.entry, s.plan.exit, s.leaves);
   const pin = (p: { x: number; z: number }, colour: string, r: number, yaw?: number) => {
     c.save();
@@ -75,15 +71,16 @@ export class Atlas {
   private point = new Vector2();
   private last = '';
   private lastUpdate = -1;
-  private previousTrace = '';
-  constructor(readonly art: Atelier, readonly paper: Hands['paper'], readonly wall: Mesh) {}
+  private traced = 0;
+  private marked?: Pen;
+  constructor(readonly art: Atelier, readonly paper: Hands['paper'], private readonly renderer: WebGLRenderer) {}
 
   campus(s: Operation) {
     const page = this.art.print('route', () => sheet(1400, 920));
     const ink = this.art.sheets.get('route')!;
     const key = [s.plan.set, s.plan.target, s.plan.entry, s.plan.exit, s.items.length, s.recon.lead, s.recon.suggested].join(':');
     if (key !== this.last || s.elapsed - this.lastUpdate > 0.21) {
-      mark(ink, this.art, s, true);
+      mark(ink, this.art, s);
       page.map!.needsUpdate = true;
       this.last = key;
       this.lastUpdate = s.elapsed;
@@ -96,16 +93,22 @@ export class Atlas {
   }
 
   frontier(s: Operation) {
-    if (s.trace.length === 0) return this.art.globe;
-    const page = this.art.print('frontier', () => sheet(2048, 1280));
-    const id = s.trace.join('/');
-    if (this.previousTrace !== id) {
-      mark(this.art.sheets.get('frontier')!, this.art, s, false);
-      page.map!.needsUpdate = true;
-      page.emissiveIntensity = this.art.globe.emissiveIntensity;
-      page.side = FrontSide;
-      this.previousTrace = id;
-    }
+    // Draw the ink in the same order on a fresh copy of the map for both
+    // play and reload. Only the newest segment needs a texture upload.
+    const page = this.art.globe;
+    if (s.trace.length <= this.traced) return page;
+    const paper = this.art.sheets.get('war')!.canvas;
+    const ink = this.marked ??= sheet(paper.width, paper.height);
+    ink.drawImage(paper, 0, 0);
+    traceRoad(ink, s.trace);
+    page.map!.image = ink.canvas;
+    const { left, top, width, height } = inkBounds(s.trace, this.traced);
+    const patch = sheet(width, height);
+    patch.drawImage(ink.canvas, left, top, width, height, 0, 0, width, height);
+    // The canvas origin is top left. Texture uploads start at the bottom.
+    const at = new Vector2(left, ink.canvas.height - top - height);
+    this.renderer.copyTextureToTexture(new CanvasTexture(patch.canvas), page.map!, null, at);
+    this.traced = s.trace.length;
     return page;
   }
 
@@ -117,9 +120,9 @@ export class Atlas {
 
   update(s: Operation) {
     this.art.setCounters?.(s.plan.entry, s.plan.exit);
-    if (s.trace.length && !s.carrying) this.wall.material = this.frontier(s);
+    if (s.trace.length > this.traced) this.frontier(s);
     if (s.page !== 'map' && !(s.stage === 'present' && s.selection === 'map')) return;
-    const texture = (s.page === 'map' ? this.campus(s) : this.frontier(s)).map;
+    const texture = (s.page === 'map' ? this.campus(s) : this.art.globe).map;
     this.paper.material.map = this.paper.material.emissiveMap = texture;
   }
 }

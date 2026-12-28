@@ -140,7 +140,7 @@ export async function createHeist(engine: Engine, setup: Setup, progress: (p: nu
     hero.update(0.1, { state: start.crouching ? 'crouch' : 'move', speed: start.speed, phase: start.gait });
   }
   const hands = new Hands(env, hero);
-  const atlas = new Atlas(env.art, hands.paper, env.root.getObjectByName('Military map') as T.Mesh);
+  const atlas = new Atlas(env.art, hands.paper, engine.renderer);
   const updateOffice = officeProps(env, atlas);
   try {
     const ready = engine.grade.prepare(env.scene, camera, prefs.quality);

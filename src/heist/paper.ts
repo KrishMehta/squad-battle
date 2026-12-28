@@ -126,6 +126,19 @@ export function traceRoad(c: Pen, trace: number[]) {
   c.restore();
 }
 
+// The bends of both roads lie inside the rectangle around their two
+// rings. Include the previous post when extending a line from that ring.
+export function inkBounds(trace: number[], from: number) {
+  const margin = inkRadius + 4;
+  const points = trace.slice(Math.max(0, from - 1)).map(i => posts[i]);
+  const x = points.map(([, u]) => u * 2048);
+  const y = points.map(([, , v]) => v * 1280);
+  const left = Math.floor(Math.min(...x)) - margin;
+  const top = Math.floor(Math.min(...y)) - margin;
+  return { left, top, width: Math.ceil(Math.max(...x)) + margin - left,
+    height: Math.ceil(Math.max(...y)) + margin - top };
+}
+
 export function campaignMap(classroom = false) {
   const w = 2048, h = 1280;
   const c = vellum(w, h, 883);
