@@ -66,6 +66,18 @@ try {
       const crowd = cast('Battle Brief audience');
       check(crowd.visible === (s.stage === 'present'), label + ' audience visibility');
       if (s.stage === 'present') {
+        if (label === 'objection' || label === 'testimony') {
+          const liam = cast('Liam');
+          const head = at(liam, 'Head');
+          const hand = at(liam, 'FingersR');
+          check(liam.visible && liam.position.x > 32, 'Witness stayed in the row');
+          check(label === 'objection' ? hand.y > head.y : hand.y < head.y, 'Witness missed his cue');
+          head.project(game.camera);
+          const sheet = scene.getObjectByName('Held document');
+          check(sheet.visible && Math.abs(head.x) < 0.94 && Math.abs(head.y) < 0.91, 'Witness or map out of view');
+          const top = sheet.localToWorld(sheet.position.clone().set(0, 0.5, 0)).project(game.camera);
+          if (!prefs.first) check(head.y > top.y, 'Chart covers the witness');
+        }
         stats.audience = crowd.children.reduce((n, m) => n + m.count, 0);
         check(stats.audience > 50, 'Empty benches');
         for (let i = 0; i < 4; i++) {
@@ -138,9 +150,9 @@ try {
     // simulation may run ahead, including while passing the two brass pins.
     const pilot = heistPlayer(() => s, recon ? { recon, lamps: true, readingWpm: 150 } :
       { route: 'east', style: 'quiet', exit: 'same', diversion: true });
-    const select = ['table', 'roster', 'speaker-0', 'speaker-1', 'speaker-2', 'speaker-3', 'reveal', 'decision'];
+    const select = ['table', 'roster', 'speaker-0', 'speaker-1', 'speaker-2', 'speaker-3', 'reveal', 'objection', 'decision'];
     const samples = [1.89, 1.19, 0.78, 0.55, 0.49, 0.21, 0.055];
-    let roll = 0;
+    let roll = 0, testified = false;
     for (const cmd of pilot) {
       if (cmd.choose) game.choose(cmd.choose);
       keys.held = new Set(cmd.held);
@@ -152,12 +164,18 @@ try {
       for (let i = 0; i < cmd.ticks && s.won == null; i++) {
         game.step(1 / 120, keys);
         keys.pressed.clear();
+        const reply = s.recon.appeals?.[0];
+        if (reply && !testified && s.elapsed - reply.answered > 1.4) {
+          await inspect('testimony');
+          testified = true;
+        }
         if (s.folding && s.folding < samples[roll]) await inspect('grip-' + roll++);
         if (s.carrying && roll === samples.length) { await inspect('rolled'); roll++; }
       }
       if (select.includes(cmd.frame)) await inspect(cmd.frame);
       if (s.won != null) break;
     }
+    if (recon) check(testified, 'The witness was never called');
     check(s.won && roll === samples.length + 1, 'Expected a completed map submission with a helper');
     game.dispose();
     check(!root.parent && !root.children.length && !scene.getObjectByName('Watch and squad'), 'Cast retained');
