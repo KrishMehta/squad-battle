@@ -127,7 +127,13 @@ export function measureSwaps(game, chamber, props) {
   function swap(ticks, action) {
     const state = JSON.stringify(game.activity.save());
     const first = game.prefs.first;
-    for (const type of ['keydown', 'keyup']) document.dispatchEvent(new KeyboardEvent(type, { code: 'KeyV', bubbles: true }));
+    if (game.prefs.device === 'touch') {
+      // Keep the touch layout active on the synchronous simulation clock.
+      // play-campaign.mjs separately taps the button through Playwright.
+      game.controls.hooks.act('view');
+    } else {
+      for (const type of ['keydown', 'keyup']) document.dispatchEvent(new KeyboardEvent(type, { code: 'KeyV', bubbles: true }));
+    }
     if (game.prefs.first === first || state !== JSON.stringify(game.activity.save())) {
       throw Error('Camera failed to switch cleanly at tick ' + ticks);
     }

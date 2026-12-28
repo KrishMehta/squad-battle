@@ -6,6 +6,9 @@ import { chromium, firefox, webkit } from 'playwright';
 
 const [url = 'http://127.0.0.1:5173/', view = 'first'] = process.argv.slice(2);
 const name = process.env.BROWSER ?? 'chrome';
+const phone = process.env.PHONE === '1';
+const slowdown = Number(process.env.SLOWDOWN ?? 1);
+assert.ok(Number.isFinite(slowdown) && slowdown >= 1);
 assert.ok(['first', 'third', 'switch'].includes(view));
 const kernel = name === 'webkit' ? webkit : name === 'firefox' ? firefox : chromium;
 const browser = await kernel.launch(kernel === chromium ? {
@@ -13,9 +16,16 @@ const browser = await kernel.launch(kernel === chromium ? {
 } : {});
 
 try {
-  const viewport = { width: 1440, height: 900 };
+  const viewport = phone ? { width: 844, height: 390 } : { width: 1440, height: 900 };
+  const deviceScaleFactor = phone ? 3 : 1;
   const errors = [];
-  const page = await browser.newPage({ viewport });
+  const page = await browser.newPage({ viewport, hasTouch: phone, isMobile: phone && kernel !== firefox, deviceScaleFactor });
+  if (slowdown > 1) {
+    assert.equal(kernel, chromium, 'CPU slowdown requires a Chromium browser');
+    const client = await page.context().newCDPSession(page);
+    await client.send('Emulation.setCPUThrottlingRate', { rate: slowdown });
+    page.setDefaultTimeout(30000 * slowdown);
+  }
   page.on('pageerror', err => errors.push(err.message));
   page.on('console', msg => {
     if (msg.type() === 'error') errors.push(msg.text().slice(0, 300));
@@ -23,7 +33,10 @@ try {
   });
   page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
   await page.goto(url);
-  const click = key => page.locator('#menu [data-key="' + key + '"]').click();
+  const click = key => {
+    const button = page.locator('#menu [data-key="' + key + '"]');
+    return phone ? button.tap() : button.click();
+  };
   if (view !== 'switch') {
     await click('settings');
     await click('tab/Camera');
@@ -31,7 +44,7 @@ try {
     await click('back');
   }
 
-  await page.evaluate(async view => {
+  await page.evaluate(async ({ view, phone }) => {
     const [{ game }, { raceControls }, { matControls }, { heistPlayer }, { summarise, measureSwaps }, plan] = await Promise.all([
       import('/src/main.ts'), import('/scripts/race-player.mjs'), import('/scripts/mats-player.mjs'),
       import('/scripts/heist-player.ts'), import('/scripts/play-profile.mjs'), import('/src/heist/plan.ts')
@@ -58,6 +71,7 @@ try {
         { recon: true, lamps: true, readingWpm: 150 }) : null;
       const first = view === 'switch' ? leg === 'heist' : view === 'first';
       check(game.prefs.first === first, 'Unexpected view in ' + leg);
+      if (phone) check(game.prefs.device === 'touch', 'Missing touch controls in ' + leg);
       swaps = view === 'switch' ? measureSwaps(game, plan.chamber, plan.props) : null;
       console.log('QA begin ' + leg + ' ' + view + ' ' + gpu);
     };
@@ -127,6 +141,7 @@ try {
         if (data.length) windows[id] = { ...rest, ...summarise(data) };
       }
       const wall = (performance.now() - start) / 1000;
+      if (phone) check(game.prefs.device === 'touch', 'Lost touch controls in ' + leg);
       const result = { outcome: activity.result, ticks, selections, wall, performance: {
         gpu, adaptive: game.options.adaptive, ...summarise(frames), windows } };
       if (swaps) result.transitions = swaps.result();
@@ -134,7 +149,7 @@ try {
       console.log('QA completed ' + leg + ' ' + result.performance.fps + ' fps · ' + wall.toFixed(2) +
         ' s elapsed · ' + ticks + ' simulation ticks');
     };
-  }, view);
+  }, { view, phone });
   const until = async selector => {
     const state = await page.waitForSelector(selector + ', #menu.error, #menu.pause', { timeout: 3600000 });
     assert.ok(await state.evaluate((element, sel) => element.matches(sel), selector), 'Unexpected interruption ' + errors.join(' '));
@@ -147,7 +162,7 @@ try {
   await click('board');
   const report = await page.evaluate(() => window.runProfile);
   const book = await page.evaluate(() => JSON.parse(localStorage.getItem('squad-battle.v1')));
-  console.log(JSON.stringify({ browser: name, viewport, view, ...report }));
+  console.log(JSON.stringify({ browser: name, viewport, deviceScaleFactor, slowdown, view, ...report }));
   for (const leg of ['race', 'mats', 'heist']) {
     assert.ok(report[leg].outcome.won);
     assert.ok(report[leg].wall + 0.1 >= report[leg].ticks / 120);
