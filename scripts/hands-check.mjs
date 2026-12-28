@@ -3,6 +3,7 @@
 // pick-sealed-11 captures frame 11 after pressing Use at 60 fps.
 // HAND_MATRIX=1 checks both lens limits, HAND_UI=1 draws the live overlays,
 // HAND_TOUCH=1 emulates landscape touch and HAND_SHOTS selects a JPEG folder.
+// HAND_PRACTICE=1 equips the larger uniform and gloves.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -42,7 +43,7 @@ try {
       '<section id="dialog" hidden></section><section id="touch" hidden></section></main>'
   }));
   await page.goto(url.href);
-  const study = await page.evaluateHandle(async ({ ui, touch }) => {
+  const study = await page.evaluateHandle(async ({ ui, touch, practice }) => {
     const [{ createEngine, preferences }, { createHeist }, { idleInput }, { heistPlayer }, { entrant },
       { byDoor, props }, { latch, heading, swing, openFloor }, { dossier }] = await Promise.all([
       import('/src/engine.ts'), import('/src/heist/index.ts'), import('/src/contracts.ts'),
@@ -53,7 +54,9 @@ try {
     if (touch) prefs.device = 'touch';
     document.body.dataset.input = prefs.device;
     const engine = await createEngine(document.querySelector('canvas'), prefs);
-    const game = await createHeist(engine, { mode: 'story', difficulty: 'standard', seed: 8, rider: 0 });
+    const rider = practice ? 4 : 0;
+    const { presets } = await import('/src/rider/index.ts');
+    const game = await createHeist(engine, { mode: practice ? 'practice' : 'story', difficulty: 'standard', seed: 8, rider });
     let hud, tactical;
     if (ui) {
       const [{ Overlay }, { TacticalUI }] = await Promise.all([
@@ -64,7 +67,7 @@ try {
     }
     const { s } = game.mission;
     const { scene } = game.env;
-    const hero = scene.getObjectByName('Violet Sorrengail');
+    const hero = scene.getObjectByName(presets[rider].name);
     const paper = scene.getObjectByName('Held document');
     const roll = scene.getObjectByName('Military chart roll');
     const glow = scene.getObjectByName('Lesser magic');
@@ -275,6 +278,42 @@ try {
         }
       }
     };
+    // Measure the skinned leather against the animated triangles, independently
+    // of the grip targets. A joint inside the glove is not a contact point.
+    const uniform = hero.getObjectByName('Uniform');
+    const { skinIndex } = uniform.geometry.attributes;
+    const pads = [];
+    for (let i = 0; i < skinIndex.count; i++) {
+      const bone = uniform.skeleton.bones[skinIndex.getX(i)].name;
+      if (/^(Fingers|Tips|Thumb)[LR]$/.test(bone)) {
+        pads.push({ i, key: bone.at(-1) + (bone.startsWith('Thumb') ? ' thumb' : ' fingertips') });
+      }
+    }
+    const checkGrip = label => {
+      const { widthSegments: nx, heightSegments: ny } = paper.geometry.parameters;
+      const pos = paper.geometry.attributes.position;
+      const delta = { 'L thumb': Infinity, 'R thumb': Infinity, 'L fingertips': Infinity, 'R fingertips': Infinity };
+      const v = hero.position.clone();
+      const local = hero.quaternion.clone().invert().multiply(paper.quaternion);
+      const front = Math.sign(v.set(0, 0, 1).applyQuaternion(local).z);
+      for (const { i, key } of pads) {
+        const { x, y, z } = paper.worldToLocal(uniform.localToWorld(uniform.getVertexPosition(i, v)));
+        if ((0.5 - Math.abs(x)) * paper.scale.x < 0.001 || (0.5 - Math.abs(y)) * paper.scale.y < 0.001) continue;
+        const col = (x + 0.5) * nx, row = (0.5 - y) * ny;
+        const u = col % 1, w = row % 1;
+        const a = Math.floor(col) + (nx + 1) * Math.floor(row), b = a + nx + 1;
+        // The plane's diagonal joins the bottom left and top right corners.
+        const depth = u + w <= 1 ?
+          pos.getZ(a) * (1 - u - w) + pos.getZ(a + 1) * u + pos.getZ(b) * w :
+          pos.getZ(b + 1) * (u + w - 1) + pos.getZ(b) * (1 - u) + pos.getZ(a + 1) * (1 - w);
+        const mm = 1000 * front * (z - depth) * paper.scale.z;
+        delta[key] = Math.min(delta[key], key.endsWith('thumb') ? mm : -mm);
+      }
+      for (const [key, mm] of Object.entries(delta)) {
+        check(mm >= -1.5 && mm <= 6, label + ' ' + key + ' clearance ' + round(mm) + ' mm');
+      }
+    };
+    const heldOpen = /^(file-(sealed|official|convoy|decree)|tilt|reverse|zoom(-back)?|atlas(-lean|-near)?|reveal|offer-(convoy|garrison))$/;
     return {
       states: [...states.keys()],
       render(name, first, fov, shoulder) {
@@ -326,6 +365,10 @@ try {
         for (const side of ['L', 'R']) {
           const d = at('Shoulder' + side).distanceTo(at('Fingers' + side));
           check(d < 0.924, name + ' disconnected arm ' + side);
+        }
+        if (heldOpen.test(name)) {
+          check(paper.visible, name + ' missing page');
+          checkGrip(name + ' at ' + fov + ' degrees');
         }
         if (paper.visible) {
           const corners = [];
@@ -439,19 +482,20 @@ try {
         return { samples: costs.length, medianMs: percentile(0.5), p95Ms: percentile(0.95) };
       }
     };
-  }, { ui, touch });
+  }, { ui, touch, practice: !!process.env.HAND_PRACTICE });
   const cases = process.argv.length > 3 ? process.argv.slice(3) : await study.evaluate(s => s.states);
   if (process.env.HAND_MATRIX) {
     const critical = ['wheel', 'extended', 'ice', 'pass', 'pass-wave', 'near', 'inside', 'close', 'ajar', 'far', 'lamp', 'rolling', 'last', 'roll', 'gallery-light',
       'gallery-signal', 'gallery-carry', 'carry-near', 'side', 'side-back', 'edge-left', 'zoom-back', 'key', 'wax',
-      'file-clasp', 'file-sealed', 'zoom', 'tilt', 'turned', 'atlas', 'atlas-lean', 'atlas-near', 'reveal',
+      'file-clasp', 'file-sealed', 'zoom', 'tilt', 'turned', 'reverse', 'atlas', 'atlas-lean', 'atlas-near', 'reveal',
       'offer-garrison', 'offer-convoy', 'offer-seal', 'offer-steel'];
     cases.push('pass_69_left', 'pass-wave_69_left', 'reveal_52_t', 'reveal_88_t', 'reveal_52_left', 'reveal_69_left', 'reveal_88_left');
     cases.push('pick-sealed-11', 'pick-sealed-23', 'pick-clasp-11', 'pick-clasp-23',
       'pick-sealed-34_52', 'pick-sealed-34_88', 'pick-sealed-34_69_t', 'pick-clasp-34_69_t',
       'pick-sealed-34-close_52', 'pick-sealed-34-close_88', 'pick-sealed-34-close_69_t');
     for (const label of critical) cases.push(label + '_52', label + '_88');
-    for (const label of ['wheel', 'extended', 'ice', 'pass', 'pass-wave', 'near', 'carry-near', 'file-sealed', 'gallery-light', 'roll', 'reveal', 'offer-steel']) {
+    for (const label of ['wheel', 'extended', 'ice', 'pass', 'pass-wave', 'near', 'carry-near', 'file-sealed', 'gallery-light', 'roll', 'reveal', 'offer-steel',
+      'atlas', 'atlas-lean', 'zoom', 'reverse', 'offer-garrison', 'offer-convoy']) {
       cases.push(label + '_69_t');
     }
   }
