@@ -6,7 +6,7 @@ import { brazier } from './brazier';
 import { placeCounters } from './counters';
 import { Atelier, Frame, gold, half, oak, pale, smoke, stone, walnut } from './craft';
 import type { Prop } from './plan';
-import { mapCabinet, studyDesk } from './study';
+import { inkwell, mapCabinet, studyDesk } from './study';
 import { beeswax } from './wax';
 import { courtyardWell } from './well';
 
@@ -44,18 +44,6 @@ export function papers(f: Frame, root: T.Group, art: Atelier, x: number, y: numb
   for (let i = 0; i < n; i++) {
     const px = x + roll() * 0.31, pz = z + roll() * 0.24, h = y + 0.006 + 0.0028 * i;
     art.panel(root, art.ink, f.at(px, h, pz), 0.265, 0.35, f.yaw + roll() * 0.65 - 0.325, -half);
-  }
-}
-
-export function penStand(f: Frame, x: number, h: number, z: number) {
-  f.rod('brass', [x, h, z], [x, h + 0.035, z], 0.115, gold);
-  f.rod('iron', [x, h + 0.036, z], [x, h + 0.12, z], 0.074, smoke, 10, 0.7);
-  f.rod('brass', [x, h + 0.12, z], [x, h + 0.149, z], 0.047, gold);
-  f.rod('paint', [x, h + 0.099, z], [x + 0.22, h + 0.56, z], 0.006, pale);
-  for (let i = 0; i < 19; i++) {
-    const y = h + 0.222 + i * 0.016, px = x + 0.06 + 0.0075 * i, t = Math.sin(i / 19 * Math.PI);
-    for (const side of [-1, 1]) f.rod('paint', [px, y, z], [px + (0.026 + side * 0.044) * t, y + 0.061 * t, z],
-      0.008, pale, 4, 0.36);
   }
 }
 
@@ -105,11 +93,11 @@ export function placeProp(art: Atelier, root: T.Group, b: Batch, prop: Prop) {
             f.rod('brass', [side * 1.61, h + 0.064, k], [side * 1.61, h + 0.064, k * 1.16], 0.078, gold, 12);
           }
         }
-        penStand(f, 1.85, h, 0);
+        inkwell(root, art, new Frame(b, ...f.at(1.85, h, 0), f.yaw - 0.21));
       } else {
         if (d >= 1.5 && hall.id !== 'watch') papers(f, root, art, -w * 0.37, h, -0.21, rich ? 6 : 2);
         if (rich || kind === 'desk') {
-          penStand(f, 0.73, h, -d * 0.26);
+          inkwell(root, art, new Frame(b, ...f.at(0.73, h, -d * 0.26), f.yaw));
           candle(art, root, f, w * 0.39, h, -d * 0.32, 0.31);
         }
       }

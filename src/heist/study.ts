@@ -65,7 +65,7 @@ function plumage() {
   return c;
 }
 
-function inkwell(root: T.Group, art: Atelier, f: Frame) {
+export function inkwell(root: T.Group, art: Atelier, f: Frame, cast = true) {
   f.rod('brass', [0, 0, 0], [0, 0.024, 0], 0.126, gilt, 16, 0.85);
   f.rod('iron', [0, 0.022, 0], [0, 0.087, 0], 0.089, 0x7a7686, 12, 1.11);
   f.rod('iron', [0, 0.086, 0], [0, 0.139, 0], 0.1, 0x7a7686, 12, 0.53);
@@ -75,7 +75,7 @@ function inkwell(root: T.Group, art: Atelier, f: Frame) {
   const vane = art.print('quill', plumage);
   vane.alphaTest = 0.31;
   const quill = art.panel(root, vane, f.at(0.15, 0.443, 0), 0.147, 0.47, f.yaw, 0, -0.449);
-  quill.castShadow = true;
+  quill.castShadow = cast;
   art.shadow(root, f.at(0, 0.003, 0), 0.5, 0.37);
 }
 

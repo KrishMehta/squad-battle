@@ -2,9 +2,9 @@ import * as T from 'three';
 
 import { Batch, type Swatch } from '../scene/kit';
 import { Atelier, Frame, gold, half, oak, pale, walnut } from './craft';
-import { penStand } from './joinery';
 import { drape } from './masonry';
 import { props } from './plan';
+import { inkwell } from './study';
 
 // The two vacant sockets belong to the officers still at supper. Keep
 // the hafts and bucklers above head height along the south wall.
@@ -253,8 +253,7 @@ export function watchMess(art: Atelier, root: T.Group) {
       watchCabinet(top);
       shade(offset(top, 1.08, 0.031), 0.863);
       shade(offset(top, -1.353, 0.091), 1.15, 0.76);
-      shade(offset(top, -0.747, -0.102), 0.551);
-      penStand(top, -0.747, 0, -0.102);
+      inkwell(root, art, offset(top, -0.747, -0.102), false);
     }
   }
   for (const x of [40.98, 47.02]) drape(art, root, b, [x, 5.33, -9.672], 0, 3.59, 3).castShadow = false;

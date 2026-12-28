@@ -342,9 +342,12 @@ export class Batch {
 
   rod(name: Swatch, a: XYZ, b: XYZ, r: number, n = 12, tint = 0xffffff, ratio = 1) {
     if (!Number.isInteger(n) || n < 3 || n > 1024) throw Error('Invalid cylinder segment count ' + n);
+    // A collapsed cylinder leaves its caps visible with zero normals.
+    // A single invalid lighting sample can spread through the bloom pass.
+    const l = vec(a).distanceTo(vec(b));
+    if (l < 1e-6) return this;
     if (!cylinders.has(n)) cylinders.set(n, new T.CylinderGeometry(1, 1, 1, n));
     const geom = ratio === 1 ? cylinders.get(n)! : new T.CylinderGeometry(ratio, 1, 1, n);
-    const l = vec(a).distanceTo(vec(b));
     this.put(geom, name, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], [r, l, r], directionQ(a, b), tint, [
       r * Math.PI * 1.7,
       l * 0.7

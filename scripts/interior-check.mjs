@@ -63,6 +63,30 @@ try {
     const { rooms, openings, chamber, floorY } = await import('/src/heist/plan.ts');
     const { Box3, Raycaster, Vector3 } = await import('/node_modules/three/build/three.module.js');
     const { spaces } = game.env;
+    // A zero normal can invalidate a lit pixel and leave dark bars through
+    // the glow around it. Shared buffers may contain unused pole vertices.
+    const visited = new Map();
+    let vertices = 0;
+    for (const [room, { objects, walls }] of spaces) {
+      for (const group of [objects, walls]) group.traverse(mesh => {
+        if (!mesh.isMesh || !mesh.material.isMeshStandardMaterial) return;
+        const normal = mesh.geometry.attributes.normal;
+        if (!normal) return;
+        const index = mesh.geometry.index;
+        if (!visited.has(normal)) visited.set(normal, new Uint8Array(normal.count));
+        const seen = visited.get(normal);
+        for (let j = 0; j < (index?.count ?? normal.count); j++) {
+          const i = index ? index.getX(j) : j;
+          if (seen[i]) continue;
+          seen[i] = 1;
+          vertices++;
+          const x = normal.getX(i), y = normal.getY(i), z = normal.getZ(i);
+          const n = x * x + y * y + z * z;
+          if (!(n > 0.99 && n < 1.01)) throw Error('Invalid normal in ' + [room.id, mesh.name, i, n]);
+        }
+      });
+    }
+    check(vertices > 0, 'Missing interior surfaces');
     const { exposure } = await import('/src/heist/lights.ts');
     const leaves = structuredClone(s.leaves);
     for (const [sign, hall] of [[1, rooms.brief], [-1, rooms.lecture]]) {
@@ -312,10 +336,10 @@ try {
     }
     game.dispose();
     check(!scene.children.length, 'Interior retained after disposal');
-    return { frames, setup, quality: prefs.quality };
+    return { frames, setup, vertices, quality: prefs.quality };
   }, { bench, filter });
   assert.deepEqual([...errors], []);
-  console.log({ kind, touch, setupMs: result.setup, quality: result.quality });
+  console.log({ kind, touch, setupMs: result.setup, vertices: result.vertices, quality: result.quality });
   console.table(result.frames);
 } finally {
   await browser?.close();
