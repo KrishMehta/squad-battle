@@ -75,15 +75,16 @@ try {
     const draw = game.draw.bind(game);
     const profile = window.runProfile = {};
     const check = (ok, msg) => { if (!ok) throw Error(msg); };
-    let leg, pilot, input, left, previous, part, parts, ticks, selections, start, frames, pageName, cpu, swaps;
+    let leg, pilot, input, left, previous, part, parts, ticks, selections, start, frames, pageName, cpu, swaps, settings, slow;
     const nextStage = () => {
       leg = game.run.leg;
-      ticks = left = selections = 0;
+      ticks = left = selections = slow = 0;
       previous = 0;
       cpu = 0;
       pageName = '';
       start = performance.now();
       frames = [];
+      settings = [];
       parts = new Map();
       pilot = leg === 'heist' ? heistPlayer(() => game.heist.mission.s,
         { recon: true, lamps: true, readingWpm: 150 }) : null;
@@ -122,7 +123,7 @@ try {
       if (ticks % 7200 === 0) {
         const last = summarise(frames.slice(-900));
         console.log('QA ' + leg + ' ' + (ticks / 120) + ' s · ' + last.fps + ' fps · p95 ' + last.p95 +
-          ' ms · quality ' + game.prefs.quality + ' · ' + size().join('x') + ' · ' +
+          ' ms · target ' + settings.at(-1)?.target + ' · quality ' + game.prefs.quality + ' · ' + size().join('x') + ' · ' +
           (game.heist?.mission.s.stage ?? game.activity.bout ?? 'flight'));
       }
       return input;
@@ -132,11 +133,18 @@ try {
       if (!leg || game.page !== 'active' || game.run.leg !== leg) return draw(dt);
       const now = game.framesAt;
       const activity = game.activity;
+      const last = settings.at(-1);
+      const width = gl.drawingBufferWidth, height = gl.drawingBufferHeight;
+      const quality = game.prefs.quality;
+      const target = game.prefs.device === 'touch' ? 30 : game.resolution.cadence.target;
+      if (!last || last.target !== target || last.quality !== quality || last.width !== width || last.height !== height) {
+        settings.push({ ticks, target, quality, width, height });
+      }
       const label = game.heist?.mission.s.stage ?? (leg === 'race' ? 'flight' : 'bout-' + activity.bout);
-      if (!parts.has(label)) parts.set(label, { data: [], quality: game.prefs.quality, resolution: size() });
+      if (!parts.has(label)) parts.set(label, { data: [], quality, resolution: [width, height] });
       part = parts.get(label);
       if (previous && now > previous) {
-        if (now - previous > 34) {
+        if (now - previous > 34 && (++slow <= 8 || now - previous > 50)) {
           console.log('QA slow ' + leg + ' ' + (ticks / 120).toFixed(2) + ' s · ' +
             (now - previous).toFixed(1) + ' ms · last draw ' + cpu.toFixed(1) + ' ms · ' + pageName);
         }
@@ -145,8 +153,8 @@ try {
       }
       swaps?.frame(previous ? now - previous : 0);
       previous = now;
-      part.endQuality = game.prefs.quality;
-      part.endResolution = size();
+      part.endQuality = quality;
+      part.endResolution = [width, height];
       const s = game.heist?.mission.s;
       pageName = [label, s?.page, s?.file].filter(Boolean).join(' ');
       const frameStart = performance.now();
@@ -161,7 +169,7 @@ try {
       const wall = (performance.now() - start) / 1000;
       if (phone) check(game.prefs.device === 'touch', 'Lost touch controls in ' + leg);
       const result = { outcome: activity.result, ticks, selections, wall, performance: {
-        gpu, adaptive: game.options.adaptive, ...summarise(frames), windows } };
+        gpu, adaptive: game.options.adaptive, ...summarise(frames), settings, windows } };
       if (swaps) result.transitions = swaps.result();
       profile[leg] = result;
       console.log('QA completed ' + leg + ' ' + result.performance.fps + ' fps · ' + wall.toFixed(2) +

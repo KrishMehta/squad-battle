@@ -21,3 +21,40 @@ test('Interrupted loading, a slow scene or a high refresh rate never set a false
     assert.equal(rate.target, 60);
   }
 });
+
+test('A lower limit during play needs a steady clock and spare draw time', () => {
+  const rate = new Cadence();
+  for (let i = 0; i < 60; i++) rate.frame(1 / 60);
+  for (let i = 0; i < 20; i++) rate.frame(1 / 30, () => {});
+  assert.equal(rate.target, 60);
+  for (let i = 0; i < 40; i++) rate.frame(1 / 30, ready => { if (i % 8 === 7) ready(); });
+  assert.equal(rate.target, 60);
+  for (let i = 0; i < 40; i++) rate.frame(i % 2 ? 0.033 : 0.025, ready => ready());
+  assert.equal(rate.target, 60);
+  rate.frame(1 / 60);
+  for (let i = 0; i < 20; i++) rate.frame([0.033, 0.032, 0.035, 0.034][i % 4], ready => { if (i !== 3) ready(); });
+  assert.equal(rate.target, 30);
+  for (let i = 0; i < 5; i++) rate.frame(0.017);
+  assert.equal(rate.target, 60);
+});
+
+test('Late GPU results cannot lower the target after an interruption', () => {
+  const rate = new Cadence();
+  const late: (() => void)[] = [];
+  for (let i = 0; i < 16; i++) rate.frame(1 / 30, ready => late.push(ready));
+  rate.frame(0.15);
+  for (let i = 0; i < 20; i++) {
+    rate.frame(1 / 30, () => {});
+    if (i === 7) for (const ready of late) ready();
+  }
+  assert.equal(rate.target, 60);
+});
+
+test('A changed display can move between 60, 40 and 30 Hz', () => {
+  const rate = new Cadence();
+  for (const fps of [40, 30, 40, 60]) {
+    for (let i = 0; i < 24; i++) rate.frame(1 / fps, ready => ready());
+    assert.equal(rate.target, fps);
+  }
+  for (let i = 0; i < 60; i++) rate.frame(1 / 120, () => assert.fail('Unnecessary GPU check'));
+});

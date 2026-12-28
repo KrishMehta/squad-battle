@@ -351,7 +351,7 @@ class Competition {
       this.activity?.dispose();
       this.activity = undefined;
       this.scene = 'departure';
-      this.configure(false);
+      this.configure(false, true);
       this.finish = 0;
       await this.cinema.departure(0);
       this.sound.cue('victory');
@@ -370,7 +370,7 @@ class Competition {
     this.run = undefined;
     this.scene = 'title';
     this.loadingPage('Squad Battle', 'Basgiath War College');
-    this.configure(false);
+    this.configure(false, true);
     this.cinema.leave();
     await this.cinema.title();
     this.show('title');
@@ -560,6 +560,7 @@ class Competition {
   draw(dt: number) {
     const a = this.activity;
     if (this.page === 'active' && a) {
+      this.resolution.beforeDraw();
       a.render(dt);
       this.sound.update(dt, a.camera, a.audio());
       this.drawGame();
@@ -581,6 +582,7 @@ class Competition {
   private frame = (now: number) => {
     requestAnimationFrame(this.frame);
     if (this.page === 'loading' || this.page === 'error' || document.hidden) return;
+    const started = performance.now();
     const dt = Math.max(0, Math.min((now - this.framesAt) / 1000, 0.15));
     this.framesAt = now;
     if (this.toast > 0) {
@@ -597,7 +599,7 @@ class Competition {
         }
       }
       this.draw(dt);
-      if (this.options.adaptive && this.page === 'active') this.resolution.frame(dt);
+      if (this.options.adaptive && this.page === 'active') this.resolution.frame(dt, started);
     } catch (e) { this.error(e); }
   };
 }

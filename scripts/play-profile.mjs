@@ -57,9 +57,10 @@ export function profile(game, mode, draw) {
       if (last && interval > 0) part.data.push(interval);
       last = time;
       const dt = Math.min(0.15, interval / 1000);
+      const started = performance.now();
       game.controls.poll(time, dt);
       draw(dt);
-      if (game.options.adaptive) game.resolution.frame(dt);
+      if (game.options.adaptive) game.resolution.frame(dt, started);
       part.endQuality = game.prefs.quality;
       part.endResolution = size();
       budget += dt * 120;
