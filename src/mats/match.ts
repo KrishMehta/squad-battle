@@ -58,14 +58,14 @@ export function freshHold() {
   };
 }
 
-export function match(setup: Setup) {
+export function match(setup: Setup, simple = true) {
   const challenge = setup.mode === 'challenge';
   const level = challenge ? 2 : setup.difficulty === 'guided' ? 0 : setup.difficulty === 'expert' ? 2 : 1;
   return {
     revision: 1, seed: setup.seed >>> 0, challenge, level, practice: setup.mode === 'practice', chosen: setup.rider,
-    bout: 0, phase: 'entry' as Stage, age: 0, clock: 0, elapsed: 0, active: 0,
+    simple, bout: 0, phase: 'entry' as Stage, age: 0, clock: 0, elapsed: 0, active: 0,
     players: [contender(0), contender(1)] as [Fighter, Fighter],
-    mind: freshMind(), hold: freshHold(), pending: null as Move | null, buffered: 0,
+    mind: freshMind(), hold: freshHold(), pending: null as Move | null, buffered: 0, guardTap: 0,
     crowd: 0.24, cheers: 0, leader: 0 as Side, finish: null as Finish | null, riseFrom: 'fight' as Stage,
     message: '', duration: 0,
     results: [] as { winner: Side; finish: Finish; us: number; them: number; seconds: number }[],
@@ -75,14 +75,36 @@ export function match(setup: Setup) {
 }
 
 export type Match = ReturnType<typeof match>;
+export const counterTime = 1.15;
 
-export function startMatch(setup: Setup): Match {
+// Simple sparring keeps a longer warning on every difficulty. Expert
+// rivals are much harder to beat by trading hits through the warning.
+export const assistance = [
+  { warning: 0.55, skillReduction: 1.55, power: 2.2, glancing: 0.91, exposed: 1 },
+  { warning: 0.38, skillReduction: 1, power: 1.78, glancing: 0.62, exposed: 1.45 },
+  { warning: 0.24, skillReduction: 0.18, power: 1.14, glancing: 0.42, exposed: 1.95 }
+];
+
+export function canFinish(s: Match) {
+  return s.bout >= 2 && s.players[1].balance < 38;
+}
+
+export function setSparring(s: Match, simple: boolean) {
+  if (s.simple === simple) return;
+  s.simple = simple;
+  s.pending = null;
+  s.buffered = s.guardTap = 0;
+}
+
+export function startMatch(setup: Setup, simple?: boolean): Match {
   const source = setup.restored as Match | undefined;
   if (source?.revision !== 1 || !bouts[source.bout] || !Array.isArray(source.players) || source.players.length !== 2 ||
       !source.players.every(p => p && [p.x, p.z, p.stamina, p.balance, p.yaw].every(Number.isFinite)) ||
       !Number.isFinite(source.elapsed) || !source.mind || !source.hold || !source.record || !source.results ||
-      !['entry', 'fight', 'tie', 'throw', 'pin', 'rise', 'award', 'done'].includes(source.phase)) return match(setup);
-  return structuredClone(source);
+      !['entry', 'fight', 'tie', 'throw', 'pin', 'rise', 'award', 'done'].includes(source.phase)) return match(setup, simple);
+  const s = structuredClone(source);
+  setSparring(s, simple ?? s.simple ?? true);
+  return s;
 }
 
 export function riderFor(s: Match) {
@@ -98,7 +120,7 @@ export function change(s: Match, phase: Stage) {
   s.phase = phase;
   s.age = 0;
   s.pending = null;
-  s.buffered = 0;
+  s.buffered = s.guardTap = 0;
 }
 
 export function call(s: Match, message: string, duration = 1.1) {

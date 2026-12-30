@@ -2,7 +2,8 @@ import type { Input } from '../contracts';
 import { edge } from './floor';
 import { score, startHold, wrestle } from './grip';
 import {
-  award, bouts, burst, call, change, clamp, clearMove, damp, face, freshMind, mix, newBout,
+  assistance, award, bouts, burst, call, canFinish, change, clamp, clearMove, counterTime, damp,
+  face, freshMind, mix, newBout,
   other, radius, range, smooth, wrap,
   type Controls, type CueListener, type Fighter, type Match, type Move, type Side
 } from './match';
@@ -18,27 +19,85 @@ export const moves = {
 const noSound: CueListener = () => {};
 const sides: Side[] = [0, 1];
 
+function windingUp(f: Fighter) {
+  return !!f.move && f.move !== 'evade' && !f.contact;
+}
+
+export function threatening(f: Fighter) {
+  return windingUp(f) && f.age >= 0.1;
+}
+
+function cost(s: Match, f: Fighter, move: Move) {
+  return moves[move].cost * (s.simple && f.side === 0 ? 0.72 : 1);
+}
+
+function simpleInput(s: Match, input: Input, dt: number, controls: Controls) {
+  const [p, a] = s.players;
+  // A short tap during the wind-up protects through impact. A fresh
+  // strike can end that protection early to take the counter.
+  s.guardTap = Math.max(0, s.guardTap - dt);
+  if (input.pressed.has('guard')) s.guardTap = windingUp(a) ? a.wind - a.age + 0.07 : 0.39;
+  if (input.pressed.has('strike')) s.guardTap = 0;
+  controls.guard ||= s.guardTap > 0;
+  const attack = input.held.has('strike') || s.pending === 'strike';
+  if (s.phase !== 'fight') {
+    controls.hold ||= attack;
+    if (s.hold.attacker === 0 && controls.hold) {
+      controls.x = s.hold.turn;
+      controls.y = s.phase === 'tie' ? 1 : -1;
+    } else if (s.hold.attacker === 1 && controls.guard) {
+      controls.x = -s.hold.turn;
+      controls.y = -1;
+    }
+    return;
+  }
+  if (s.pending && s.pending !== 'strike') return;
+  if (controls.guard && !(s.pending === 'strike' && p.counter > 0)) {
+    s.pending = null;
+    controls.move = undefined;
+    // Bring the hand back faster while preserving the follow-through.
+    if (p.contact && p.move) p.duration = Math.min(p.duration, p.age + 0.13);
+    return;
+  }
+  if (!attack) return;
+  controls.move = undefined;
+  const gap = range(p, a);
+  if (input.y >= -0.15 && gap > 0.95) controls.y = Math.max(input.y, clamp((gap - 0.9) * 4));
+  if (p.move || gap > 1.07 || Math.abs(wrap(face(p, a) - p.yaw)) > 0.42) return;
+
+  // The third blow commits to a hook. In the last two bouts, a weakened
+  // rival gives up a belt grip and the same button carries through the lock.
+  const finish = canFinish(s);
+  const heavy = p.counter > 0 || p.serial % 3 === 2 || a.guard > 0.5;
+  const move = finish ? 'grapple' : heavy ? 'heavy' : 'strike';
+  if (p.stamina >= cost(s, p, move)) controls.move = move;
+}
+
 function playerInput(s: Match, input: Input, dt: number): Controls {
   s.buffered -= dt;
   if (s.buffered <= 0) s.pending = null;
   for (const action of ['evade', 'grapple', 'heavy', 'strike'] as const) {
     if (input.pressed.has(action)) {
-      s.buffered = 0.165;
+      s.buffered = s.simple ? 0.34 : 0.165;
+      if (s.simple && action === 'strike') s.buffered = s.phase === 'fight' ? 1.45 : 0.74;
       s.pending = action;
       break;
     }
   }
-  return {
+  const controls = {
     x: input.x, y: input.y, guard: input.held.has('guard'),
     move: s.pending ?? undefined, hold: input.held.has('grapple')
   };
+  if (s.simple) simpleInput(s, input, dt, controls);
+  return controls;
 }
 
 function commit(s: Match, f: Fighter, c: Controls, move: Move, cue: CueListener) {
   const style = moves[move];
   if (f.side === 0) s.pending = null;
-  if (f.stamina < style.cost) {
-    if (f.side === 0) call(s, 'Catch your breath. Release guard.', 1.28);
+  const spend = cost(s, f, move);
+  if (f.stamina < spend) {
+    if (f.side === 0) call(s, s.simple ? 'Catching breath' : 'Catch your breath. Release guard.', 1.28);
     return;
   }
   f.serial++;
@@ -51,12 +110,14 @@ function commit(s: Match, f: Fighter, c: Controls, move: Move, cue: CueListener)
   f.guard = 0;
   f.guarding = 0;
   f.rest = 0;
-  const fatigue = 1 + (f.side === 0 && move !== 'evade' ? s.mind.repeats * 0.104 : 0) + 0.21 * clamp((42 - f.stamina) / 42);
-  const wind = f.side === 0 ? style.wind : style.tell * (1 - (s.level - 1) * 0.12);
+  const repeat = !s.simple && f.side === 0 && move !== 'evade' ? s.mind.repeats * 0.104 : 0;
+  const fatigue = 1 + repeat + 0.21 * clamp((42 - f.stamina) / 42);
+  let wind = f.side === 0 ? style.wind : style.tell * (1 - (s.level - 1) * 0.12);
+  if (s.simple && f.side === 1 && move !== 'evade') wind += assistance[s.level].warning;
   f.wind = wind * (move === 'evade' ? 1 : fatigue * (f.riposte ? 0.76 : 1));
   f.duration = f.wind + style.recover * (f.riposte ? 0.84 : fatigue);
   f.aim = f.yaw;
-  f.stamina -= style.cost;
+  f.stamina -= spend;
   if (move === 'evade') {
     const n = Math.hypot(c.x, c.y);
     f.lateral = n < 0.1 ? (f.hand > 0 ? 1 : -1) : c.x / n;
@@ -65,7 +126,8 @@ function commit(s: Match, f: Fighter, c: Controls, move: Move, cue: CueListener)
   } else if (move === 'heavy') {
     f.hand = 1;
   } else if (move === 'strike') {
-    f.hand = f.riposte ? 1 : -1;
+    const cross = s.simple && f.side === 0 && f.serial % 3 === 2;
+    f.hand = f.riposte || cross ? 1 : -1;
   }
 }
 
@@ -86,12 +148,15 @@ function footwork(s: Match, f: Fighter, c: Controls, dt: number, cue: CueListene
   const turn = busy && f.age > f.wind * 0.46 && f.age < f.wind + 0.124 ? 1.1 : 6.4;
   f.yaw += clamp(wrap(bearing - f.yaw), -turn * dt, turn * dt);
   if (!f.move && f.stunned <= 0 && c.move) commit(s, f, c, c.move, cue);
+  const assisted = s.simple && f.side === 0;
   const cover = c.guard && !f.move && f.stunned <= 0 && f.stamina > 0.5;
   f.guarding = cover ? f.guarding + dt : 0;
-  f.guard = damp(f.guard, cover ? 1 : 0, 24, dt);
+  f.guard = damp(f.guard, cover ? 1 : 0, assisted ? 42 : 24, dt);
   const rested = f.stunned <= 0 && !f.move;
   const recovery = f.side === 0 ? 1.08 - 0.081 * s.level : 0.89 + 0.086 * s.level;
-  if (rested && f.rest > 0.59) {
+  if (assisted && rested && f.rest > 0.2) {
+    f.stamina = Math.min(100, f.stamina + 30 * dt * recovery);
+  } else if (rested && f.rest > 0.59) {
     const breath = cover ? 6.5 : (Math.hypot(c.x, c.y) > 0.71 ? 16 : 21);
     f.stamina = Math.min(100, f.stamina + breath * dt * recovery);
   }
@@ -153,12 +218,12 @@ function miss(s: Match, f: Fighter, foe: Fighter) {
   f.steady = 0;
   f.balance = Math.max(3, f.balance - (f.move === 'heavy' ? 3.25 : 1.21));
   f.opened = f.move === 'heavy' ? 0.61 : 0.38;
-  foe.counter = 0.64;
+  foe.counter = s.simple && foe.side === 0 ? counterTime : 0.64;
   if (foe.move === 'evade') {
     foe.dodges++;
     if (foe.side === 0) call(s, 'Dodged');
     s.crowd = Math.max(s.crowd, 0.57);
-  } else if (f.side === 0) call(s, 'Out of reach. Step in first.', 0.94);
+  } else if (f.side === 0) call(s, s.simple ? 'Missed' : 'Out of reach. Step in first.', 0.94);
 }
 
 function impact(s: Match, f: Fighter, foe: Fighter, cue: CueListener) {
@@ -168,13 +233,14 @@ function impact(s: Match, f: Fighter, foe: Fighter, cue: CueListener) {
   const slipped = foe.move === 'evade' && foe.age >= 0.057 && foe.age <= 0.342 && foe.advance < 0.66;
   const missAngle = Math.abs(wrap(face(f, foe) - f.aim));
   const arch = f.move === 'heavy' ? 0.9 : 0.69;
+  const assisted = s.simple && foe.side === 0;
   if (gap > moves[f.move].reach || missAngle > arch || slipped) {
     miss(s, f, foe);
     return;
   }
   if (f.move === 'grapple') {
     const backing = Math.cos(foe.yaw) * foe.vz - Math.sin(foe.yaw) * foe.vx;
-    if (foe.guard > 0.67 && backing > 0.41 && foe.balance > 25 && foe.stamina > 16) {
+    if (foe.guard > 0.67 && (assisted || backing > 0.41 && foe.balance > 25 && foe.stamina > 16)) {
       miss(s, f, foe);
       cue('block', foe.side);
       call(s, foe.side === 0 ? 'Sprawled clear' : 'Sprawled clear. Watch the return.');
@@ -185,11 +251,11 @@ function impact(s: Match, f: Fighter, foe: Fighter, cue: CueListener) {
   const heavy = f.move === 'heavy';
   const guarded = foe.guard > 0.66 && foe.stunned <= 0 && !foe.move;
   f.blocked = guarded;
-  const parry = guarded && foe.guarding > 0 && foe.guarding < 0.221 && foe.stamina > 12;
+  const parry = guarded && foe.guarding > 0 && foe.guarding < (assisted ? 0.48 : 0.221) && foe.stamina > 12;
   if (parry) {
     foe.parries++;
     foe.stamina = Math.min(100, foe.stamina + 5);
-    foe.counter = 0.72;
+    foe.counter = assisted ? counterTime : 0.72;
     f.balance = Math.max(3, f.balance - (heavy ? 7 : 4));
     f.opened = 0.54;
     f.steady = 0;
@@ -202,7 +268,14 @@ function impact(s: Match, f: Fighter, foe: Fighter, cue: CueListener) {
   const vulnerable = foe.opened > 0 || foe.stamina < 20;
   const counter = f.riposte || foe.opened > 0;
   const force = moves[f.move].force * (counter ? 1.44 : vulnerable ? 1.29 : 1);
-  const power = f.side === 0 ? 1.08 - 0.1 * s.level : 0.81 + 0.15 * s.level;
+  const committed = s.simple && foe.side === 1 ? threatening(foe) :
+    foe.move === 'heavy' && foe.age > foe.wind * 0.62 && !heavy;
+  let power = f.side === 0 ? 1.08 - 0.1 * s.level : 0.81 + 0.15 * s.level;
+  if (s.simple) {
+    const style = assistance[s.level];
+    if (f.side === 0) power = style.power * (committed ? style.glancing : 1);
+    else if (foe.move) power *= style.exposed;
+  }
   const balanceLoss = force * power * (guarded ? (heavy ? 0.36 : 0.18) : 1);
   foe.balance = Math.max(0, foe.balance - balanceLoss);
   foe.steady = foe.rest = 0;
@@ -212,8 +285,9 @@ function impact(s: Match, f: Fighter, foe: Fighter, cue: CueListener) {
   foe.stagger = f.hand;
   if (guarded) {
     cue('block', foe.side, heavy ? 0.95 : 0.64);
-    if (!heavy) foe.counter = 0.35;
-    if (foe.side === 0) call(s, heavy ? 'Heavy block. Make space.' : 'Guard held', 0.7);
+    if (assisted) foe.counter = counterTime;
+    else if (!heavy) foe.counter = 0.35;
+    if (foe.side === 0) call(s, heavy && !s.simple ? 'Heavy block. Make space.' : 'Guard held', 0.7);
     if (foe.stamina < 2) {
       foe.stunned = 0.61;
       foe.opened = 0.65;
@@ -222,7 +296,6 @@ function impact(s: Match, f: Fighter, foe: Fighter, cue: CueListener) {
   } else {
     f.touches++;
     if (counter) f.counters++;
-    const committed = foe.move === 'heavy' && foe.age > foe.wind * 0.62 && !heavy;
     if (!committed) {
       foe.move = null;
       foe.stunned = heavy ? 0.38 : 0.23;
@@ -330,6 +403,7 @@ export function advanceMatch(s: Match, dt: number, input: Input, cue: CueListene
     if (s.age > 2.8 || input.pressed.has('confirm') || input.pressed.has('skip') || input.pressed.has('strike')) {
       cue('bell');
       change(s, 'fight');
+      if (s.simple && input.pressed.has('strike')) playerInput(s, input, dt);
     }
   } else if (s.phase === 'award') {
     s.crowd = Math.max(s.crowd, 0.76 * (1 - smooth((s.age - 1.89) / 1.7)));

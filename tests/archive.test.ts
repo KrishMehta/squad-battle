@@ -36,6 +36,14 @@ test('Ignore invalid preferences without resetting other controls or camera view
   assert.deepEqual(read({ options: limits }).book.options, limits);
 });
 
+test('Old saves use Simple sparring, and choosing Classic persists independently of difficulty', () => {
+  assert.equal(read({ options: { difficulty: 'standard' } }).book.options.simpleMats, true);
+  assert.equal(read({ options: { simpleMats: 'false' } }).book.options.simpleMats, true);
+  const options = read({ options: { difficulty: 'guided', simpleMats: false } }).book.options;
+  assert.equal(options.simpleMats, false);
+  assert.equal(options.difficulty, 'guided');
+});
+
 test('Filter broken attempts before the history cap and retain only successful heist bests', () => {
   const broken = [null, { mode: 'constructor' }, { leg: 'other' }, { rank: 25 }, { seconds: -1 }, { won: 1 },
     { rider: presets.length }, { difficulty: 'easy' }, { stats: {} }, { stats: [null] }, { stats: [['label', 3]] }];

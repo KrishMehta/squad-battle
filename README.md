@@ -36,8 +36,9 @@ The first two events start in third person. The heist starts in first person. Sw
 | Pause or go back | P, Esc | Menu, B | Pause, Back |
 | Race · Surge, brake, brace | Shift, B, Space | RT, LT, A | Surge, Brake, Brace |
 | Race · Follow the next gate, choose red line | Hold G, E | Hold LB, X | Hold Guide, Line |
-| Mat · Strike, heavy strike, guard | J, K, L | A, X, LT | Strike, Heavy, Guard |
-| Mat · Evade, grapple | Space, E | B, Y | Dodge, Grab |
+| Mat · Strike or finish | J or left click | A | Strike |
+| Mat · Guard or escape | Shift, L or right click | LT | Guard |
+| Mat · Heavy strike, evade, grapple | K, Space, E | X, B, Y | Heavy, Dodge, Grab in Classic |
 | Heist · Run, crouch, interact | Shift, C, E | RT, B, A | Run, Low, Use |
 | Heist · Lean left or right, ease a door open | Q or R, O | LB or RB, LT | Lean L or Lean R, Peek |
 | Heist · Toggle light, throw a stone | F, X | X, D-pad left | Light, Toss |
@@ -58,7 +59,11 @@ On touchscreens, steer with the left thumb and drag the open view with a second 
 
 Push forward to dive and pull back to climb. Use short bursts on straight sections. Brace before a tight turn.
 
-On the mat, tap guard just before impact to counter. Hold grapple when your rival is off balance, drive diagonally to throw and pull back to lock. Hold guard and pull away to escape.
+**Simple** sparring is the default. Hold **Strike** to step into reach and chain attacks. Tap for one blow. When the red bar appears, hold **Guard** to block or escape a grip. Release it and use **Strike** while the green counter bar lasts. You can steer at any time.
+
+Knock your rival down or push them outside the chalk to score a fall. In the last two bouts, keep holding **Strike** to throw and lock an off-balance rival. The first rider to four falls wins. A lock earns two falls in the third bout and wins the final bout outright.
+
+Change **Sparring** in the pause menu or under **Settings** → **Display** to switch styles without restarting. **Classic** restores manual reach, stamina management and the full touch controls. Time a guard just before impact to parry. Hold Grab and drive diagonally to throw, then pull back to lock. Hold Guard and pull away to escape.
 
 ### The Night Assignment
 

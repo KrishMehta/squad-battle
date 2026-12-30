@@ -55,6 +55,28 @@
 .words span { color: #fffaf0; }
 .prompt { font-size: .95em; color: #fff2d7; white-space: pre-wrap; line-height: 1.48; }
 .hint { color: #f0ece4; font-size: .86em; font-weight: 420; white-space: pre-wrap; line-height: 1.48; }
+.stage-mats .timing {
+  --accent: #a5ebbd;
+  color: var(--accent);
+  background: linear-gradient(90deg, transparent, #08111ded 12% 88%, transparent);
+  padding: .44em 1.85em .74em;
+  min-width: min(13.5em, 100%);
+  font-weight: 600;
+}
+.stage-mats .timing.guard { --accent: #ffab89; }
+.stage-mats .timing::after, .stage-mats .timing i {
+  content: '';
+  display: block;
+  height: 3px;
+  width: 100%;
+  position: absolute;
+  bottom: .28em;
+  left: 0;
+  background: var(--accent);
+}
+.stage-mats .timing::after { opacity: .3; }
+#timing-fill { transform-origin: left; }
+.stage-mats .timing kbd { border-color: var(--accent); }
 kbd {
   font: 560 .74em/1.2 var(--sans);
   display: inline-block;
@@ -128,6 +150,26 @@ kbd {
 .actions { display: grid; gap: var(--gap); grid-template-columns: repeat(3,var(--diameter)); bottom: var(--lift); right: var(--right); }
 .primary button:nth-child(1) { grid-column: 2; }
 .primary button:last-child { border-color: #f9dea8ad !important; background: #352817ad !important; }
+#touch .sparring {
+  --diameter: clamp(56px, min(10.2vw, 20vh), 100px);
+  grid-template-columns: repeat(2, var(--diameter));
+  gap: calc(var(--diameter) * .16);
+  align-items: center;
+}
+#touch .sparring button:first-child { grid-column: 1; }
+#touch .sparring button {
+  box-shadow: inset 0 0 0 4px #100f1561, inset 0 0 0 5px #ffefc724;
+  background: #060e1ac7;
+}
+#touch[data-cue="guard"] .sparring [data-hold="guard"],
+#touch[data-cue="strike"] .sparring [data-hold="strike"] {
+  --accent: #a5ebbd;
+  border-color: var(--accent) !important;
+  color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent), inset 0 0 .9em #120c09;
+}
+#touch[data-cue="guard"] .sparring [data-hold="guard"] { --accent: #ffab89; }
+#touch .sparring button[data-held] { background: #986b3bcc !important; transform: scale(.93); }
 #touch .auxiliary {
   left: calc(var(--left) + var(--stick-size) + var(--gap));
   right: auto;

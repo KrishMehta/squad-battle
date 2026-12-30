@@ -8,7 +8,17 @@ npm test
 npm run build
 ```
 
-All 223 tests passed both here and in a clean export of `860fea8`. The resulting release files were identical. The build runs the type checker and unpacks all 151 art inputs to check the lossless packages. The simulation tests cover 120 Hz flight and recovery, complete bouts, collisions, scorekeeping, cutoffs, commands, pathfinding, interruption and restoration. The heist journeys cover all nine entrance and exit combinations, a quiet run, a pursuit, reassignment, an extra patrol, different submissions, an interrupted Time Trial and the three-hour limit.
+On revision `860fea8`, all 223 tests passed both here and in a clean export. The resulting release files were identical. The build runs the type checker and unpacks all 151 art inputs to check the lossless packages. The simulation tests cover 120 Hz flight and recovery, complete bouts, collisions, scorekeeping, cutoffs, commands, pathfinding, interruption and restoration. The heist journeys cover all nine entrance and exit combinations, a quiet run, a pursuit, reassignment, an extra patrol, different submissions, an interrupted Time Trial and the three-hour limit.
+
+## Sparring
+
+Run the fighting and save tests without starting a browser.
+
+```bash
+node --import tsx --test tests/mats*.test.ts tests/archive.test.ts
+```
+
+The [Simple tests](tests/mats-simple.test.ts) follow the visible prompts with a 450 ms delay in Standard Story and Practice. They use only Strike and Guard and check the result of all four bouts. Other cases cover a single tap from the bell, retreating, blocking, escaping, finishing a lock, changing style and resuming an older save. The [Classic tests](tests/mats.test.ts) include a manual replay with movement, counters, grabs and a final leg lock.
 
 ## Campaigns
 

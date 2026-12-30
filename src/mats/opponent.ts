@@ -1,4 +1,4 @@
-import { clamp, damp, radius, random, range, type Controls, type Match, type Move } from './match';
+import { assistance, clamp, damp, radius, random, range, type Controls, type Match, type Move } from './match';
 
 // First Wing closes on the player, Third Wing draws the lead, the third
 // cadet ducks for the belt and Second Wing alternates all three approaches.
@@ -13,7 +13,8 @@ export function opponent(s: Match, dt: number): Controls {
   const [p, a] = s.players;
   const m = s.mind;
   const style = styles[s.bout];
-  const skill = s.level - 1 + (s.level === 1 ? 0.14 * s.bout : s.level === 0 ? 0.28 : 0);
+  const help = s.simple ? assistance[s.level].skillReduction : 0;
+  const skill = s.level - 1 + (s.level === 1 ? 0.14 * s.bout : s.level === 0 ? 0.28 : 0) - help;
   const gap = range(a, p);
   const rim = radius(a);
   const canFight = !a.move && a.stunned <= 0;
@@ -50,7 +51,7 @@ export function opponent(s: Match, dt: number): Controls {
   const reacting = m.read <= 0 && p.move && !p.contact && gap < 1.67;
   if (reacting && canFight) {
     m.read = 3;
-    const seesIt = style.defence + skill * 0.12 + m.repeats * 0.124 - (tired ? 0.29 : 0) - (p.riposte ? 0.41 : 0);
+    const seesIt = style.defence + skill * 0.12 + m.repeats * 0.124 - (tired ? 0.29 : 0) - (p.riposte ? 0.41 : 0) - help * 0.22;
     if (random(s) < seesIt) {
       if (a.stamina > 21 && random(s) < (p.move === 'grapple' ? 0.66 : style.slip)) {
         move = 'evade';
@@ -89,9 +90,13 @@ export function opponent(s: Match, dt: number): Controls {
     const reaches = gap < (counter ? 1.32 : 1.145);
     const punish = p.stunned > 0 || (p.move && p.contact && p.age + 0.25 < p.duration);
     if (reaches && !tired && (m.lead <= 0 || (counter && m.lead < 0.42) || punish)) {
-      const seize = style.seize + m.pressure * 0.28 + (p.balance < 43 ? 0.29 : 0) - (a.balance < 30 ? 0.23 : 0);
-      if (gap < 1.07 && a.stamina > 34 && (p.balance < 56 || m.pressure > 0.63 || (s.bout === 2 && p.balance < 79))
-          && random(s) < seize) {
+      // The last two rivals look for an exposed belt when both fighters
+      // are trading blows. Blocking the grab gives the player a counter.
+      const exposed = s.simple && s.bout >= 2 && s.level > 0 && p.balance < 88 && (p.move !== null || p.opened > 0);
+      const opening = exposed || p.balance < 56 || m.pressure > 0.63 || (s.bout === 2 && p.balance < 79);
+      const seize = style.seize + m.pressure * 0.28 + (p.balance < 43 ? 0.29 : 0) -
+        (a.balance < 30 ? 0.23 : 0) + (exposed ? 0.16 : 0);
+      if (gap < 1.07 && a.stamina > 34 && opening && random(s) < seize) {
         move = 'grapple';
       } else {
         const fast = a.stamina < 35 || (p.move && !p.contact) || random(s) < style.jab - 0.21 * m.pressure;

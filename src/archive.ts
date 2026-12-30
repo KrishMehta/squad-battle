@@ -24,6 +24,7 @@ export interface Options {
   invert: boolean;
   immersive: boolean;
   tutorials: boolean;
+  simpleMats: boolean;
   read: boolean;
   difficulty: Difficulty;
   music: number;
@@ -36,7 +37,7 @@ export const defaults = (base: Preferences): Options => ({
   views: { race: false, mats: false, heist: true }, quality: base.quality, adaptive: true, nightLift: 0, sensitivity: 1,
   padSpeed: 1, touchSpeed: 1, fov: base.fov, bob: base.bob, shake: base.shake, blur: 0,
   reduced: base.reduced, horizon: base.horizon, distance: 1, shoulder: 1, recenter: true, invert: false,
-  immersive: false, tutorials: true, read: false, difficulty: 'standard',
+  immersive: false, tutorials: true, simpleMats: true, read: false, difficulty: 'standard',
   music: 0.7, effects: 0.9, ambience: 0.74, master: 0.88, muted: false
 });
 interface Attempt {

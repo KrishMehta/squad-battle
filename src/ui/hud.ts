@@ -45,10 +45,12 @@ export class Overlay {
     if (!active) return;
     // Keep pointer capture on the stick and action buttons when Skip disappears.
     this.touch.toggleAttribute('data-intro', intro);
-    const stamp = [leg, menu, inspect].join('/');
+    const simple = leg === 'mats' && prefs.simpleMats;
+    const stamp = [leg, menu, inspect, simple].join('/');
     if (stamp === this.layout) return;
     this.layout = stamp;
     const key = (name: string) => hold(name, buttonName(name, leg, 'touch'));
+    const actions = simple ? ['guard', 'strike'] : touchActions[leg];
     const cast = leg === 'heist' ? '<div class="actions auxiliary">' + ['left', 'right', 'throw', 'signal'].map(key).join('') + '</div>' : '';
     const centre = hold('centre', 'Centre', icons.diamond);
     this.touch.innerHTML = '<div class="lens">' +
@@ -56,7 +58,7 @@ export class Overlay {
       (inspect ? centre : menu ? '' : centre + hold('shoulder', 'Switch shoulder', icons.arrow) +
         (leg === 'heist' ? hold('plan', 'Plan', icons.map) : '')) +
       '</div>' + (menu ? '' : '<div class="stick" data-hold="stick"><i></i></div>' + cast +
-        '<div class="actions primary">' + touchActions[leg].map(key).join('') + '</div>' +
+        '<div class="actions primary' + (simple ? ' sparring' : '') + '">' + actions.map(key).join('') + '</div>' +
         (leg === 'heist' ? '' : hold('skip', 'Skip', '', 'skip')));
   }
 
@@ -99,7 +101,12 @@ export class Overlay {
 
   draw(leg: Leg, prefs: Preferences, data: Hud, camera: PerspectiveCamera, panel: string) {
     const open = !!panel, small = prefs.immersive;
-    this.controls(leg, prefs, panel, !!data.prompt?.includes('{skip}'));
+    this.controls(leg, prefs, panel, !!data.prompt?.includes('{skip}') || !!data.hint?.includes('{skip}'));
+    const timing = data.timing;
+    if (this.touch.dataset.cue !== timing?.action) {
+      if (timing) this.touch.dataset.cue = timing.action;
+      else delete this.touch.dataset.cue;
+    }
     this.root.hidden = false;
     this.root.className = 'stage-' + leg + (small ? ' immersive' : '') + (open ? ' dialogue ' + panel : '');
     const fmt = (text?: string) => text ? kbd(text, leg, prefs.device) : '';
@@ -112,8 +119,13 @@ export class Overlay {
       '<span>' + escape(data.stat) + '</span>' + (data.detail ? '<small>' + escape(data.detail) + '</small>' : '') + '</div>' : '';
     const meters = (data.meters ?? []).map(m => '<div class="gauge ' + (m.tone ?? 'gold') + '"><span>' +
       escape(m.label) + '</span><i><b style="width:' + Math.round(Math.min(1, Math.max(0, m.value)) * 100) + '%"></b></i></div>').join('');
-    const prompts = [data.prompt && '<div class="prompt">' + fmt(data.prompt) + '</div>', data.hint && !small &&
-      '<div class="hint">' + fmt(data.hint) + '</div>'].filter(Boolean).join('');
+    const meter = timing ? '<i id="timing-fill"></i>' : '';
+    const promptClass = timing ? ' timing ' + timing.action : '';
+    const skipButton = prefs.device === 'touch' && data.hint === '{skip} Skip';
+    const prompts = [
+      data.prompt && '<div class="prompt' + promptClass + '">' + fmt(data.prompt) + meter + '</div>',
+      data.hint && !small && !skipButton && '<div class="hint">' + fmt(data.hint) + '</div>'
+    ].filter(Boolean).join('');
     const speech = data.speech ? '<div class="words"><b>' + escape(data.speaker ?? '') + '</b><span>' + fmt(data.speech) + '</span></div>' : '';
     const markup = '<div class="place"><span>' + escape(data.title) + '</span><small>' + fmt(data.objective) +
       '</small></div>' + status + (meters ? '<div class="meters">' + meters + '</div>' : '') +
@@ -123,6 +135,8 @@ export class Overlay {
       el('vitals').innerHTML = markup;
       this.last = markup;
     }
+    // Advancing the warning should not rebuild the score and controls.
+    if (timing && data.prompt) el('timing-fill').style.transform = 'scaleX(' + timing.value + ')';
     const mark = data.marker;
     this.marker.hidden = !mark || open || small && leg !== 'race';
     if (!this.marker.hidden && mark) {

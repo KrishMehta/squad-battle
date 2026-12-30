@@ -9,11 +9,11 @@ import { fillGym } from './crowd';
 import { buildGym } from './gym';
 import { matHud, matResult } from './hud';
 import { lightGym } from './lighting';
-import { bouts, riderFor, startMatch, type CueListener, type Match } from './match';
+import { bouts, riderFor, setSparring, startMatch, type CueListener, type Match } from './match';
 import type { Rig } from './rig';
 
 export async function createMats(engine: Engine, setup: Setup): Promise<Activity> {
-  return matView(engine, startMatch(setup), new MatCamera());
+  return matView(engine, startMatch(setup, engine.prefs.simpleMats), new MatCamera());
 }
 
 async function matView(engine: Engine, s: Match, lens: MatCamera): Promise<Activity> {
@@ -87,6 +87,7 @@ async function matView(engine: Engine, s: Match, lens: MatCamera): Promise<Activ
   return {
     scene, camera: lens.camera,
     get bout() { return s.bout; },
+    setSparring: simple => setSparring(s, simple),
     step(dt, input) {
       const count = s.checkpoints;
       lens.step(dt, input, prefs);

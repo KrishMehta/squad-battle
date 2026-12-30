@@ -3,6 +3,12 @@
 export function matControls(snapshot) {
   const { phase, players: [us, rival], hold, clock } = snapshot;
   const keys = { x: 0, y: 0, held: [], pressed: [] };
+  if (snapshot.simple) {
+    const grabbing = (phase === 'tie' || phase === 'throw' || phase === 'pin') && hold.attacker === 1;
+    const attacking = phase === 'fight' && rival.move && rival.move !== 'evade' && !rival.contact && rival.age >= 0.1;
+    keys.held.push(grabbing || attacking ? 'guard' : 'strike');
+    return keys;
+  }
   if (phase === 'tie' || phase === 'throw' || phase === 'pin') {
     if (hold.attacker === 0) {
       keys.held.push('grapple');

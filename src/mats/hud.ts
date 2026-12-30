@@ -1,7 +1,7 @@
 import type { Hud, Meter, Outcome, Preferences } from '../contracts';
 import { presets } from '../rider/pose';
-import { moves } from './combat';
-import { bouts, clamp, radius, range, riderFor, type Match } from './match';
+import { moves, threatening } from './combat';
+import { bouts, canFinish, clamp, counterTime, radius, range, riderFor, type Match } from './match';
 
 function clock(time: number) {
   const t = Math.max(0, Math.ceil(time));
@@ -49,8 +49,44 @@ function advice(s: Match, help: boolean) {
   return '';
 }
 
+function simpleAdvice(s: Match, help: boolean): Pick<Hud, 'prompt' | 'timing'> {
+  const [p, a] = s.players;
+  if (s.phase === 'rise') return { prompt: advice(s, false) };
+  if (s.phase === 'tie' || s.phase === 'pin' || s.phase === 'throw') {
+    if (s.phase === 'throw' && s.bout < 2) return { prompt: 'Takedown' };
+    const attack = s.hold.attacker === 0;
+    const finish = s.phase === 'tie' ? 'throw' : 'lock';
+    return {
+      prompt: attack ? 'Hold {strike} to ' + finish : 'Hold {guard} to escape',
+      timing: { action: attack ? 'strike' : 'guard', value: s.hold.leverage }
+    };
+  }
+  if (!help) return { prompt: s.duration > 0 ? s.message : undefined };
+  if (threatening(a)) {
+    return {
+      prompt: a.move === 'grapple' ? 'Hold {guard} to stop the grab' : 'Hold {guard} to block',
+      timing: { action: 'guard', value: a.age / a.wind }
+    };
+  }
+  if (p.counter > 0 && !p.move && p.stunned <= 0) {
+    return {
+      prompt: 'Counter with {strike}',
+      timing: { action: 'strike', value: p.counter / counterTime }
+    };
+  }
+  if (p.move === 'grapple') return { prompt: 'Hold {strike} to throw' };
+  if (s.duration > 0) return { prompt: s.message };
+  if (canFinish(s)) return { prompt: 'Hold {strike} to finish' };
+  if (s.clock < 5 || !p.move && p.rest > 1.4) return { prompt: 'Hold {strike} to attack' };
+  return {};
+}
+
 function bars(s: Match): Meter[] {
   const [p, a] = s.players;
+  if (s.simple) return [
+    { label: 'Your balance', value: p.balance / 100, tone: p.balance < 29 ? 'red' : 'blue' },
+    { label: 'Rival balance', value: a.balance / 100, tone: 'red' }
+  ];
   const grappling = s.phase === 'tie' || s.phase === 'throw' || s.phase === 'pin';
   const leverage = s.hold.attacker === 0 ? s.hold.leverage : 1 - s.hold.leverage;
   return [
@@ -86,17 +122,20 @@ export function matHud(s: Match, prefs: Pick<Preferences, 'tutorials' | 'immersi
     stat: final ? '7th / 24' : 'Bout ' + (s.bout + 1) + ' / 4',
     detail: final ? 'Second Squad' : 'First to four',
     speaker: s.practice ? undefined : 'Violet',
-    speech: s.practice ? undefined : bout.advice,
-    prompt: help ? '{move} Move  ·  {view} Camera  ·  {skip} Skip' : undefined
+    speech: s.practice || s.simple && !final ? undefined : bout.advice,
+    prompt: !help ? undefined : s.simple ? 'Hold {strike} to attack  ·  Hold {guard} to block' :
+      '{move} Move  ·  {view} Camera  ·  {skip} Skip',
+    hint: help && s.simple ? '{skip} Skip' : undefined
   };
   const hint = help && s.bout === 0 && s.clock < 28 ?
     (s.clock < 11 ? '{guard} Guard  ·  {evade} Dodge' : '{grapple} Grab  ·  Push out or take down') :
     help && s.bout === 2 && s.clock < 7 ? 'A leg lock earns two falls' : undefined;
+  const objective = s.simple && s.bout === 2 ? 'Four falls · A lock scores two' : 'First to four falls';
   return {
-    title: score, objective: final ? 'Four falls or a leg lock' : 'First to four falls',
+    title: score, objective: final ? 'Four falls or a leg lock' : objective,
     stat: clock(bout.time - s.clock),
     detail: final ? '7th to 3rd' : 'Bout ' + (s.bout + 1) + ' / 4',
-    meters: bars(s), prompt: advice(s, help), hint,
+    meters: bars(s), ...(s.simple ? simpleAdvice(s, help) : { prompt: advice(s, help), hint }),
     danger: clamp(Math.max(0.64 * p.impact, (24 - p.balance) / 67))
   };
 }

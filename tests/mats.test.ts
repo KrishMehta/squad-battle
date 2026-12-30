@@ -20,7 +20,7 @@ function steps(s: Match, count: number, input: Input = idleInput()) {
 }
 
 function opening() {
-  const s = match(options);
+  const s = match(options, false);
   s.phase = 'fight';
   const [p, a] = s.players;
   Object.assign(p, { x: 0, z: 0.471, yaw: 0 });
@@ -60,9 +60,9 @@ test('The mat and door lanes stay clear of the gym furniture', () => {
   }
 });
 
-test('Strikes consume stamina, need reach and cannot repeat just by holding', () => {
+test('Classic strikes consume stamina, need reach and cannot repeat just by holding', () => {
   const near = opening();
-  const far = match(options);
+  const far = match(options, false);
   far.phase = 'fight';
   const input = idleInput();
   input.held.add('strike');
@@ -138,7 +138,7 @@ test('Control, leverage and fatigue determine a throw and leg lock across a save
   input.x = s.hold.turn;
   input.y = 0.49;
   steps(s, 72, input);
-  const replay = startMatch({ ...options, restored: JSON.parse(JSON.stringify(s)) });
+  const replay = startMatch({ ...options, restored: JSON.parse(JSON.stringify(s)) }, false);
   assert.notEqual(replay.players, s.players);
   for (let i = 0; i < 1260 && s.phase !== 'award'; i++) {
     if (s.phase === 'pin') input.y = -1;
@@ -197,7 +197,7 @@ test('A judges’ decision uses falls first, then clean contact, with no fixed s
 
 test('A full keyboard replay can win each challenge and finish with Liam’s leg lock', async () => {
   const { matControls } = await import('../scripts/mats-player.mjs');
-  const s = match({ ...options, seed: 8 });
+  const s = match({ ...options, seed: 8 }, false);
   const phases = new Set();
   for (let i = 0; i < 5000 && s.phase !== 'done'; i++) {
     phases.add(s.phase);

@@ -39,7 +39,7 @@ const pad: Record<Leg, MapKey> = {
 const labels: Record<Device, Record<string, string>> = {
   keys: {
     move: 'WASD', look: 'Drag', view: 'V', shoulder: 'H', centre: 'Z', skip: 'Enter', pause: 'Esc',
-    surge: 'Shift', brace: 'Space', follow: 'G', brake: 'B', strike: 'J', heavy: 'K', guard: 'L',
+    surge: 'Shift', brace: 'Space', follow: 'G', brake: 'B', strike: 'J', heavy: 'K', guard: 'Shift',
     evade: 'Space', grapple: 'E', run: 'Shift', crouch: 'C', use: 'E', peek: 'O', left: 'Q', right: 'R',
     light: 'F', throw: 'X', signal: 'Tab', plan: 'M', focus: 'T', confirm: 'Enter', back: 'Esc'
   },
@@ -152,6 +152,15 @@ export class Controls {
     this.pressed.add(button as Action);
   }
 
+  // Pointer events report a second mouse button as movement while the
+  // first stays held. Let guard interrupt a held strike in either order.
+  private matMouse(mask: number) {
+    for (const [key, bit, action] of [['mouse0', 1, 'strike'], ['mouse2', 2, 'guard']] as const) {
+      if (!(mask & bit)) this.buttons.delete(key);
+      else if (!this.buttons.has(key)) this.press(key, action);
+    }
+  }
+
   private keyDown = (e: KeyboardEvent) => {
     if (e.metaKey || e.altKey || e.ctrlKey && e.code !== 'ControlLeft' && e.code !== 'ControlRight') return;
     const k = e.code, h = this.hooks, layer = h.mode();
@@ -212,7 +221,7 @@ export class Controls {
     e.preventDefault();
     if (layer === 'menu') return;
     if (layer === 'game' && h.stage() === 'mats' && e.pointerType === 'mouse') {
-      this.press('mouse' + e.button, e.button === 2 ? 'guard' : 'strike');
+      this.matMouse(e.buttons);
       return;
     }
     if (layer === 'game' && e.pointerType === 'mouse' && h.stage() === 'heist' && e.button === 0) {
@@ -238,6 +247,10 @@ export class Controls {
 
   private move = (e: PointerEvent) => {
     const { stick, drag, zoom, hooks } = this;
+    if (e.pointerType === 'mouse' && hooks.stage() === 'mats' && (this.buttons.has('mouse0') || this.buttons.has('mouse2'))) {
+      this.matMouse(e.buttons);
+      return;
+    }
     if (e.pointerId === stick.id) {
       const x = (e.clientX - stick.x) / stick.size, y = (stick.y - e.clientY) / stick.size;
       const f = 1 / Math.max(1, Math.hypot(x, y));
@@ -268,6 +281,7 @@ export class Controls {
   };
 
   private release = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse' && this.hooks.stage() === 'mats') this.matMouse(0);
     if (e.pointerId === this.drag.id) this.drag.id = -1;
     if (e.pointerId === this.zoom.id) this.zoom.id = -1;
     if (e.pointerId === this.stick.id) {

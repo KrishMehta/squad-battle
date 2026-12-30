@@ -1,5 +1,5 @@
 import {
-  burst, call, change, clamp, clearMove, damp, face, mix, other, radius, random, range, smooth,
+  burst, call, change, clamp, clearMove, counterTime, damp, face, mix, other, radius, random, range, smooth,
   type Controls, type CueListener, type Fighter, type Finish, type Match, type Side
 } from './match';
 import { edge } from './floor';
@@ -60,7 +60,7 @@ function release(s: Match, cue: CueListener) {
   a.stunned = 0.43;
   a.steady = 0;
   a.balance = Math.max(3, a.balance - 13);
-  d.counter = 0.79;
+  d.counter = s.simple && d.side === 0 ? counterTime : 0.79;
   a.impact = 0.38;
   a.stagger = h.turn;
   d.stamina = Math.min(100, d.stamina + 8);
@@ -69,7 +69,7 @@ function release(s: Match, cue: CueListener) {
     f.vz = Math.cos(f.yaw) * 1.45;
   }
   if (d.side === 0) s.record.escapes++;
-  call(s, d.side === 0 ? 'Grip broken' : 'Grip broken. Draw down their balance.', 1.47);
+  call(s, d.side === 0 || s.simple ? 'Grip broken' : 'Grip broken. Draw down their balance.', 1.47);
   cue('escape', d.side);
   burst(s, cue, 0.69);
   change(s, 'fight');
@@ -108,8 +108,12 @@ function tie(s: Match, control: Controls, dt: number, cue: CueListener) {
   const strength = grip ? 0.13 + 0.21 * tilt + 0.071 * drive + h.opening * 0.21 : -0.92;
   const defence = 0.15 * sprawl + 0.16 * resist + 0.11 * push;
   const risk = attack ? 0.047 + 0.057 * fast + 0.031 * s.bout : -0.012 - 0.057 * fast - 0.009 * s.bout;
-  h.leverage = clamp(h.leverage + (strength - defence + advantage - risk) * dt);
-  if (h.leverage <= 0 || (s.age >= 4.35 && h.leverage < 0.72) || (a.stamina <= 0 && d.stamina > 22)) {
+  const effort = strength - defence + advantage - risk;
+  const driving = s.simple && attack && grip && d.balance < 45;
+  const leverage = s.simple && !attack && control.guard ? Math.min(-0.62, effort) :
+    driving ? Math.max(0.43, effort) : effort;
+  h.leverage = clamp(h.leverage + leverage * dt);
+  if (h.leverage <= 0 || (s.age >= 4.35 && h.leverage < 0.72) || (!driving && a.stamina <= 0 && d.stamina > 22)) {
     release(s, cue);
   } else if (h.leverage >= 1 || s.age >= 4.35) {
     h.leverage = 1;
@@ -163,7 +167,10 @@ function pin(s: Match, control: Controls, dt: number, cue: CueListener) {
   const strength = attack && !control.hold ? -1.6 : 0.128 + 0.225 * pull;
   const defence = 0.166 * brace + 0.17 * slip + 0.105 * crawl;
   const advantage = (39 - d.balance) * 0.0061 + (a.stamina - d.stamina) * 0.0017 - (a.stamina < 3 ? 0.28 : 0);
-  h.leverage = clamp(h.leverage + (strength - defence + advantage) * dt);
+  const effort = strength - defence + advantage;
+  const leverage = s.simple && !attack && control.guard ? Math.min(-0.57, effort) :
+    s.simple && attack && control.hold && d.balance < 45 ? Math.max(0.46, effort) : effort;
+  h.leverage = clamp(h.leverage + leverage * dt);
   const out = radius(d) >= edge - 0.015;
   if (h.leverage <= 0 || out || s.age >= 5.8) release(s, cue);
   else if (h.leverage >= 1) score(s, a.side, 'Leg lock', cue);

@@ -134,7 +134,8 @@ class Competition {
   configure(persist = true, changeResolution = false) {
     const o = this.options, prefs = this.prefs;
     for (const key of ['bob', 'fov', 'shake', 'blur', 'reduced', 'horizon', 'distance', 'shoulder', 'recenter',
-      'invert', 'immersive', 'tutorials', 'nightLift'] as const) Object.assign(prefs, { [key]: o[key] });
+      'invert', 'immersive', 'tutorials', 'simpleMats', 'nightLift'] as const) Object.assign(prefs, { [key]: o[key] });
+    this.activity?.setSparring?.(prefs.simpleMats);
     if (this.run) prefs.first = o.views[this.run.leg];
     document.body.classList.toggle('reduced', prefs.reduced);
     if (!this.engine) prefs.quality = o.quality;
@@ -252,8 +253,8 @@ class Competition {
       case 'gallery': layout = ui.gallery(c, d); break;
       case 'settings': layout = ui.settings(this.options, c, this.prefs.quality !== this.options.quality); break;
       case 'credits': layout = ui.acknowledgements(); break;
-      case 'help': layout = ui.controls(c, d); break;
-      case 'pause': layout = ui.pause(r!, a.failed, a.limited); break;
+      case 'help': layout = ui.controls(c, d, this.options.simpleMats); break;
+      case 'pause': layout = ui.pause(r!, a.failed, a.limited, this.options.simpleMats); break;
       case 'earlier': layout = ui.earlier(r!); break;
       case 'result': layout = ui.results(r!, result!, this.best); break;
       case 'departure': layout = button('skip', 'Skip', '', 'skip-film'); break;
@@ -406,7 +407,7 @@ class Competition {
     else if (typeof o[field as keyof Options] === 'boolean') Object.assign(o, { [field]: !o[field as keyof Options] });
     this.configure();
     if (field === 'adaptive' && this.resolution.resetAdaptive()) this.resizePaused();
-    if (this.page === 'settings') this.paint();
+    if (this.page === 'settings' || this.page === 'pause' && field === 'simpleMats') this.paint();
   }
 
   private view(leg: Leg) {

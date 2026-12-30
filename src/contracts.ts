@@ -29,6 +29,7 @@ export interface Preferences {
   nightLift: number; // 0..1, display only
   immersive: boolean;
   tutorials: boolean;
+  simpleMats: boolean;
   device: Device;
 }
 export interface Engine {
@@ -66,6 +67,7 @@ export interface Hud {
   detail?: string; // below stat
   meters?: Meter[]; // 0..1
   prompt?: string; // use {strike} etc for automatic input labels
+  timing?: { action: 'strike' | 'guard'; value: number };
   hint?: string;
   speech?: string;
   speaker?: string;
@@ -93,4 +95,5 @@ export interface Activity {
   result?: Outcome;
   dispose(): void;
   bout?: number; // mats, zero-based
+  setSparring?(simple: boolean): void;
 }

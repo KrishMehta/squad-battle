@@ -122,10 +122,12 @@ const slider = (o: Options, key: keyof Options, name: string, min = 0, max = 1, 
   valueText(key, Number(o[key])) + '</output></label>';
 export const valueText = (key: keyof Options, n: number) => key === 'fov' ? n + '°' : Math.round(n * 100) + '%';
 
+const sparring = (simple: boolean) => button('option/simpleMats', 'Sparring', simple ? 'Simple' : 'Classic');
+
 export function settings(o: Options, c: Selection, changed: boolean) {
   const flip = (key: keyof Options, name: string, val?: string) => button('option/' + key, name, val ?? (o[key] ? 'On' : 'Off'));
   const tabs = (['Display', 'Camera', 'Sound'] as const).map(k => button('tab/' + k, k, '', c.tab === k ? 'selected' : '')).join('');
-  const display = flip('difficulty', 'New campaign', guides[o.difficulty]) +
+  const display = flip('difficulty', 'New campaign', guides[o.difficulty]) + sparring(o.simpleMats) +
     flip('quality', 'Graphics', ['Light', 'Balanced', 'High', 'Cinema'][o.quality]) +
     flip('adaptive', 'Adaptive resolution') + slider(o, 'nightLift', 'Night shadow detail') +
     flip('immersive', 'Immersive HUD') + flip('tutorials', 'Contextual guidance') +
@@ -144,7 +146,7 @@ export function settings(o: Options, c: Selection, changed: boolean) {
     changed ? button('back', 'Apply and return', '', 'back') : back);
 }
 
-export function controls(c: Selection, d: Device) {
+export function controls(c: Selection, d: Device, simple: boolean) {
   const leg = c.help;
   const tabs = legs.map((l, i) => button('guide/' + l, ['Sky Race', 'Mats', 'Heist'][i], '', leg === l ? 'selected' : '')).join('');
   const lessons = {
@@ -153,7 +155,11 @@ export function controls(c: Selection, d: Device) {
       ['Speed and grip', 'Hold {surge} for speed and use {brake} before the turn. Brace with {brace} to recover your seat. A fall costs time while your dragon dives to catch you.'],
       ['The red gates', 'Fly behind a rival to catch the slipstream. {use} selects a shorter red route where one is available. Follow the ivory flags for gentler turns.']
     ],
-    mats: [
+    mats: simple ? [
+      ['Hold to attack', 'Hold {strike} to step in and string strikes together. Tap for one blow. You can still steer with {move}.'],
+      ['Block and counter', 'When the bar turns red, hold {guard}. Release it and press {strike} as the bar turns green. Hold {guard} to break a grip.'],
+      ['Finish a bout', 'Knock your rival down or push them outside the chalk. In the last two bouts, keep holding {strike} to throw and lock a weakened rival. A lock wins the final bout.']
+    ] : [
       ['Take the centre', '{move} steps and circles. Time {strike} for quick blows and {heavy} for committed strikes. Rotate your attacks so the other cadet cannot read you.'],
       ['Defend', 'Tap {guard} just before contact to counter. Hold to block. {evade} slips in the direction you choose. Drop guard between exchanges to recover.'],
       ['Finish a bout', 'Force your rival outside the chalk or hold {grapple} when their balance drops. Drive diagonally to throw, then pull back for a lock. Hold {guard} and pull away to escape.']
@@ -168,9 +174,12 @@ export function controls(c: Selection, d: Device) {
     ]
   };
   const part = (a: string, b: string) => '<h3>' + a + '</h3><p>' + kbd(b, leg, d) + '</p>';
+  const view = part('Your perspective', '{view} changes view. {shoulder} switches sides. {centre} resets your view. {pause} pauses and saves.');
   return pane(header('Field guide', 'How to Play') + '<div class="tabs">' + tabs + '</div>',
-    part('Your perspective', '{view} changes view. {shoulder} switches sides. {centre} resets your view. {pause} pauses and saves.') +
+    (leg === 'mats' ? '<p>' + (simple ? 'Simple' : 'Classic') + ' sparring · Switch styles in Settings or while paused.</p>' : view) +
     lessons[leg].map(([title, text]) => part(title, text)).join('') +
+    (leg === 'mats' && d === 'keys' ? '<p>Left click also strikes. Right click or L guards.</p>' : '') +
+    (leg === 'mats' ? view : '') +
     (d === 'keys' && leg === 'heist' ? '<p>Click to capture the mouse or drag to look. Arrow keys also turn your view. Use P to pause from a document.</p>' : ''));
 }
 
@@ -203,9 +212,10 @@ export function earlier(run: Run) {
     rows.join(''), button('back', 'Back', '', 'back default-action'));
 }
 
-export function pause(run: Run, failed: boolean, limited = false) {
+export function pause(run: Run, failed: boolean, limited: boolean, simple: boolean) {
   return pane(header(modes[run.mode] + '  /  ' + phaseName(run.leg), 'Paused'),
-    action('resume', 'Resume') + button('board', 'Standings') + button('help', 'How to Play') + button('settings', 'Settings') +
+    action('resume', 'Resume') + (run.leg === 'mats' ? sparring(simple) : '') +
+    button('board', 'Standings') + button('help', 'How to Play') + button('settings', 'Settings') +
     (run.checkpoint ? button('checkpoint', 'Retry checkpoint') : '') + prior(run) + button('restart', 'Restart event'),
     button('home', failed ? 'Main menu' : 'Save and exit', '', 'back') + '<small>' +
     (failed ? 'Storage unavailable · Progress lasts for this session' :
